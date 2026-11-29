@@ -94,12 +94,18 @@ def resolve_dataset_yaml(dataset: str) -> Path:
             f"and `{fallback_yaml}`. Pass `--data <path/to/dataset.yaml>` if stored elsewhere."
         )
 
+    val_rel = (
+        "images/val"
+        if (root / "images" / "val").is_dir()
+        else ("images/valid" if (root / "images" / "valid").is_dir() else "images/test")
+    )
+    test_rel = "images/test" if (root / "images" / "test").is_dir() else val_rel
     cls_name = "drone" if dataset == "DUT-Anti-UAV" else "UAV"
     out_yaml.write_text(
         f"path: {root}\n"
         f"train: images/train\n"
-        f"val: images/val\n"
-        f"test: images/test\n"
+        f"val: {val_rel}\n"
+        f"test: {test_rel}\n"
         f"names:\n"
         f"  0: {cls_name}\n",
         encoding="utf-8",
