@@ -114,6 +114,7 @@ def resolve_dataset_yaml(dataset: str) -> Path:
 
 
 # model_name -> (yaml_path, use_inner_nwd_loss)
+NECK_CFG_DIR = REPO_ROOT / "rtdetr_neck_innovations" / "configs"
 MODEL_SPECS = {
     "Imp1_Backbone_HRNetStarFast": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
     "Imp2_Neck_HiLoHaar": (SUITE_DIR / "configs" / "final_imp2_neck_hilohaar.yaml", False),
@@ -123,6 +124,18 @@ MODEL_SPECS = {
     "Baseline_R18": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml", False),
     "Baseline_HRNet": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/exp1_base_hrnet_w18.yaml", False),
     "Imp12_Backbone_Neck": (SUITE_DIR / "configs" / "final_ours_full.yaml", False),
+    # 5 New Candidate Necks on RT-DETR-R18 (Stage 1 Screening)
+    "R18_NeckA_LCDRepPConv": (NECK_CFG_DIR / "r18_neck_a_lcd_reppconv.yaml", False),
+    "R18_NeckB_StarRepCCFM": (NECK_CFG_DIR / "r18_neck_b_star_rep.yaml", False),
+    "R18_NeckC_SubPixelDyGate": (NECK_CFG_DIR / "r18_neck_c_dysample_gate.yaml", False),
+    "R18_NeckD_DyTStripAIFI": (NECK_CFG_DIR / "r18_neck_d_dyt_strip_aifi.yaml", False),
+    "R18_NeckE_MaxConvDownRep": (NECK_CFG_DIR / "r18_neck_e_maxconv_down_rep.yaml", False),
+    # 5 New Candidate Necks on Imp1_Backbone_HRNetStarFast (Stage 2 Synergy)
+    "Imp1_NeckA_LCDRepPConv": (NECK_CFG_DIR / "imp1_neck_a_lcd_reppconv.yaml", False),
+    "Imp1_NeckB_StarRepCCFM": (NECK_CFG_DIR / "imp1_neck_b_star_rep.yaml", False),
+    "Imp1_NeckC_SubPixelDyGate": (NECK_CFG_DIR / "imp1_neck_c_dysample_gate.yaml", False),
+    "Imp1_NeckD_DyTStripAIFI": (NECK_CFG_DIR / "imp1_neck_d_dyt_strip_aifi.yaml", False),
+    "Imp1_NeckE_MaxConvDownRep": (NECK_CFG_DIR / "imp1_neck_e_maxconv_down_rep.yaml", False),
 }
 
 

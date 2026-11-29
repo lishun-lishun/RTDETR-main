@@ -1,3 +1,14 @@
+# >>> [NECK_INNOVATIONS_BEGIN] >>>
+from ultralytics.nn.modules.neck_innovations import (
+    LocalContrastEnhance,
+    LCDRepPConvC3,
+    StarRepC3,
+    DySampleLite,
+    SemanticGate,
+    DyTStripAIFI,
+    MaxConvDown,
+)
+# <<< [NECK_INNOVATIONS_END] <<<
 # >>> [EXP33_ANTICOLLAPSE_BEGIN] >>>
 from ultralytics.nn.modules.exp33_anticollapse import FCGHaarDownsample, AntiCollapseRTDETRDecoder
 # <<< [EXP33_ANTICOLLAPSE_END] <<<
@@ -1218,6 +1229,18 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         elif m is AntiCollapseRTDETRDecoder:
             args.insert(1, [ch[x] for x in f])
         # <<< [EXP33_ANTICOLLAPSE_END] <<<
+        # >>> [NECK_INNOVATIONS_BEGIN] >>>
+        elif m in (LCDRepPConvC3, StarRepC3, MaxConvDown):
+            c1, c2 = ch[f], args[0]
+            args = [c1, c2, *args[1:]]
+        elif m in (LocalContrastEnhance, DySampleLite, DyTStripAIFI):
+            c1 = ch[f]
+            c2 = c1
+            args = [c1, *args]
+        elif m is SemanticGate:
+            c2 = ch[f[0]]
+            args = [ch[f[1]], *args]
+        # <<< [NECK_INNOVATIONS_END] <<<
         elif m in (RTDETRDecoder, UAVResearchDecoder, TinyUAVDecoder):  # special case, channels arg must be passed in index 1
             args.insert(1, [ch[x] for x in f])
         elif isinstance(m, str):

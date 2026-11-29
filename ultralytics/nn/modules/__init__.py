@@ -132,3 +132,17 @@ from .exp28_plus import RepStarFastBlock, HRNetRepStarFast
 # >>> [EXP33_ANTICOLLAPSE_BEGIN] >>>
 from .exp33_anticollapse import FCGHaarDownsample, AntiCollapseMSDeformAttn, AntiCollapseRTDETRDecoder
 # <<< [EXP33_ANTICOLLAPSE_END] <<<
+# >>> [NECK_INNOVATIONS_BEGIN] >>>
+from .neck_innovations import (
+    LocalContrastEnhance,
+    RepPConvBlock,
+    LCDRepPConvC3,
+    AsymRepConv,
+    StarRepC3,
+    DySampleLite,
+    SemanticGate,
+    DynamicTanh,
+    DyTStripAIFI,
+    MaxConvDown,
+)
+# <<< [NECK_INNOVATIONS_END] <<<

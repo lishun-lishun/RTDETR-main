@@ -184,6 +184,12 @@ def main():
         "Baseline_R18": 0, "Baseline_HRNet": 1,
         "Imp1_Backbone_HRNetStarFast": 2, "Imp2_Neck_HiLoHaar": 3,
         "Imp3_Loss_InnerNWD": 4, "Imp12_Backbone_Neck": 5, "Final_Ours_Full": 6,
+        "R18_NeckA_LCDRepPConv": 10, "R18_NeckB_StarRepCCFM": 11,
+        "R18_NeckC_SubPixelDyGate": 12, "R18_NeckD_DyTStripAIFI": 13,
+        "R18_NeckE_MaxConvDownRep": 14,
+        "Imp1_NeckA_LCDRepPConv": 20, "Imp1_NeckB_StarRepCCFM": 21,
+        "Imp1_NeckC_SubPixelDyGate": 22, "Imp1_NeckD_DyTStripAIFI": 23,
+        "Imp1_NeckE_MaxConvDownRep": 24,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

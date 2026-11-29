@@ -1,0 +1,38 @@
+# Imp1_HRNetStarFast + NeckC_SubPixelDyGate: HRNetStarFast + DySampleLite + SemanticGate + RepC3(2, 0.5)
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, HRNetStarFast, [True]]                                     # 0
+  - [0, 1, HRNetFeature, [0]]                                          # 1-P3/8
+  - [0, 1, HRNetFeature, [1]]                                          # 2-P4/16
+  - [0, 1, HRNetFeature, [2]]                                          # 3-P5/32
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                      # 4
+  - [-1, 1, AIFI, [512, 8]]                                            # 5
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 6, Y5
+
+  - [-1, 1, DySampleLite, [2, 4]]                                      # 7, high_up P4
+  - [2, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 8, low P4
+  - [[8, 7], 1, SemanticGate, []]                                      # 9, gated low P4
+  - [[7, 9], 1, Concat, [1]]                                           # 10
+  - [-1, 2, RepC3, [256, 0.5]]                                         # 11, fpn_blocks.0
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 12, Y4
+
+  - [-1, 1, DySampleLite, [2, 4]]                                      # 13, high_up P3
+  - [1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 14, low P3
+  - [[14, 13], 1, SemanticGate, []]                                    # 15, gated low P3
+  - [[13, 15], 1, Concat, [1]]                                         # 16
+  - [-1, 2, RepC3, [256, 0.5]]                                         # 17, X3
+  - [-1, 1, Conv, [256, 3, 2]]                                         # 18
+
+  - [[-1, 12], 1, Concat, [1]]                                         # 19
+  - [-1, 2, RepC3, [256, 0.5]]                                         # 20, F4
+  - [-1, 1, Conv, [256, 3, 2]]                                         # 21
+
+  - [[-1, 6], 1, Concat, [1]]                                          # 22
+  - [-1, 2, RepC3, [256, 0.5]]                                         # 23, F5
+
+  - [[17, 20, 23], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]          # 24
