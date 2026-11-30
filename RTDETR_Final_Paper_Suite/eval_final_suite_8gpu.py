@@ -192,6 +192,8 @@ def main():
         "Imp1_NeckE_MaxConvDownRep": 24,
         "Imp3A_ScaleAdaptiveCDN": 30, "Imp3B_SaliencyQuerySel": 31,
         "Imp3C_ScaleMatcherO2M": 32, "Imp3D_ScaleMPDIoU": 33,
+        "Imp1_Imp3A_ScaleAdaptiveCDN": 40, "Imp1_Imp3B_SaliencyQuerySel": 41,
+        "Imp1_Imp3C_ScaleMatcherO2M": 42, "Imp1_Imp3D_ScaleMPDIoU": 43,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

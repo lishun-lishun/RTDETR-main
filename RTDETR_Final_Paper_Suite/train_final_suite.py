@@ -142,12 +142,20 @@ MODEL_SPECS = {
     "Imp3B_SaliencyQuerySel": (IMP3_CFG_DIR / "r18_imp3b_saliency_querysel.yaml", False),
     "Imp3C_ScaleMatcherO2M": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml", False),
     "Imp3D_ScaleMPDIoU": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml", False),
+    # 4 Innovation 3 Candidates Combined with Imp1_Backbone_HRNetStarFast
+    "Imp1_Imp3A_ScaleAdaptiveCDN": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
+    "Imp1_Imp3B_SaliencyQuerySel": (IMP3_CFG_DIR / "imp1_imp3b_saliency_querysel.yaml", False),
+    "Imp1_Imp3C_ScaleMatcherO2M": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
+    "Imp1_Imp3D_ScaleMPDIoU": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
     "Imp3A_ScaleAdaptiveCDN": "imp3a_cdn",
     "Imp3C_ScaleMatcherO2M": "imp3c_matcher_o2m",
     "Imp3D_ScaleMPDIoU": "imp3d_mpdiou_vfl",
+    "Imp1_Imp3A_ScaleAdaptiveCDN": "imp3a_cdn",
+    "Imp1_Imp3C_ScaleMatcherO2M": "imp3c_matcher_o2m",
+    "Imp1_Imp3D_ScaleMPDIoU": "imp3d_mpdiou_vfl",
 }
 
 

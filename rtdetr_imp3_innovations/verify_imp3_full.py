@@ -74,7 +74,7 @@ def run_single(model_key: str, device_str: str):
 
     nan_grads = [n for n, p in model.named_parameters() if p.grad is not None and not torch.isfinite(p.grad).all()]
     assert not nan_grads, f"{model_key}: non-finite gradients in {nan_grads[:5]}"
-    if model_key == "Imp3B_SaliencyQuerySel":
+    if model_key in ("Imp3B_SaliencyQuerySel", "Imp1_Imp3B_SaliencyQuerySel"):
         dec = model.model[-1]
         assert dec.saliency_bias.proj.weight.grad is not None, "LocalSaliencyBias received no gradient!"
 
@@ -104,37 +104,35 @@ def main():
         run_single(args.single, args.device)
         return
 
-    keys = [
-        "Baseline_R18",
-        "Imp3A_ScaleAdaptiveCDN",
-        "Imp3B_SaliencyQuerySel",
-        "Imp3C_ScaleMatcherO2M",
-        "Imp3D_ScaleMPDIoU",
+    groups = [
+        ("Baseline_R18", ["Imp3A_ScaleAdaptiveCDN", "Imp3B_SaliencyQuerySel", "Imp3C_ScaleMatcherO2M", "Imp3D_ScaleMPDIoU"]),
+        ("Imp1_Backbone_HRNetStarFast", ["Imp1_Imp3A_ScaleAdaptiveCDN", "Imp1_Imp3B_SaliencyQuerySel", "Imp1_Imp3C_ScaleMatcherO2M", "Imp1_Imp3D_ScaleMPDIoU"]),
     ]
-    base_params = None
-    for k in keys:
-        r = subprocess.run(
-            [sys.executable, str(Path(__file__).resolve()), "--single", k, "--device", args.device],
-            cwd=str(REPO_ROOT),
-            capture_output=True,
-            text=True,
-        )
-        if r.returncode != 0:
-            print(r.stdout)
-            print(r.stderr)
-            raise RuntimeError(f"Smoke test failed for {k}")
-        pass_line = [ln for ln in r.stdout.splitlines() if ln.startswith("[PASS]")][-1]
-        print(pass_line)
-        exact = int(pass_line.split("(")[1].split(")")[0])
-        if k == "Baseline_R18":
-            base_params = exact
-        elif k in ("Imp3A_ScaleAdaptiveCDN", "Imp3C_ScaleMatcherO2M", "Imp3D_ScaleMPDIoU"):
-            assert exact == base_params, f"{k}: expected exact {base_params} params, got {exact}"
-        elif k == "Imp3B_SaliencyQuerySel":
-            diff = exact - base_params
-            assert 0 < diff < 1000, f"{k}: expected <1000 extra params, got +{diff}"
-            print(f"    -> Imp3B exact extra params = +{diff} ({diff/1e6:.6f}M < 0.001M)")
-    print("\n[ALL 4 IMP3 FULL FORWARD+BACKWARD+PARAM CHECKS PASSED!]")
+    for base_k, variants in groups:
+        base_params = None
+        for k in [base_k] + variants:
+            r = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve()), "--single", k, "--device", args.device],
+                cwd=str(REPO_ROOT),
+                capture_output=True,
+                text=True,
+            )
+            if r.returncode != 0:
+                print(r.stdout)
+                print(r.stderr)
+                raise RuntimeError(f"Smoke test failed for {k}")
+            pass_line = [ln for ln in r.stdout.splitlines() if ln.startswith("[PASS]")][-1]
+            print(pass_line)
+            exact = int(pass_line.split("(")[1].split(")")[0])
+            if k == base_k:
+                base_params = exact
+            elif "Imp3B" in k:
+                diff = exact - base_params
+                assert 0 < diff < 1000, f"{k}: expected <1000 extra params, got +{diff}"
+                print(f"    -> {k} exact extra params = +{diff} ({diff/1e6:.6f}M < 0.001M)")
+            else:
+                assert exact == base_params, f"{k}: expected exact {base_params} params, got {exact}"
+    print("\n[ALL R18+IMP3 & IMP1+IMP3 FULL FORWARD+BACKWARD+PARAM CHECKS PASSED!]")
 
 
 if __name__ == "__main__":
