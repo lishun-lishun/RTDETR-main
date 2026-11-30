@@ -198,15 +198,26 @@ class HermiteStarCrossFusion(nn.Module):
         v = self.proj_v(xs)
         if self.upsample_src and v.shape[-2:] != u.shape[-2:]:
             v = F.interpolate(v, size=u.shape[-2:], mode="bilinear", align_corners=False)
-        diff_term = F.silu(u - v)
-        star_term = F.relu6(u) * (1.0 + torch.tanh(v))
-        res = self.out_conv(diff_term + star_term) if getattr(self, "fused", False) else self.out_bn(self.out_conv(diff_term + star_term))
+
+        calc_dtype = torch.float64 if u.dtype == torch.float64 else torch.float32
+        dev_type = u.device.type if u.device.type in ("cuda", "cpu") else "cuda"
+        with torch.amp.autocast(dev_type, enabled=False):
+            uf = u.to(calc_dtype)
+            vf = v.to(calc_dtype)
+            fused_term = F.silu(uf - vf) + F.relu6(uf) * (1.0 + torch.tanh(vf))
+            if u.dtype == torch.float16:
+                fused_term = fused_term.clamp(-65000.0, 65000.0)
+        fused_term = fused_term.to(u.dtype)
+
+        res = self.out_conv(fused_term) if getattr(self, "fused", False) else self.out_bn(self.out_conv(fused_term))
         return xt + res
 
 
 class RationalL2Downsample(nn.Module):
     """
-    Centroid-preserving rational L2-energy pooling (zero exp() overflow) + DWConv3x3(s=2) -> Conv1x1.
+    Centroid-preserving rational L2-energy pooling (zero exp() and FP16-safe in FP32 autocast=off)
+    + DWConv3x3(s=2) -> Conv1x1.
+    Normalizes convex combination weights w_ij / sum(w) before multiplying x_ij so x^3 is never formed.
     """
 
     def __init__(self, c1: int, c2: int):
@@ -220,32 +231,38 @@ class RationalL2Downsample(nn.Module):
             return self
         self.dw.switch_to_deploy()
         self.pw.switch_to_deploy()
+        for p in self.parameters():
+            p.requires_grad_(False)
         self.fused = True
         return self
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x00 = x[:, :, 0::2, 0::2]
-        x01 = x[:, :, 0::2, 1::2]
-        x10 = x[:, :, 1::2, 0::2]
-        x11 = x[:, :, 1::2, 1::2]
-        if x00.shape[-2:] != x11.shape[-2:] or x00.shape[-1] != x01.shape[-1]:
-            x_pad = F.pad(x, (0, x.shape[-1] % 2, 0, x.shape[-2] % 2), mode="replicate")
-            x00 = x_pad[:, :, 0::2, 0::2]
-            x01 = x_pad[:, :, 0::2, 1::2]
-            x10 = x_pad[:, :, 1::2, 0::2]
-            x11 = x_pad[:, :, 1::2, 1::2]
-        w00 = x00 * x00 + 1e-4
-        w01 = x01 * x01 + 1e-4
-        w10 = x10 * x10 + 1e-4
-        w11 = x11 * x11 + 1e-4
-        p_l2 = (w00 * x00 + w01 * x01 + w10 * x10 + w11 * x11) / (w00 + w01 + w10 + w11)
-        return self.pw(p_l2 + self.dw(x))
+        dw_out = self.dw(x)
+        calc_dtype = torch.float64 if x.dtype == torch.float64 else torch.float32
+        dev_type = x.device.type if x.device.type in ("cuda", "cpu") else "cuda"
+        with torch.amp.autocast(dev_type, enabled=False):
+            xf = x.to(calc_dtype)
+            if xf.shape[-2] % 2 != 0 or xf.shape[-1] % 2 != 0:
+                xf = F.pad(xf, (0, xf.shape[-1] % 2, 0, xf.shape[-2] % 2), mode="replicate")
+            x00 = xf[:, :, 0::2, 0::2]
+            x01 = xf[:, :, 0::2, 1::2]
+            x10 = xf[:, :, 1::2, 0::2]
+            x11 = xf[:, :, 1::2, 1::2]
+            w00 = x00 * x00 + 1e-3
+            w01 = x01 * x01 + 1e-3
+            w10 = x10 * x10 + 1e-3
+            w11 = x11 * x11 + 1e-3
+            w_sum = w00 + w01 + w10 + w11
+            p_l2 = (w00 / w_sum) * x00 + (w01 / w_sum) * x01 + (w10 / w_sum) * x10 + (w11 / w_sum) * x11
+            if dw_out.dtype == torch.float16:
+                p_l2 = p_l2.clamp(-65000.0, 65000.0)
+        return self.pw(p_l2.to(dw_out.dtype) + dw_out)
 
 
 class SoftSNREnergyCalibrator(nn.Module):
     """
     Pre-Decoder pixel-wise soft SNR energy shrinkage (protects LayerNorm from amplifying pure-sky noise)
-    followed by 1x1 projection to 256ch.
+    followed by 1x1 projection to 256ch. Computed strictly in FP32/FP64 with autocast disabled.
     """
 
     def __init__(self, c1: int, c2: int = 256, init_tau: float = 0.15):
@@ -259,17 +276,23 @@ class SoftSNREnergyCalibrator(nn.Module):
         if getattr(self, "fused", False):
             return self
         self.proj.switch_to_deploy()
+        for p in self.parameters():
+            p.requires_grad_(False)
         self.fused = True
         return self
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         calc_dtype = torch.float64 if x.dtype == torch.float64 else torch.float32
-        xf = x.to(calc_dtype)
-        e_sq = (xf * xf).mean(dim=1, keepdim=True) + 1e-6
-        tau = F.softplus(self.theta.to(calc_dtype))
-        snr_gain = torch.sqrt(e_sq / (e_sq + tau * tau))
-        x_cal = (xf * snr_gain).to(x.dtype)
-        return self.proj(x_cal)
+        dev_type = x.device.type if x.device.type in ("cuda", "cpu") else "cuda"
+        with torch.amp.autocast(dev_type, enabled=False):
+            xf = x.to(calc_dtype)
+            e_sq = (xf * xf).mean(dim=1, keepdim=True) + 1e-5
+            tau = F.softplus(self.theta.to(calc_dtype)).clamp(min=1e-3, max=10.0)
+            snr_gain = torch.sqrt(e_sq / (e_sq + tau * tau))
+            x_cal = xf * snr_gain
+            if x.dtype == torch.float16:
+                x_cal = x_cal.clamp(-65000.0, 65000.0)
+        return self.proj(x_cal.to(x.dtype))
 ```
 
 ### 10.6.2 `parse_model` 注册扩展

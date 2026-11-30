@@ -7,6 +7,8 @@ CPU End-to-End Verification for all 12 Neck v2 YAML configs (R18 + HRNetStarFast
   4. Strict FP64 pre-decoder deploy equivalence (`Rel64 < 1e-12`), FP32 pre-decoder (`Rel32 < 1e-5`),
      sorted end-to-end top-300 score diff (`< 1e-4`), zero Backbone/Neck BN, `Grads=0`,
      and double `switch_to_deploy()` idempotency across all Neck modules.
+  5. AMP FP16 extreme stress test (units at +-500 / all-zeros + full-model autocast FP16 with
+     +-48 edges & zero letterbox borders under GradScaler-like scaling) checking zero NaN anywhere.
 """
 
 from __future__ import annotations
@@ -41,6 +43,12 @@ import yaml
 torch.Tensor.cuda = lambda self, *a, **kw: self
 torch.nn.Module.cuda = lambda self, *a, **kw: self
 
+from rtdetr_neck_v2 import (  # noqa: E402
+    HermiteStarCrossFusion,
+    OrthogonalSubspaceFusion,
+    RationalL2Downsample,
+    SoftSNREnergyCalibrator,
+)
 from ultralytics.nn.tasks import RTDETRDetectionModel  # noqa: E402
 
 
@@ -114,7 +122,66 @@ def randomize_neck_bns(mdl: RTDETRDetectionModel, neck_start: int):
                         mod.running_var.uniform_(0.8, 1.2)
 
 
+def run_unit_fp16_stress():
+    """Directly verify critical nonlinear NeckI/NeckG units against FP16 overflow & zero-border NaNs."""
+    unit_specs = [
+        ("RationalL2Downsample", RationalL2Downsample(128, 128), (2, 128, 40, 40)),
+        ("SoftSNREnergyCalibrator", SoftSNREnergyCalibrator(128, 256, 0.15), (2, 128, 40, 40)),
+        ("HermiteStarCrossFusion", HermiteStarCrossFusion([128, 128], 128, True, 2), [(2, 128, 40, 40), (2, 128, 20, 20)]),
+        ("OrthogonalSubspaceFusion", OrthogonalSubspaceFusion([128, 128], 128, 8, True), [(2, 128, 40, 40), (2, 128, 20, 20)]),
+    ]
+    for uname, umod, shp in unit_specs:
+        for bn in umod.modules():
+            if isinstance(bn, nn.BatchNorm2d):
+                bn.eps = 1e-3
+                bn.momentum = 0.03
+        umod.train()
+        for case in ("outliers_500", "all_zeros", "zeros_border_500"):
+            umod.zero_grad()
+            def _mk(s_shape):
+                t = torch.randn(*s_shape) * 10.0
+                if case == "outliers_500":
+                    t[0, 0, 0, 0] = 500.0
+                    t[0, 0, 0, 1] = -500.0
+                elif case == "all_zeros":
+                    t.zero_()
+                else:
+                    t[:, :, : s_shape[2] // 2, :] = 0.0
+                    t[0, 0, -1, -1] = 500.0
+                    t[0, 0, -1, -2] = -500.0
+                return t.detach().requires_grad_(True)
+
+            if isinstance(shp, list):
+                leaves = [_mk(s) for s in shp]
+                inp = [l.half() for l in leaves]
+            else:
+                leaf = _mk(shp)
+                leaves = [leaf]
+                inp = leaf.half()
+
+            with torch.amp.autocast("cpu", dtype=torch.float16):
+                out = umod(inp)
+            assert bool(torch.isfinite(out).all()), f"[UNIT FAIL] {uname} ({case}) forward non-finite!"
+            for bn in umod.modules():
+                if isinstance(bn, nn.BatchNorm2d):
+                    assert bool(torch.isfinite(bn.running_mean).all()) and bool(torch.isfinite(bn.running_var).all()), (
+                        f"[UNIT FAIL] {uname} ({case}) BN stats corrupted!"
+                    )
+            loss = (out.float().mean() + out.float().reshape(-1)[0] * 0.1) * 2048.0
+            loss.backward()
+            for l in leaves:
+                assert l.grad is not None and bool(torch.isfinite(l.grad).all()), (
+                    f"[UNIT FAIL] {uname} ({case}) input grad non-finite!"
+                )
+            for p in umod.parameters():
+                if p.grad is not None:
+                    assert bool(torch.isfinite(p.grad).all()), f"[UNIT FAIL] {uname} ({case}) param grad non-finite!"
+    print("[PASS] Extreme FP16 Unit Stress (+-500 outliers / all-zeros / zero-border, scale=2048): OK", flush=True)
+
+
 def main():
+    run_unit_fp16_stress()
+
     x_640 = torch.randn(1, 3, 640, 640, dtype=torch.float32)
     x_128_eq = torch.randn(1, 3, 128, 128, dtype=torch.float32)
     dummy_batch = {
@@ -122,6 +189,18 @@ def main():
         "cls": torch.tensor([[0], [0]], dtype=torch.float32),
         "bboxes": torch.tensor([[0.5, 0.5, 0.08, 0.08], [0.25, 0.35, 0.05, 0.05]], dtype=torch.float32),
         "batch_idx": torch.tensor([0, 1], dtype=torch.int64),
+    }
+
+    # Extreme AMP stress batch: high-contrast +-48 patches alongside zero letterbox borders
+    amp_img = torch.randn(2, 3, 128, 128, dtype=torch.float32) * 5.0
+    amp_img[:, :, :24, :] = 0.0
+    amp_img[0, :, 40:44, 40:44] = 48.0
+    amp_img[0, :, 44:48, 40:44] = -48.0
+    amp_batch = {
+        "img": amp_img,
+        "cls": dummy_batch["cls"],
+        "bboxes": dummy_batch["bboxes"],
+        "batch_idx": dummy_batch["batch_idx"],
     }
 
     for name, yp, neck_start in ALL_CONFIGS:
@@ -199,12 +278,28 @@ def main():
             rel64 = max((a - b).abs().max().item() / (a.abs().max() + 1e-8) for a, b in zip(outs_b, outs_a))
             assert rel64 < 1e-12, f"{name} FP64 rel diff too large: {rel64}"
 
+        # 5. Full-model AMP float16 autocast extreme stress check
+        m_amp = copy.deepcopy(m1).train()
+        m_amp.args = {"box": 7.5, "cls": 0.5, "dfl": 1.5}
+        with torch.amp.autocast("cpu", dtype=torch.float16):
+            amp_loss, _ = m_amp.loss(amp_batch)
+        amp_tot = amp_loss.sum()
+        assert torch.isfinite(amp_tot).item(), f"{name} AMP FP16 stress loss NaN/Inf: {amp_tot}"
+        (amp_tot * 2048.0).backward()
+        assert all(
+            torch.isfinite(bn.running_mean).all().item() and torch.isfinite(bn.running_var).all().item()
+            for bn in m_amp.modules() if isinstance(bn, nn.BatchNorm2d)
+        ), f"{name} AMP stress corrupted BN running stats!"
+        assert all(
+            not torch.isnan(p.grad).any().item() for p in m_amp.parameters() if p.grad is not None
+        ), f"{name} AMP stress produced NaN grad!"
+
         p_dp = sum(p.numel() for p in m_fused.parameters()) / 1e6
         print(
             f"[PASS] {name:24s} | nc1={tuple(y1.shape)} nc80={tuple(y80.shape)} "
-            f"| P_dp={p_dp:5.2f}M | loss={total_loss.item():6.2f} "
+            f"| P_dp={p_dp:5.2f}M | loss={total_loss.item():6.2f} amp={amp_tot.item():6.2f} "
             f"| Rel32={rel32_neck:.2e} ScoreDiff={score_diff32:.2e} Rel64={rel64:.2e} "
-            f"| BN_preDec={bb_neck_bns} Gr={grads_after} | EMA+Pickle=OK",
+            f"| BN_preDec={bb_neck_bns} Gr={grads_after} | EMA+Pickle+AMP=OK",
             flush=True,
         )
 

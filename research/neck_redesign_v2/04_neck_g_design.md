@@ -187,15 +187,20 @@ class OrthogonalSubspaceFusion(nn.Module):
 
         b, c, h, w = xa.shape
         calc_dtype = torch.float64 if xa.dtype == torch.float64 else torch.float32
-        ctx = torch.amp.autocast("cuda", enabled=False) if xa.is_cuda else contextlib.nullcontext()
-        with ctx:
+        dev_type = xa.device.type if xa.device.type in ("cuda", "cpu") else "cuda"
+        with torch.amp.autocast(dev_type, enabled=False):
             xa_f = xa.to(calc_dtype).view(b, self.groups, self.c_g, h, w)
             xs_f = xs.to(calc_dtype).view(b, self.groups, self.c_g, h, w)
             dot = (xa_f * xs_f).sum(dim=2, keepdim=True)
-            norm_sq = (xa_f * xa_f).sum(dim=2, keepdim=True) + 1e-6
+            norm_sq = (xa_f * xa_f).sum(dim=2, keepdim=True) + 1e-4
             alpha = dot / norm_sq
-            p_par = (torch.tanh(alpha) * xa_f).reshape(b, c, h, w).to(xa.dtype)
-            r_orth = (xs_f - alpha * xa_f).reshape(b, c, h, w).to(xa.dtype)
+            p_par = (torch.tanh(alpha) * xa_f).reshape(b, c, h, w)
+            r_orth = (xs_f - alpha * xa_f).reshape(b, c, h, w)
+            if xa.dtype == torch.float16:
+                p_par = p_par.clamp(-65000.0, 65000.0)
+                r_orth = r_orth.clamp(-65000.0, 65000.0)
+            p_par = p_par.to(xa.dtype)
+            r_orth = r_orth.to(xa.dtype)
 
         return xa + self.omega_par.to(xa.dtype) * p_par + self.psi_innov(r_orth)
 ```
