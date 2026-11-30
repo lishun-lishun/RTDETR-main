@@ -41,11 +41,24 @@ for env_p in [
         sys.path.append(env_p)
 
 import torch
+import torch.nn.functional as F
 import yaml
 
 # Prevent MAC.py unconditional .cuda() calls on CPU-only verification
 torch.Tensor.cuda = lambda self, *a, **kw: self
 torch.nn.Module.cuda = lambda self, *a, **kw: self
+
+# Enforce PyTorch <= 2.3 rule locally: CPU grid_sample fails on Half when autocast is disabled
+_ORIG_GRID_SAMPLE = F.grid_sample
+
+
+def _pt23_compat_grid_sample(inp, grid, *args, **kwargs):
+    if inp.device.type == "cpu" and inp.dtype == torch.float16 and not torch.is_autocast_cpu_enabled():
+        raise RuntimeError("PyTorch <=2.3 compat: grid_sampler_2d_cpu not implemented for Half")
+    return _ORIG_GRID_SAMPLE(inp, grid, *args, **kwargs)
+
+
+F.grid_sample = _pt23_compat_grid_sample
 
 from ultralytics.nn.tasks import RTDETRDetectionModel  # noqa: E402
 

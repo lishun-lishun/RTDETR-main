@@ -112,7 +112,7 @@ class MRFMSDeformAttn(nn.Module):
 
         value_list = value.split([h * w for h, w in value_shapes], dim=1)
         offset_list = sampling_offsets.split(self.n_points_list, dim=3)
-        sampled_list = []
+        grid_list = []
 
         with fp32_autocast_disabled(query):
             ref_xy_f = ref_xy.float()
@@ -131,15 +131,28 @@ class MRFMSDeformAttn(nn.Module):
                     norm_l = torch.tensor([float(w_l), float(h_l)], device=query.device, dtype=torch.float32)
                     loc_l = ref_xy_f[:, :, None, None, :] + off_l / norm_l.view(1, 1, 1, 1, 2)
 
-                grid_l = (2.0 * loc_l - 1.0).to(value.dtype).transpose(1, 2).flatten(0, 1)
-                val_l = value_list[lvl].flatten(2).transpose(1, 2).reshape(bs * self.n_heads, head_dim, h_l, w_l)
+                grid_l = (2.0 * loc_l - 1.0).transpose(1, 2).flatten(0, 1)  # float32 [bs*nh, len_q, k_l, 2]
+                grid_list.append(grid_l)
+
+        sampled_list = []
+        cpu_low_prec = (value.device.type == "cpu") and (value.dtype in (torch.float16, torch.bfloat16))
+        for lvl, (h_l, w_l) in enumerate(value_shapes):
+            val_l = value_list[lvl].flatten(2).transpose(1, 2).reshape(bs * self.n_heads, head_dim, h_l, w_l)
+            if cpu_low_prec:
+                # PyTorch <= 2.3 lacks CPU Half/BFloat16 `grid_sampler_2d_cpu`; upcast on CPU only
                 samp_l = F.grid_sample(
-                    val_l, grid_l, mode="bilinear", padding_mode="zeros", align_corners=False
+                    val_l.float(), grid_list[lvl].float(), mode="bilinear", padding_mode="zeros", align_corners=False
+                ).to(value.dtype)
+            else:
+                samp_l = F.grid_sample(
+                    val_l, grid_list[lvl].to(val_l.dtype), mode="bilinear", padding_mode="zeros", align_corners=False
                 )  # [bs*nh, head_dim, len_q, k_l]
-                sampled_list.append(samp_l)
+            sampled_list.append(samp_l)
 
         sampled_all = torch.cat(sampled_list, dim=-1)  # [bs*nh, head_dim, len_q, total_points]
-        attn_w = attention_weights.transpose(1, 2).reshape(bs * self.n_heads, 1, len_q, self.total_points)
+        attn_w = attention_weights.transpose(1, 2).reshape(
+            bs * self.n_heads, 1, len_q, self.total_points
+        ).to(sampled_all.dtype)
         output = (sampled_all * attn_w).sum(-1).view(bs, self.d_model, len_q).transpose(1, 2).contiguous()
         return self.output_proj(output)
 
