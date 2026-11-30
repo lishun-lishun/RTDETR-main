@@ -1,3 +1,6 @@
+# >>> [IMP3_INNOVATIONS_BEGIN] >>>
+from ultralytics.nn.modules.imp3_innovations import SaliencyRTDETRDecoder
+# <<< [IMP3_INNOVATIONS_END] <<<
 # >>> [NECK_INNOVATIONS_BEGIN] >>>
 from ultralytics.nn.modules.neck_innovations import (
     LocalContrastEnhance,
@@ -1241,6 +1244,10 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = ch[f[0]]
             args = [ch[f[1]], *args]
         # <<< [NECK_INNOVATIONS_END] <<<
+        # >>> [IMP3_INNOVATIONS_BEGIN] >>>
+        elif m is SaliencyRTDETRDecoder:
+            args.insert(1, [ch[x] for x in f])
+        # <<< [IMP3_INNOVATIONS_END] <<<
         elif m in (RTDETRDecoder, UAVResearchDecoder, TinyUAVDecoder):  # special case, channels arg must be passed in index 1
             args.insert(1, [ch[x] for x in f])
         elif isinstance(m, str):

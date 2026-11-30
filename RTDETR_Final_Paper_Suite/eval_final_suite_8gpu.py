@@ -190,6 +190,8 @@ def main():
         "Imp1_NeckA_LCDRepPConv": 20, "Imp1_NeckB_StarRepCCFM": 21,
         "Imp1_NeckC_SubPixelDyGate": 22, "Imp1_NeckD_DyTStripAIFI": 23,
         "Imp1_NeckE_MaxConvDownRep": 24,
+        "Imp3A_ScaleAdaptiveCDN": 30, "Imp3B_SaliencyQuerySel": 31,
+        "Imp3C_ScaleMatcherO2M": 32, "Imp3D_ScaleMPDIoU": 33,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

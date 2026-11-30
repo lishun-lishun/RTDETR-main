@@ -115,6 +115,7 @@ def resolve_dataset_yaml(dataset: str) -> Path:
 
 # model_name -> (yaml_path, use_inner_nwd_loss)
 NECK_CFG_DIR = REPO_ROOT / "rtdetr_neck_innovations" / "configs"
+IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 MODEL_SPECS = {
     "Imp1_Backbone_HRNetStarFast": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
     "Imp2_Neck_HiLoHaar": (SUITE_DIR / "configs" / "final_imp2_neck_hilohaar.yaml", False),
@@ -136,6 +137,17 @@ MODEL_SPECS = {
     "Imp1_NeckC_SubPixelDyGate": (NECK_CFG_DIR / "imp1_neck_c_dysample_gate.yaml", False),
     "Imp1_NeckD_DyTStripAIFI": (NECK_CFG_DIR / "imp1_neck_d_dyt_strip_aifi.yaml", False),
     "Imp1_NeckE_MaxConvDownRep": (NECK_CFG_DIR / "imp1_neck_e_maxconv_down_rep.yaml", False),
+    # 4 Innovation 3 Candidates on RT-DETR-R18 (Zero / Near-Zero Deploy Overhead)
+    "Imp3A_ScaleAdaptiveCDN": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml", False),
+    "Imp3B_SaliencyQuerySel": (IMP3_CFG_DIR / "r18_imp3b_saliency_querysel.yaml", False),
+    "Imp3C_ScaleMatcherO2M": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml", False),
+    "Imp3D_ScaleMPDIoU": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml", False),
+}
+
+IMP3_PATCH_MODES = {
+    "Imp3A_ScaleAdaptiveCDN": "imp3a_cdn",
+    "Imp3C_ScaleMatcherO2M": "imp3c_matcher_o2m",
+    "Imp3D_ScaleMPDIoU": "imp3d_mpdiou_vfl",
 }
 
 
@@ -196,8 +208,9 @@ def main():
         "pretrained": False,
     }
 
+    imp3_mode = IMP3_PATCH_MODES.get(args.model, "")
     print("=" * 88, flush=True)
-    print(f"[Final Paper Suite] Dataset={args.dataset} | Model={args.model} | InnerNWD={use_inner_nwd}", flush=True)
+    print(f"[Final Paper Suite] Dataset={args.dataset} | Model={args.model} | InnerNWD={use_inner_nwd} | Imp3Mode={imp3_mode or 'none'}", flush=True)
     print(f"[Output Dir]        {out_dir}", flush=True)
     print(f"[Data YAML]         {data_yaml}", flush=True)
     print("=" * 88, flush=True)
@@ -216,10 +229,20 @@ def main():
         from ultralytics.nn.modules.exp28_plus import patch_rtdetr_inner_nwd_loss
         patch_rtdetr_inner_nwd_loss(ratio=1.25, nwd_c=0.05, nwd_max_weight=0.25)
 
+    if imp3_mode == "imp3a_cdn":
+        from rtdetr_imp3_innovations.rtdetr_imp3_patches import patch_rtdetr_imp3a_scale_adaptive_cdn
+        patch_rtdetr_imp3a_scale_adaptive_cdn(ref_area=0.01, min_factor=0.25, max_factor=1.0, gamma=0.25)
+    elif imp3_mode == "imp3c_matcher_o2m":
+        from rtdetr_imp3_innovations.rtdetr_imp3_patches import patch_rtdetr_imp3c_scale_matcher_o2m
+        patch_rtdetr_imp3c_scale_matcher_o2m(small_area_thresh=0.01, center_cost_weight=1.0, top_k=2, loss_weight=0.25)
+    elif imp3_mode == "imp3d_mpdiou_vfl":
+        from rtdetr_imp3_innovations.rtdetr_imp3_patches import patch_rtdetr_imp3d_scale_mpdiou
+        patch_rtdetr_imp3d_scale_mpdiou(boost_alpha=0.5, ref_area=0.01)
+
     from ultralytics import RTDETR
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    meta = dict(train_kwargs, dataset=args.dataset, model_key=args.model, use_inner_nwd=use_inner_nwd)
+    meta = dict(train_kwargs, dataset=args.dataset, model_key=args.model, use_inner_nwd=use_inner_nwd, imp3_mode=imp3_mode)
     (out_dir / "training_config.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
     if args.resume and last_pt.is_file():

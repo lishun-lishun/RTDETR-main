@@ -146,3 +146,6 @@ from .neck_innovations import (
     MaxConvDown,
 )
 # <<< [NECK_INNOVATIONS_END] <<<
+# >>> [IMP3_INNOVATIONS_BEGIN] >>>
+from .imp3_innovations import LocalSaliencyBias, SaliencyRTDETRDecoder
+# <<< [IMP3_INNOVATIONS_END] <<<
