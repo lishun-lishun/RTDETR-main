@@ -137,51 +137,57 @@ MODEL_SPECS.update({
 
 ---
 
-## 四、推荐标准训练 CLI 执行命令（兼容 `train_final_suite.py`）
+## 四、对齐 `Baseline_R18` 与 `R18_NeckB_StarRepCCFM` 的标准单卡训练 CLI（`DUT-Anti-UAV`）
 
-[train_final_suite.py](file:///E:/code/RT-DETR/RTDETR-main/RTDETR_Final_Paper_Suite/train_final_suite.py) 默认开启 `amp=True, optimizer="AdamW", lr0=1e-4, lrf=0.1, cos_lr=True, mosaic=0.0, cudnn.benchmark=True`。
+[train_final_suite.py](file:///E:/code/RT-DETR/RTDETR-main/RTDETR_Final_Paper_Suite/train_final_suite.py) 与全套 `run_gpu*.sh` 严格共用同一套基准超参：`epochs=150, patience=0, imgsz=640, optimizer="AdamW", lr0=1e-4, lrf=0.1, momentum=0.9, weight_decay=1e-4, warmup_epochs=5.0, cos_lr=True, amp=True, mosaic=0.0, close_mosaic=0, mixup=0.0, copy_paste=0.0, seed=0, deterministic=False, plots=False, pretrained=False`。所有新 Neck 变体的 `use_inner_nwd` 与 `imp3_mode` 均为关闭状态，与 `R18_NeckB_StarRepCCFM` 保持 100% 单变量对照。
 
-### 4.1 第 1 步：空跑校验配置路径与数据解析（`--execute` 省略即为 Dry-Run）
+### 4.1 第 1 步：创建日志目录并执行 Dry-Run 配置检验（省略 `--execute`）
 ```bash
-python RTDETR_Final_Paper_Suite/train_final_suite.py \
+mkdir -p final_model/_logs
+OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTHONUNBUFFERED=1 CUDA_VISIBLE_DEVICES=1 \
+  python -u RTDETR_Final_Paper_Suite/train_final_suite.py \
   --dataset DUT-Anti-UAV \
-  --model Imp1_NeckH_PALPPyramid \
-  --epochs 150 \
-  --batch 8 \
-  --micro-batch 8 \
-  --imgsz 640 \
-  --lr0 1e-4 \
-  --seed 0
+  --model R18_NeckH_PALPPyramid \
+  --epochs 150 --batch 8 --micro-batch 8 --workers 4 --seed 0 --device 0
 ```
 
-### 4.2 第 2 步：启动 Top-3 + 容量基线训练（以 RTX 4090 / A30 `batch=8` 或 `--batch 16` 为例）
+### 4.2 第 2 步：Stage 1 — 基于 `R18` 主干的单改 Neck 公平对照（完全对齐 `R18_NeckB_StarRepCCFM`）
 ```bash
-# 1. 容量对称强对照（HRNetStarFast + SlimNative）
-python RTDETR_Final_Paper_Suite/train_final_suite.py \
-  --dataset DUT-Anti-UAV --model Imp1_SlimNative \
-  --epochs 150 --batch 8 --micro-batch 8 --imgsz 640 --seed 0 --execute
+# 首选 #1：R18 + NeckH (PALP-Neck)
+OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTHONUNBUFFERED=1 CUDA_VISIBLE_DEVICES=1 \
+  python -u RTDETR_Final_Paper_Suite/train_final_suite.py \
+  --dataset DUT-Anti-UAV --model R18_NeckH_PALPPyramid \
+  --epochs 150 --batch 8 --micro-batch 8 --workers 4 --seed 0 --device 0 --execute \
+  2>&1 | tee final_model/_logs/DUT-Anti-UAV_R18_NeckH_PALPPyramid.log
 
-# 2. 第一推荐主力方案：NeckH (PALP-Neck)
-python RTDETR_Final_Paper_Suite/train_final_suite.py \
-  --dataset DUT-Anti-UAV --model Imp1_NeckH_PALPPyramid \
-  --epochs 150 --batch 8 --micro-batch 8 --imgsz 640 --seed 0 --execute
+# 第二 #2：R18 + NeckG (COSI-Neck)
+OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTHONUNBUFFERED=1 CUDA_VISIBLE_DEVICES=1 \
+  python -u RTDETR_Final_Paper_Suite/train_final_suite.py \
+  --dataset DUT-Anti-UAV --model R18_NeckG_COSIPyramid \
+  --epochs 150 --batch 8 --micro-batch 8 --workers 4 --seed 0 --device 0 --execute \
+  2>&1 | tee final_model/_logs/DUT-Anti-UAV_R18_NeckG_COSIPyramid.log
 
-# 3. 第二推荐机理方案：NeckG (COSI-Neck) — 建议重点同步验证 Det-Fly
-python RTDETR_Final_Paper_Suite/train_final_suite.py \
-  --dataset Det-Fly --model Imp1_NeckG_COSIPyramid \
-  --epochs 150 --batch 8 --micro-batch 8 --imgsz 640 --seed 0 --execute
+# 第三 #3：R18 + NeckJ (HF-RepNeck)
+OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTHONUNBUFFERED=1 CUDA_VISIBLE_DEVICES=1 \
+  python -u RTDETR_Final_Paper_Suite/train_final_suite.py \
+  --dataset DUT-Anti-UAV --model R18_NeckJ_HFRepNeck \
+  --epochs 150 --batch 8 --micro-batch 8 --workers 4 --seed 0 --device 0 --execute \
+  2>&1 | tee final_model/_logs/DUT-Anti-UAV_R18_NeckJ_HFRepNeck.log
 
-# 4. 第三推荐极速方案：NeckJ (HF-RepNeck)
-python RTDETR_Final_Paper_Suite/train_final_suite.py \
-  --dataset DUT-Anti-UAV --model Imp1_NeckJ_HFRepNeck \
-  --epochs 150 --batch 8 --micro-batch 8 --imgsz 640 --seed 0 --execute
+# 容量对照基准（R18 + SlimNative 128ch）
+OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTHONUNBUFFERED=1 CUDA_VISIBLE_DEVICES=1 \
+  python -u RTDETR_Final_Paper_Suite/train_final_suite.py \
+  --dataset DUT-Anti-UAV --model R18_SlimNative \
+  --epochs 150 --batch 8 --micro-batch 8 --workers 4 --seed 0 --device 0 --execute \
+  2>&1 | tee final_model/_logs/DUT-Anti-UAV_R18_SlimNative.log
 ```
+> 同理可将 `--model` 与日志名替换为 `R18_NeckF_SPCDAG`、`R18_NeckI_StarMatchedSNR` 与 `Baseline_R18`，或 Stage 2 协同系列 `Imp1_SlimNative`、`Imp1_NeckF_SPCDAG`、`Imp1_NeckG_COSIPyramid`、`Imp1_NeckH_PALPPyramid`、`Imp1_NeckI_StarMatchedSNR`、`Imp1_NeckJ_HFRepNeck`。
 
-### 4.3 断点恢复命令（`--resume` 自动定位 `final_model/<Dataset>/<Model>/weights/last.pt`）
+### 4.3 断点续训与单卡评测（自动读取 `weights/last.pt`）
 ```bash
-python RTDETR_Final_Paper_Suite/train_final_suite.py \
-  --dataset DUT-Anti-UAV \
-  --model Imp1_NeckH_PALPPyramid \
-  --resume \
-  --execute
+OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTHONUNBUFFERED=1 CUDA_VISIBLE_DEVICES=1 \
+  python -u RTDETR_Final_Paper_Suite/train_final_suite.py \
+  --dataset DUT-Anti-UAV --model R18_NeckH_PALPPyramid \
+  --epochs 150 --batch 8 --micro-batch 8 --workers 4 --seed 0 --device 0 --resume --execute \
+  2>&1 | tee -a final_model/_logs/DUT-Anti-UAV_R18_NeckH_PALPPyramid.log
 ```
