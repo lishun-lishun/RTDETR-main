@@ -300,13 +300,16 @@ class IMRDenseSupCriterion(RTDETRDetectionLoss):
             quality = ps.pow(0.3) * geo.pow(0.7) * gauss  # [nq, M]
 
             areas = gb_f[:, 2] * gb_f[:, 3]
+            k_vec = torch.where(
+                areas < self.small_area_thresh,
+                6,
+                torch.where(areas < self.mid_area_thresh, 4, 3),
+            )
+            max_k = min(6, nq)
+            _, top_idx = torch.topk(quality, max_k, dim=0)
+            rank_mask = torch.arange(max_k, device=device).unsqueeze(1) < k_vec.unsqueeze(0)
             q_mask = torch.zeros((nq, num_gt), dtype=torch.bool, device=device)
-            for j in range(num_gt):
-                a_j = float(areas[j].item())
-                k_j = 6 if a_j < self.small_area_thresh else (4 if a_j < self.mid_area_thresh else 3)
-                k_eff = min(k_j, nq)
-                top_q = torch.topk(quality[:, j], k_eff).indices
-                q_mask[top_q, j] = True
+            q_mask.scatter_(0, top_idx, rank_mask)
 
             # Resolve multi-GT conflict cleanly: each positive query keeps its highest-quality GT
             masked_q = torch.where(q_mask, quality, torch.full_like(quality, -1.0))

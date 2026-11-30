@@ -204,9 +204,12 @@ class LDCQuerySelCriterion(RTDETRDetectionLoss):
             sig_x = torch.maximum(self.gaussian_rho * gb_f[None, :, 2], min_sx[:, None])
             sig_y = torch.maximum(self.gaussian_rho * gb_f[None, :, 3], min_sy[:, None])
             gauss = torch.exp(-0.5 * ((dx / sig_x).pow(2) + (dy / sig_y).pow(2)))  # [N_tok, M]
-            for j in range(gb_f.shape[0]):
-                c_j = int(gc[j].item())
-                targets[b_idx, :, c_j] = torch.maximum(targets[b_idx, :, c_j], gauss[:, j])
+            if self.nc == 1:
+                targets[b_idx, :, 0] = gauss.max(dim=1).values
+            else:
+                for j in range(gb_f.shape[0]):
+                    c_j = int(gc[j].item())
+                    targets[b_idx, :, c_j] = torch.maximum(targets[b_idx, :, c_j], gauss[:, j])
         return targets
 
     def forward(self, preds, batch, dn_bboxes=None, dn_scores=None, dn_meta=None, train_cache=None):
