@@ -117,6 +117,7 @@ def resolve_dataset_yaml(dataset: str) -> Path:
 NECK_CFG_DIR = REPO_ROOT / "rtdetr_neck_innovations" / "configs"
 NECK_V2_CFG_DIR = REPO_ROOT / "rtdetr_neck_v2" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
+IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
     "Imp1_Backbone_HRNetStarFast": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
     "Imp2_Neck_HiLoHaar": (SUITE_DIR / "configs" / "final_imp2_neck_hilohaar.yaml", False),
@@ -162,6 +163,18 @@ MODEL_SPECS = {
     "Imp1_Imp3B_SaliencyQuerySel": (IMP3_CFG_DIR / "imp1_imp3b_saliency_querysel.yaml", False),
     "Imp1_Imp3C_ScaleMatcherO2M": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
     "Imp1_Imp3D_ScaleMPDIoU": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
+    # 5 Post-Encoder Backend Innovations (Imp3 v2) on Original RT-DETR-R18
+    "R18_Head1_SubPixelFDR": (IMP3_V2_CFG_DIR / "r18_head1_subpixel_fdr.yaml", False),
+    "R18_Head2_MRFDeform": (IMP3_V2_CFG_DIR / "r18_head2_mrf_deform.yaml", False),
+    "R18_Head3_CAHMAL": (IMP3_V2_CFG_DIR / "r18_head3_ca_hmal.yaml", False),
+    "R18_Head4_IMRDenseSup": (IMP3_V2_CFG_DIR / "r18_head4_imr_densesup.yaml", False),
+    "R18_Head5_LDCQuerySel": (IMP3_V2_CFG_DIR / "r18_head5_ldc_querysel.yaml", False),
+    # 5 Post-Encoder Backend Innovations (Imp3 v2) on Improved HRNetStarFast (Imp1)
+    "Imp1_Head1_SubPixelFDR": (IMP3_V2_CFG_DIR / "imp1_head1_subpixel_fdr.yaml", False),
+    "Imp1_Head2_MRFDeform": (IMP3_V2_CFG_DIR / "imp1_head2_mrf_deform.yaml", False),
+    "Imp1_Head3_CAHMAL": (IMP3_V2_CFG_DIR / "imp1_head3_ca_hmal.yaml", False),
+    "Imp1_Head4_IMRDenseSup": (IMP3_V2_CFG_DIR / "imp1_head4_imr_densesup.yaml", False),
+    "Imp1_Head5_LDCQuerySel": (IMP3_V2_CFG_DIR / "imp1_head5_ldc_querysel.yaml", False),
 }
 
 IMP3_PATCH_MODES = {

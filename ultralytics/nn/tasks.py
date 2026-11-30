@@ -1,3 +1,11 @@
+# >>> [IMP3_V2_BEGIN] >>>
+from ultralytics.nn.modules.imp3_v2 import (
+    IMRDenseSupDecoder,
+    LDCQuerySelDecoder,
+    MRFDeformDecoder,
+    SubPixelFDRDecoder,
+)
+# <<< [IMP3_V2_END] <<<
 # >>> [IMP3_INNOVATIONS_BEGIN] >>>
 from ultralytics.nn.modules.imp3_innovations import SaliencyRTDETRDecoder
 # <<< [IMP3_INNOVATIONS_END] <<<
@@ -574,6 +582,10 @@ class RTDETRDetectionModel(DetectionModel):
         if tiny:
             from ultralytics.models.utils.tiny_uav_loss import TinyUAVRTDETRLoss
             return TinyUAVRTDETRLoss(nc=self.nc, settings=tiny, use_vfl=True, use_sl=False, use_emasl=False, use_svfl=False, use_emasvfl=False, use_mal=False)
+        imp3_v2_cfg = self.yaml.get('imp3_v2')
+        if imp3_v2_cfg:
+            from rtdetr_imp3_v2 import build_imp3_v2_criterion
+            return build_imp3_v2_criterion(nc=self.nc, cfg=imp3_v2_cfg)
         cfg = self.yaml.get('uav_research', {})
         size = cfg.get('size_loss', {})
         if size.get('enabled', False):
@@ -619,30 +631,42 @@ class RTDETRDetectionModel(DetectionModel):
             'bboxes': batch['bboxes'].to(device=img.device),
             'batch_idx': batch_idx.to(img.device, dtype=torch.long).view(-1),
             'gt_groups': gt_groups}
+        has_imp3_v2 = bool(self.yaml.get('imp3_v2'))
+        if has_imp3_v2:
+            targets['epoch'] = int(batch.get('epoch', 0))
+            targets['epochs'] = int(batch.get('epochs', 150))
 
-        # DUT-SPARSE-V3 opt-in temporary encoder hook (no persistent hooks).
-        if self.yaml.get('dut_sparse_v3') and preds is None:
-            with self.criterion.capture_head(self.model[-1]):
-                preds = self.predict(img, batch=targets)
-        else:
-            preds = self.predict(img, batch=targets) if preds is None else preds
-        dec_bboxes, dec_scores, enc_bboxes, enc_scores, dn_meta = preds if self.training else preds[1]
-        if dn_meta is None:
-            dn_bboxes, dn_scores = None, None
-        else:
-            dn_bboxes, dec_bboxes = torch.split(dec_bboxes, dn_meta['dn_num_split'], dim=2)
-            dn_scores, dec_scores = torch.split(dec_scores, dn_meta['dn_num_split'], dim=2)
+        try:
+            # DUT-SPARSE-V3 opt-in temporary encoder hook (no persistent hooks).
+            if self.yaml.get('dut_sparse_v3') and preds is None:
+                with self.criterion.capture_head(self.model[-1]):
+                    preds = self.predict(img, batch=targets)
+            else:
+                preds = self.predict(img, batch=targets) if preds is None else preds
+            dec_bboxes, dec_scores, enc_bboxes, enc_scores, dn_meta = preds if self.training else preds[1]
+            if dn_meta is None:
+                dn_bboxes, dn_scores = None, None
+            else:
+                dn_bboxes, dec_bboxes = torch.split(dec_bboxes, dn_meta['dn_num_split'], dim=2)
+                dn_scores, dec_scores = torch.split(dec_scores, dn_meta['dn_num_split'], dim=2)
 
-        dec_bboxes = torch.cat([enc_bboxes.unsqueeze(0), dec_bboxes])  # (7, bs, 300, 4)
-        dec_scores = torch.cat([enc_scores.unsqueeze(0), dec_scores])
+            dec_bboxes = torch.cat([enc_bboxes.unsqueeze(0), dec_bboxes])  # (7, bs, 300, 4)
+            dec_scores = torch.cat([enc_scores.unsqueeze(0), dec_scores])
 
-        extra_kwargs = {'apply_extra': self.training} if self.yaml.get('dut_sparse_v3') else {}
-        loss = self.criterion((dec_bboxes, dec_scores),
-                              targets,
-                              dn_bboxes=dn_bboxes,
-                              dn_scores=dn_scores,
-                              dn_meta=dn_meta,
-                              **extra_kwargs)
+            extra_kwargs = {'apply_extra': self.training} if self.yaml.get('dut_sparse_v3') else {}
+            if has_imp3_v2 and self.training:
+                train_cache = getattr(self.model[-1], '_train_cache', None)
+                if train_cache is not None:
+                    extra_kwargs['train_cache'] = train_cache
+            loss = self.criterion((dec_bboxes, dec_scores),
+                                  targets,
+                                  dn_bboxes=dn_bboxes,
+                                  dn_scores=dn_scores,
+                                  dn_meta=dn_meta,
+                                  **extra_kwargs)
+        finally:
+            if has_imp3_v2 and hasattr(self.model[-1], '_train_cache'):
+                self.model[-1]._train_cache = None
         
         loss_moe = torch.tensor(0.0, device=img.device)
         # MoE auxiliary loss
@@ -1295,6 +1319,10 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = make_divisible(min(args[0], max_channels) * width, 8)
             args = [c1_list, c2, *args[1:]]
         # <<< [NECK_V2_END] <<<
+        # >>> [IMP3_V2_BEGIN] >>>
+        elif m in (SubPixelFDRDecoder, MRFDeformDecoder, IMRDenseSupDecoder, LDCQuerySelDecoder):
+            args.insert(1, [ch[x] for x in f])
+        # <<< [IMP3_V2_END] <<<
         # >>> [IMP3_INNOVATIONS_BEGIN] >>>
         elif m is SaliencyRTDETRDecoder:
             args.insert(1, [ch[x] for x in f])

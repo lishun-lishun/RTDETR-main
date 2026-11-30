@@ -198,6 +198,10 @@ def main():
         "R18_NeckH_PALPPyramid": 53, "R18_NeckI_StarMatchedSNR": 54, "R18_NeckJ_HFRepNeck": 55,
         "Imp1_SlimNative": 60, "Imp1_NeckF_SPCDAG": 61, "Imp1_NeckG_COSIPyramid": 62,
         "Imp1_NeckH_PALPPyramid": 63, "Imp1_NeckI_StarMatchedSNR": 64, "Imp1_NeckJ_HFRepNeck": 65,
+        "R18_Head1_SubPixelFDR": 70, "R18_Head2_MRFDeform": 71, "R18_Head3_CAHMAL": 72,
+        "R18_Head4_IMRDenseSup": 73, "R18_Head5_LDCQuerySel": 74,
+        "Imp1_Head1_SubPixelFDR": 80, "Imp1_Head2_MRFDeform": 81, "Imp1_Head3_CAHMAL": 82,
+        "Imp1_Head4_IMRDenseSup": 83, "Imp1_Head5_LDCQuerySel": 84,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

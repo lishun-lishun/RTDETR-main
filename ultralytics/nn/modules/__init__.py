@@ -149,6 +149,14 @@ from .neck_innovations import (
 # >>> [IMP3_INNOVATIONS_BEGIN] >>>
 from .imp3_innovations import LocalSaliencyBias, SaliencyRTDETRDecoder
 # <<< [IMP3_INNOVATIONS_END] <<<
+# >>> [IMP3_V2_BEGIN] >>>
+from .imp3_v2 import (
+    IMRDenseSupDecoder,
+    LDCQuerySelDecoder,
+    MRFDeformDecoder,
+    SubPixelFDRDecoder,
+)
+# <<< [IMP3_V2_END] <<<
 # >>> [NECK_V2_BEGIN] >>>
 from .neck_v2 import (
     AbsorbedScaleAdd,

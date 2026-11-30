@@ -100,4 +100,6 @@ class RTDETRTrainer(DetectionTrainer):
         for i in range(bs):
             gt_bbox.append(batch['bboxes'][batch_idx == i].to(batch_idx.device))
             gt_class.append(batch['cls'][batch_idx == i].to(device=batch_idx.device, dtype=torch.long))
+        batch['epoch'] = int(getattr(self, 'epoch', 0))
+        batch['epochs'] = int(getattr(self, 'epochs', 150))
         return batch
