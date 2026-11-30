@@ -61,17 +61,31 @@ _torch_save = torch.save  # copy to avoid recursion errors
 
 def torch_save(*args, **kwargs):
     """
-    Use dill (if exists) to serialize the lambda functions where pickle does not do this.
+    Prefer standard library `pickle` first (fast, official PyTorch format, immune to `dill.save_type`
+    walking into active multiprocessing `RLock` objects when `workers > 0`), and fall back to `dill`
+    only if standard `pickle` cannot serialize an object (e.g., lambda functions).
 
     Args:
         *args (tuple): Positional arguments to pass to torch.save.
         **kwargs (dict): Keyword arguments to pass to torch.save.
     """
-    try:
-        import dill as pickle  # noqa
-    except ImportError:
-        import pickle
+    if 'pickle_module' in kwargs:
+        return _torch_save(*args, **kwargs)
 
-    if 'pickle_module' not in kwargs:
-        kwargs['pickle_module'] = pickle  # noqa
-    return _torch_save(*args, **kwargs)
+    import pickle as std_pickle
+
+    try:
+        return _torch_save(*args, pickle_module=std_pickle, **kwargs)
+    except Exception:
+        try:
+            import dill as dill_pickle  # noqa
+        except ImportError:
+            raise
+        if len(args) >= 2 and hasattr(args[1], 'seek'):
+            try:
+                args[1].seek(0)
+                if hasattr(args[1], 'truncate'):
+                    args[1].truncate(0)
+            except Exception:
+                pass
+        return _torch_save(*args, pickle_module=dill_pickle, **kwargs)
