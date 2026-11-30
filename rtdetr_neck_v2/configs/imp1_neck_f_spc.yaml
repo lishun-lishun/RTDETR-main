@@ -1,0 +1,23 @@
+# HRNetStarFast + NeckF (SPC-Neck: Single-Pass Complementary DAG Hybrid Encoder)
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, HRNetStarFast, [True]]                           # 0
+  - [0, 1, HRNetFeature, [0]]                                # 1-P3/8
+  - [0, 1, HRNetFeature, [1]]                                # 2-P4/16
+  - [0, 1, HRNetFeature, [2]]                                # 3-P5/32
+
+head:
+  - [1, 1, ConvBNAct, [128, 1, 1, None, 1, False]]           # 4  Z3
+  - [2, 1, ConvBNAct, [128, 1, 1, None, 1, False]]           # 5  Z4
+  - [3, 1, ConvBNAct, [128, 1, 1, None, 1, False]]           # 6  P5_proj
+  - [6, 1, CachedFlashAIFI, [384, 4]]                        # 7  Z5
+  - [[4, 5, 7], 1, SPCFuseP3, [128]]                         # 8  H3
+  - [[5, 4, 7], 1, SPCFuseP4, [128, 2]]                      # 9  H4
+  - [[7, 5, 4], 1, SPCFuseP5, [128, 1]]                      # 10 H5
+  - [8, 1, RepIdentityStage, [256, 4]]                       # 11 F3
+  - [9, 1, RepIdentityStage, [256, 2]]                       # 12 F4
+  - [10, 1, RepIdentityStage, [256, 1]]                      # 13 F5
+  - [[11, 12, 13], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]] # 14

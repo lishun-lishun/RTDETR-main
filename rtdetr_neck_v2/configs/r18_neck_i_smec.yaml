@@ -1,0 +1,30 @@
+# RT-DETR-R18 + NeckI (SMEC-Neck: Star Second-Order Differential Matched Filter & SNR Energy-Calibrated Pyramid)
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, ConvNormLayer, [32, 3, 2, None, False, 'relu']]  # 0
+  - [-1, 1, ConvNormLayer, [32, 3, 1, None, False, 'relu']]  # 1
+  - [-1, 1, ConvNormLayer, [64, 3, 1, None, False, 'relu']]  # 2
+  - [-1, 1, nn.MaxPool2d, [3, 2, 1]]                         # 3
+  - [-1, 1, Blocks, [64, BasicBlock, 2, 2, 'relu']]          # 4-P2/4
+  - [-1, 1, Blocks, [128, BasicBlock, 2, 3, 'relu']]         # 5-P3/8
+  - [-1, 1, Blocks, [256, BasicBlock, 2, 4, 'relu']]         # 6-P4/16
+  - [-1, 1, Blocks, [512, BasicBlock, 2, 5, 'relu']]         # 7-P5/32
+
+head:
+  - [5, 1, ConvBNAct, [128, 1, 1, None, 1, False]]                    # 8  Z3
+  - [6, 1, ConvBNAct, [128, 1, 1, None, 1, False]]                    # 9  Z4
+  - [7, 1, ConvBNAct, [128, 1, 1, None, 1, False]]                    # 10 P5_proj
+  - [10, 1, CachedFlashAIFI, [384, 4]]                                # 11 Z5
+  - [[9, 11], 1, HermiteStarCrossFusion, [128, True, 1]]              # 12 Y4
+  - [[8, 12], 1, HermiteStarCrossFusion, [128, True, 2]]              # 13 X3
+  - [13, 1, RationalL2Downsample, [128]]                              # 14 D3->4
+  - [[12, 14], 1, HermiteStarCrossFusion, [128, False, 1]]            # 15 F4_lat
+  - [15, 1, RationalL2Downsample, [128]]                              # 16 D4->5
+  - [[11, 16], 1, HermiteStarCrossFusion, [128, False, 1]]            # 17 F5_lat
+  - [13, 1, SoftSNREnergyCalibrator, [256, 0.15]]                     # 18 F3
+  - [15, 1, SoftSNREnergyCalibrator, [256, 0.15]]                     # 19 F4
+  - [17, 1, SoftSNREnergyCalibrator, [256, 0.15]]                     # 20 F5
+  - [[18, 19, 20], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]         # 21

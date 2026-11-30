@@ -149,3 +149,25 @@ from .neck_innovations import (
 # >>> [IMP3_INNOVATIONS_BEGIN] >>>
 from .imp3_innovations import LocalSaliencyBias, SaliencyRTDETRDecoder
 # <<< [IMP3_INNOVATIONS_END] <<<
+# >>> [NECK_V2_BEGIN] >>>
+from .neck_v2 import (
+    AbsorbedScaleAdd,
+    CachedFlashAIFI,
+    CoarseBandFuse,
+    ConvBNAct,
+    HermiteStarCrossFusion,
+    LaplacianDetailPreservingP3,
+    OrthogonalSubspaceFusion,
+    PartialSingleHeadAIFI,
+    PolyphaseTransposeUpsample,
+    RationalL2Downsample,
+    RepAntiAliasDown,
+    RepAsymPlainStage,
+    RepIdentityBlock,
+    RepIdentityStage,
+    SoftSNREnergyCalibrator,
+    SPCFuseP3,
+    SPCFuseP4,
+    SPCFuseP5,
+)
+# <<< [NECK_V2_END] <<<

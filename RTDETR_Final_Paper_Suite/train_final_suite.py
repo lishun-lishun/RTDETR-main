@@ -115,6 +115,7 @@ def resolve_dataset_yaml(dataset: str) -> Path:
 
 # model_name -> (yaml_path, use_inner_nwd_loss)
 NECK_CFG_DIR = REPO_ROOT / "rtdetr_neck_innovations" / "configs"
+NECK_V2_CFG_DIR = REPO_ROOT / "rtdetr_neck_v2" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 MODEL_SPECS = {
     "Imp1_Backbone_HRNetStarFast": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
@@ -137,6 +138,20 @@ MODEL_SPECS = {
     "Imp1_NeckC_SubPixelDyGate": (NECK_CFG_DIR / "imp1_neck_c_dysample_gate.yaml", False),
     "Imp1_NeckD_DyTStripAIFI": (NECK_CFG_DIR / "imp1_neck_d_dyt_strip_aifi.yaml", False),
     "Imp1_NeckE_MaxConvDownRep": (NECK_CFG_DIR / "imp1_neck_e_maxconv_down_rep.yaml", False),
+    # Neck v2: SlimNative Control + NeckF-NeckJ on RT-DETR-R18
+    "R18_SlimNative": (NECK_V2_CFG_DIR / "r18_slim_native.yaml", False),
+    "R18_NeckF_SPCDAG": (NECK_V2_CFG_DIR / "r18_neck_f_spc.yaml", False),
+    "R18_NeckG_COSIPyramid": (NECK_V2_CFG_DIR / "r18_neck_g_cosi.yaml", False),
+    "R18_NeckH_PALPPyramid": (NECK_V2_CFG_DIR / "r18_neck_h_palp.yaml", False),
+    "R18_NeckI_StarMatchedSNR": (NECK_V2_CFG_DIR / "r18_neck_i_smec.yaml", False),
+    "R18_NeckJ_HFRepNeck": (NECK_V2_CFG_DIR / "r18_neck_j_hfrep.yaml", False),
+    # Neck v2: SlimNative Control + NeckF-NeckJ on Imp1_Backbone_HRNetStarFast
+    "Imp1_SlimNative": (NECK_V2_CFG_DIR / "imp1_slim_native.yaml", False),
+    "Imp1_NeckF_SPCDAG": (NECK_V2_CFG_DIR / "imp1_neck_f_spc.yaml", False),
+    "Imp1_NeckG_COSIPyramid": (NECK_V2_CFG_DIR / "imp1_neck_g_cosi.yaml", False),
+    "Imp1_NeckH_PALPPyramid": (NECK_V2_CFG_DIR / "imp1_neck_h_palp.yaml", False),
+    "Imp1_NeckI_StarMatchedSNR": (NECK_V2_CFG_DIR / "imp1_neck_i_smec.yaml", False),
+    "Imp1_NeckJ_HFRepNeck": (NECK_V2_CFG_DIR / "imp1_neck_j_hfrep.yaml", False),
     # 4 Innovation 3 Candidates on RT-DETR-R18 (Zero / Near-Zero Deploy Overhead)
     "Imp3A_ScaleAdaptiveCDN": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml", False),
     "Imp3B_SaliencyQuerySel": (IMP3_CFG_DIR / "r18_imp3b_saliency_querysel.yaml", False),

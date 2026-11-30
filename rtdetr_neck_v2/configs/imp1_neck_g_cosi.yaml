@@ -1,0 +1,26 @@
+# HRNetStarFast + NeckG (COSI-Neck: Cross-Scale Orthogonal Subspace Innovation Pyramid)
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, HRNetStarFast, [True]]                                    # 0
+  - [0, 1, HRNetFeature, [0]]                                         # 1-P3/8
+  - [0, 1, HRNetFeature, [1]]                                         # 2-P4/16
+  - [0, 1, HRNetFeature, [2]]                                         # 3-P5/32
+
+head:
+  - [1, 1, ConvBNAct, [128, 1, 1, None, 1, False]]                    # 4  Z3
+  - [2, 1, ConvBNAct, [128, 1, 1, None, 1, False]]                    # 5  Z4
+  - [3, 1, ConvBNAct, [128, 1, 1, None, 1, False]]                    # 6  P5_proj
+  - [6, 1, CachedFlashAIFI, [384, 4]]                                 # 7  Z5
+  - [[5, 7], 1, OrthogonalSubspaceFusion, [128, 8, True]]             # 8  Y4
+  - [[4, 8], 1, OrthogonalSubspaceFusion, [128, 8, True]]             # 9  Y3
+  - [9, 1, RepAntiAliasDown, [128, 2, True]]                          # 10 D3->4
+  - [[8, 10], 1, OrthogonalSubspaceFusion, [128, 8, False]]           # 11 F4_lat
+  - [11, 1, RepAntiAliasDown, [128, 1, True]]                         # 12 D4->5
+  - [[7, 12], 1, OrthogonalSubspaceFusion, [128, 8, False]]           # 13 F5_lat
+  - [9, 1, RepIdentityStage, [256, 8]]                                # 14 F3
+  - [11, 1, RepIdentityStage, [256, 2]]                               # 15 F4
+  - [13, 1, RepIdentityStage, [256, 1]]                               # 16 F5
+  - [[14, 15, 16], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]         # 17

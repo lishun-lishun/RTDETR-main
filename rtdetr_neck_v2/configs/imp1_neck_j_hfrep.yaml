@@ -1,0 +1,30 @@
+# HRNetStarFast + NeckJ (HF-RepNeck: Hardware-First Zero-Concat Scale-Absorbed Reparameterized Neck)
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, HRNetStarFast, [True]]                           # 0
+  - [0, 1, HRNetFeature, [0]]                                # 1-P3/8
+  - [0, 1, HRNetFeature, [1]]                                # 2-P4/16
+  - [0, 1, HRNetFeature, [2]]                                # 3-P5/32
+
+head:
+  - [1, 1, ConvBNAct, [128, 1, 1, None, 1, False]]           # 4  Z3
+  - [2, 1, ConvBNAct, [128, 1, 1, None, 1, False]]           # 5  Z4
+  - [3, 1, ConvBNAct, [128, 1, 1, None, 1, False]]           # 6  P5_proj
+  - [6, 1, PartialSingleHeadAIFI, [0.5, 256]]                # 7  Z5
+  - [[5, 7], 1, AbsorbedScaleAdd, [128, True]]               # 8  M4
+  - [8, 1, RepAsymPlainStage, [128, 4]]                      # 9  Y4
+  - [[4, 9], 1, AbsorbedScaleAdd, [128, True]]               # 10 M3
+  - [10, 1, RepAsymPlainStage, [128, 8]]                     # 11 X3
+  - [11, 1, RepAntiAliasDown, [128, 4, True]]                # 12 D3->4
+  - [[9, 12], 1, AbsorbedScaleAdd, [128, False]]             # 13 N4
+  - [13, 1, RepAsymPlainStage, [128, 4]]                     # 14 F4_lat
+  - [14, 1, RepAntiAliasDown, [128, 2, True]]                # 15 D4->5
+  - [[7, 15], 1, AbsorbedScaleAdd, [128, False]]             # 16 N5
+  - [16, 1, RepAsymPlainStage, [128, 2]]                     # 17 F5_lat
+  - [11, 1, ConvBNAct, [256, 1, 1, None, 1, True]]           # 18 F3
+  - [14, 1, ConvBNAct, [256, 1, 1, None, 1, True]]           # 19 F4
+  - [17, 1, ConvBNAct, [256, 1, 1, None, 1, True]]           # 20 F5
+  - [[18, 19, 20], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]] # 21

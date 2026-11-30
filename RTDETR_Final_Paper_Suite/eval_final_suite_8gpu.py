@@ -194,6 +194,10 @@ def main():
         "Imp3C_ScaleMatcherO2M": 32, "Imp3D_ScaleMPDIoU": 33,
         "Imp1_Imp3A_ScaleAdaptiveCDN": 40, "Imp1_Imp3B_SaliencyQuerySel": 41,
         "Imp1_Imp3C_ScaleMatcherO2M": 42, "Imp1_Imp3D_ScaleMPDIoU": 43,
+        "R18_SlimNative": 50, "R18_NeckF_SPCDAG": 51, "R18_NeckG_COSIPyramid": 52,
+        "R18_NeckH_PALPPyramid": 53, "R18_NeckI_StarMatchedSNR": 54, "R18_NeckJ_HFRepNeck": 55,
+        "Imp1_SlimNative": 60, "Imp1_NeckF_SPCDAG": 61, "Imp1_NeckG_COSIPyramid": 62,
+        "Imp1_NeckH_PALPPyramid": 63, "Imp1_NeckI_StarMatchedSNR": 64, "Imp1_NeckJ_HFRepNeck": 65,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

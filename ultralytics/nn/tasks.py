@@ -1,6 +1,27 @@
 # >>> [IMP3_INNOVATIONS_BEGIN] >>>
 from ultralytics.nn.modules.imp3_innovations import SaliencyRTDETRDecoder
 # <<< [IMP3_INNOVATIONS_END] <<<
+# >>> [NECK_V2_BEGIN] >>>
+from ultralytics.nn.modules.neck_v2 import (
+    AbsorbedScaleAdd,
+    CachedFlashAIFI,
+    CoarseBandFuse,
+    ConvBNAct,
+    HermiteStarCrossFusion,
+    LaplacianDetailPreservingP3,
+    OrthogonalSubspaceFusion,
+    PartialSingleHeadAIFI,
+    PolyphaseTransposeUpsample,
+    RationalL2Downsample,
+    RepAntiAliasDown,
+    RepAsymPlainStage,
+    RepIdentityStage,
+    SoftSNREnergyCalibrator,
+    SPCFuseP3,
+    SPCFuseP4,
+    SPCFuseP5,
+)
+# <<< [NECK_V2_END] <<<
 # >>> [NECK_INNOVATIONS_BEGIN] >>>
 from ultralytics.nn.modules.neck_innovations import (
     LocalContrastEnhance,
@@ -1244,6 +1265,36 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = ch[f[0]]
             args = [ch[f[1]], *args]
         # <<< [NECK_INNOVATIONS_END] <<<
+        # >>> [NECK_V2_BEGIN] >>>
+        elif m in (
+            ConvBNAct,
+            RepAntiAliasDown,
+            RepIdentityStage,
+            RationalL2Downsample,
+            SoftSNREnergyCalibrator,
+            RepAsymPlainStage,
+        ):
+            c1 = ch[f]
+            c2 = make_divisible(min(args[0], max_channels) * width, 8)
+            args = [c1, c2, *args[1:]]
+        elif m in (CachedFlashAIFI, PartialSingleHeadAIFI, PolyphaseTransposeUpsample):
+            c1 = ch[f]
+            c2 = c1
+            args = [c1, *args]
+        elif m in (
+            SPCFuseP3,
+            SPCFuseP4,
+            SPCFuseP5,
+            OrthogonalSubspaceFusion,
+            LaplacianDetailPreservingP3,
+            CoarseBandFuse,
+            HermiteStarCrossFusion,
+            AbsorbedScaleAdd,
+        ):
+            c1_list = [ch[x] for x in f]
+            c2 = make_divisible(min(args[0], max_channels) * width, 8)
+            args = [c1_list, c2, *args[1:]]
+        # <<< [NECK_V2_END] <<<
         # >>> [IMP3_INNOVATIONS_BEGIN] >>>
         elif m is SaliencyRTDETRDecoder:
             args.insert(1, [ch[x] for x in f])
