@@ -305,7 +305,7 @@ class SubPixelFDRCriterion(RTDETRDetectionLoss):
         z_layers = train_cache["z_layers"]  # [L, bs, Q_tot, 4, B]
         e0 = train_cache["e0"]
         scale_s = train_cache["scale_s"]
-        grid = train_cache["fdr_grid"].float()
+        grid = train_cache["fdr_grid"].to(device=z_layers.device, dtype=torch.float32)
         dn_num_split = train_cache.get("dn_num_split", None)
         gt_cls, gt_bboxes, gt_groups = batch["cls"], batch["bboxes"], batch["gt_groups"]
 

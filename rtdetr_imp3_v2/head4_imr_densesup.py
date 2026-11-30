@@ -316,7 +316,7 @@ class IMRDenseSupCriterion(RTDETRDetectionLoss):
             best_val, best_gt = masked_q.max(dim=1)
             pos_q = torch.nonzero(best_val >= 0.0, as_tuple=False).squeeze(-1)
             pos_gt = best_gt[pos_q] + offset
-            assigns.append((pos_q.cpu(), pos_gt.cpu()))
+            assigns.append((pos_q, pos_gt))
         return assigns
 
     def forward(self, preds, batch, dn_bboxes=None, dn_scores=None, dn_meta=None, train_cache=None):

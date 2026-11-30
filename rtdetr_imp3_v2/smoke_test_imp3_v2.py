@@ -145,6 +145,38 @@ def make_tiny_batch(
     }
 
 
+def make_mixed_batch(size: int = 128, single_gt: bool = False, epoch: int = 40, device=DEVICE) -> dict:
+    """Create a bs=4 batch mixing non-empty UAV frames and pure empty background frames."""
+    img = (torch.randn(4, 3, size, size, device=device) * 0.5 + 0.5).contiguous()
+    if single_gt:
+        # gt_groups = [0, 1, 0, 0]: exercises single-GT squeeze safety + mixed empty images
+        return {
+            "img": img,
+            "cls": torch.zeros((1, 1), dtype=torch.float32, device=device),
+            "bboxes": torch.tensor([[0.42, 0.58, 7.0 / 640.0, 7.0 / 640.0]], dtype=torch.float32, device=device),
+            "batch_idx": torch.tensor([1], dtype=torch.long, device=device),
+            "epoch": epoch,
+            "epochs": 150,
+        }
+    # gt_groups = [2, 0, 1, 0]: exercises mixed empty & non-empty images on CUDA
+    return {
+        "img": img,
+        "cls": torch.zeros((3, 1), dtype=torch.float32, device=device),
+        "bboxes": torch.tensor(
+            [
+                [0.22, 0.31, 6.0 / 640.0, 6.0 / 640.0],
+                [0.74, 0.68, 12.0 / 640.0, 11.0 / 640.0],
+                [0.51, 0.44, 18.0 / 640.0, 16.0 / 640.0],
+            ],
+            dtype=torch.float32,
+            device=device,
+        ),
+        "batch_idx": torch.tensor([0, 0, 2], dtype=torch.long, device=device),
+        "epoch": epoch,
+        "epochs": 150,
+    }
+
+
 def make_stress_batch(bs: int = 2, size: int = 128, device=DEVICE) -> dict:
     img = torch.randn(bs, 3, size, size, device=device) * 5.0
     img[:, :, : size // 6, :] = 0.0
@@ -273,6 +305,20 @@ def main():
         assert torch.isfinite(empty_loss) and torch.isfinite(empty_items).all(), f"{name} empty-GT NaN loss"
         empty_loss.backward()
         assert getattr(mdl.model[-1], "_train_cache", None) is None, f"{name} failed to clear _train_cache!"
+
+        # Mixed empty + non-empty batches (gt_groups=[2,0,1,0] and single-GT [0,1,0,0])
+        for is_single in (False, True):
+            mdl.zero_grad(set_to_none=True)
+            mix_loss, mix_items = mdl.loss(make_mixed_batch(size=128, single_gt=is_single, epoch=40))
+            assert torch.isfinite(mix_loss) and torch.isfinite(mix_items).all(), (
+                f"{name} mixed batch (single={is_single}) non-finite loss"
+            )
+            mix_loss.backward()
+            bad_mix = [
+                n for n, p in mdl.named_parameters() if p.grad is not None and not torch.isfinite(p.grad).all()
+            ]
+            assert not bad_mix, f"{name} mixed batch non-finite grads: {bad_mix[:3]}"
+            assert getattr(mdl.model[-1], "_train_cache", None) is None, f"{name} failed to clear _train_cache!"
 
         # 4. Validation-during-training check
         mdl.eval()
