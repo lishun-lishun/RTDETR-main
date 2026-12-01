@@ -304,6 +304,9 @@ def main():
         return
 
     os.environ["PYTHONHASHSEED"] = str(args.seed)
+    dev_str = str(args.device).strip().lower()
+    if dev_str and dev_str not in ("cpu", "mps", "mps:0") and "CUDA_VISIBLE_DEVICES" not in os.environ:
+        os.environ["CUDA_VISIBLE_DEVICES"] = str(args.device).strip()
     import torch
     if not args.deterministic:
         torch.backends.cudnn.benchmark = True
