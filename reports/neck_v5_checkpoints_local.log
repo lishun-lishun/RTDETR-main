@@ -1,0 +1,26 @@
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+r18 s checkpoint_ema_roundtrip passed
+WARNING  no model scale passed. Assuming scale='l'.
+r18 t checkpoint_ema_roundtrip passed
+WARNING  no model scale passed. Assuming scale='l'.
+r18 u native_init_diff 0.0
+r18 u smallest_new_parameter_max_gradient 3.5405355447437614e-07
+r18 u checkpoint_ema_roundtrip passed
+WARNING  no model scale passed. Assuming scale='l'.
+r18 v native_init_diff 0.0
+r18 v smallest_new_parameter_max_gradient 5.801872871025182e-11
+r18 v checkpoint_ema_roundtrip passed
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+imp1 s checkpoint_ema_roundtrip passed
+WARNING  no model scale passed. Assuming scale='l'.
+imp1 t checkpoint_ema_roundtrip passed
+WARNING  no model scale passed. Assuming scale='l'.
+imp1 u native_init_diff 0.0
+imp1 u smallest_new_parameter_max_gradient 6.117224256740883e-05
+imp1 u checkpoint_ema_roundtrip passed
+WARNING  no model scale passed. Assuming scale='l'.
+imp1 v native_init_diff 0.0
+imp1 v smallest_new_parameter_max_gradient 2.5448412088735495e-07
+imp1 v checkpoint_ema_roundtrip passed

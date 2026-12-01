@@ -118,6 +118,7 @@ NECK_CFG_DIR = REPO_ROOT / "rtdetr_neck_innovations" / "configs"
 NECK_V2_CFG_DIR = REPO_ROOT / "rtdetr_neck_v2" / "configs"
 NECK_V3_CFG_DIR = REPO_ROOT / "rtdetr_neck_v3" / "configs"
 NECK_V4_CFG_DIR = REPO_ROOT / "rtdetr_neck_v4" / "configs"
+NECK_V5_CFG_DIR = REPO_ROOT / "rtdetr_neck_v5" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -203,6 +204,14 @@ MODEL_SPECS = {
     "Imp1_NeckP_DoGStarCCFM": (NECK_V4_CFG_DIR / "imp1_neck_p_dog_star.yaml", False),
     "Imp1_NeckQ_SubPixelBiAlign": (NECK_V4_CFG_DIR / "imp1_neck_q_subpixel_bialign.yaml", False),
     "Imp1_NeckR_CoordAxialGD": (NECK_V4_CFG_DIR / "imp1_neck_r_coord_gd.yaml", False),
+    "R18_NeckS_ScaleBudget": (NECK_V5_CFG_DIR / "r18_neck_s_scale_budget.yaml", False),
+    "Imp1_NeckS_ScaleBudget": (NECK_V5_CFG_DIR / "imp1_neck_s_scale_budget.yaml", False),
+    "R18_NeckT_PackedSplit": (NECK_V5_CFG_DIR / "r18_neck_t_packed_split.yaml", False),
+    "Imp1_NeckT_PackedSplit": (NECK_V5_CFG_DIR / "imp1_neck_t_packed_split.yaml", False),
+    "R18_NeckU_SumDiff": (NECK_V5_CFG_DIR / "r18_neck_u_sum_diff.yaml", False),
+    "Imp1_NeckU_SumDiff": (NECK_V5_CFG_DIR / "imp1_neck_u_sum_diff.yaml", False),
+    "R18_NeckV_PhaseDown": (NECK_V5_CFG_DIR / "r18_neck_v_phase_down.yaml", False),
+    "Imp1_NeckV_PhaseDown": (NECK_V5_CFG_DIR / "imp1_neck_v_phase_down.yaml", False),
 }
 
 IMP3_PATCH_MODES = {

@@ -225,6 +225,10 @@ def main():
         "R18_NeckQ_SubPixelBiAlign": 118, "R18_NeckR_CoordAxialGD": 119,
         "Imp1_NeckO_HiResPeakAIFI": 120, "Imp1_NeckP_DoGStarCCFM": 121,
         "Imp1_NeckQ_SubPixelBiAlign": 122, "Imp1_NeckR_CoordAxialGD": 123,
+        "R18_NeckS_ScaleBudget": 124, "Imp1_NeckS_ScaleBudget": 125,
+        "R18_NeckT_PackedSplit": 126, "Imp1_NeckT_PackedSplit": 127,
+        "R18_NeckU_SumDiff": 128, "Imp1_NeckU_SumDiff": 129,
+        "R18_NeckV_PhaseDown": 130, "Imp1_NeckV_PhaseDown": 131,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

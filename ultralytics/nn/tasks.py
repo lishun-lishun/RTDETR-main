@@ -1315,6 +1315,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             ConvBNAct,
             RepAntiAliasDown,
             RepEdgeAntiAliasDown,
+            PhasePriorDown,
             RepIdentityStage,
             RationalL2Downsample,
             SoftSNREnergyCalibrator,
@@ -1362,7 +1363,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             args = [c1_list, c2, *args[1:]]
         # <<< [NECK_V3_END] <<<
         # >>> [REPEDGE_PAN_BEGIN] >>>
-        elif m is RepEdgeC3:
+        elif m in (RepEdgeC3, PackedSplitStage, SumDiffRepC3):
             c1, c2 = ch[f], args[0]
             if c2 != nc:
                 c2 = make_divisible(min(c2, max_channels) * width, 8)

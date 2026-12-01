@@ -211,3 +211,5 @@ from .neck_v4 import (
     SubPixelRefineP3,
 )
 # <<< [NECK_V4_END] <<<
+from rtdetr_neck_v5.neck_st import PackedSplitStage
+from rtdetr_neck_v5.neck_uv import PhasePriorDown, SumDiffRepC3
