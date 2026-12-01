@@ -12,7 +12,7 @@ Unified Final Paper Suite Trainer (`final_model/<Dataset>/<Model>/`):
   - Built-in speed & reliability fixes:
       * REPO_ROOT-anchored `final_model/<Dataset>/<Model>` absolute output path
       * `--resume` automatic checkpoint resume from `weights/last.pt`
-      * `cudnn.benchmark=True`, `allow_tf32=True`, `deterministic=False`, `plots=False`
+      * Strictly aligned by default with `E0_seed0` (`mosaic=1.0, close_mosaic=15, warmup_epochs=3.0, workers=8, deterministic=True, plots=True`)
 """
 
 import sys
@@ -221,16 +221,25 @@ def main():
     parser.add_argument("--model", type=str, required=True, choices=list(MODEL_SPECS.keys()))
     parser.add_argument("--data", type=str, default="", help="Optional custom data YAML override")
     parser.add_argument("--epochs", type=int, default=150)
-    parser.add_argument("--batch", type=int, default=16)
-    parser.add_argument("--micro-batch", type=int, default=16, help="Compatibility parameter for batch size")
+    parser.add_argument("--batch", type=int, default=8)
+    parser.add_argument("--micro-batch", type=int, default=None, help="Compatibility parameter for batch size")
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--lr0", type=float, default=1e-4)
+    parser.add_argument("--lrf", type=float, default=0.1)
+    parser.add_argument("--weight-decay", type=float, default=1e-4)
+    parser.add_argument("--warmup-epochs", type=float, default=3.0)
+    parser.add_argument("--mosaic", type=float, default=1.0)
+    parser.add_argument("--close-mosaic", type=int, default=15)
     parser.add_argument("--device", type=str, default="0")
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--deterministic", dest="deterministic", action="store_true", default=True)
+    parser.add_argument("--no-deterministic", dest="deterministic", action="store_false")
     parser.add_argument("--resume", action="store_true", help="Resume from weights/last.pt if present")
     parser.add_argument("--execute", action="store_true", help="Launch actual training (otherwise dry-run)")
     args = parser.parse_args()
+
+    actual_batch = int(args.micro_batch) if args.micro_batch is not None else int(args.batch)
 
     model_yaml, use_inner_nwd = MODEL_SPECS[args.model]
     if not model_yaml.is_file():
@@ -242,30 +251,31 @@ def main():
     out_dir = project_dir / run_name
     last_pt = out_dir / "weights" / "last.pt"
 
+    # Strictly aligned with `runs/uav_paper_ablation/E0_seed0` (`R18_Baseline_E0`) fair training recipe
     train_kwargs = {
         "model": str(model_yaml),
         "data": str(data_yaml),
         "epochs": int(args.epochs),
         "patience": 0,
-        "batch": int(args.batch),
+        "batch": int(actual_batch),
         "imgsz": int(args.imgsz),
         "device": str(args.device),
         "workers": int(args.workers),
         "optimizer": "AdamW",
         "lr0": float(args.lr0),
-        "lrf": 0.1,
+        "lrf": float(args.lrf),
         "momentum": 0.9,
-        "weight_decay": 1e-4,
-        "warmup_epochs": 5.0,
+        "weight_decay": float(args.weight_decay),
+        "warmup_epochs": float(args.warmup_epochs),
         "cos_lr": True,
         "amp": True,
-        "mosaic": 0.0,
-        "close_mosaic": 0,
+        "mosaic": float(args.mosaic),
+        "close_mosaic": int(args.close_mosaic),
         "mixup": 0.0,
         "copy_paste": 0.0,
         "seed": int(args.seed),
-        "deterministic": False,
-        "plots": False,
+        "deterministic": bool(args.deterministic),
+        "plots": True,
         "project": str(project_dir),
         "name": run_name,
         "exist_ok": True,
@@ -277,17 +287,19 @@ def main():
     print(f"[Final Paper Suite] Dataset={args.dataset} | Model={args.model} | InnerNWD={use_inner_nwd} | Imp3Mode={imp3_mode or 'none'}", flush=True)
     print(f"[Output Dir]        {out_dir}", flush=True)
     print(f"[Data YAML]         {data_yaml}", flush=True)
+    print(json.dumps(train_kwargs, indent=2, ensure_ascii=False), flush=True)
     print("=" * 88, flush=True)
 
     if not args.execute:
-        print("[DRY-RUN] Verified config. Add `--execute` to start training.", flush=True)
+        print("[DRY-RUN] Verified E0_seed0-aligned config. Add `--execute` to start training.", flush=True)
         return
 
     os.environ["PYTHONHASHSEED"] = str(args.seed)
     import torch
-    torch.backends.cudnn.benchmark = True
-    torch.backends.cuda.matmul.allow_tf32 = True
-    torch.backends.cudnn.allow_tf32 = True
+    if not args.deterministic:
+        torch.backends.cudnn.benchmark = True
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
 
     if use_inner_nwd:
         from ultralytics.nn.modules.exp28_plus import patch_rtdetr_inner_nwd_loss
