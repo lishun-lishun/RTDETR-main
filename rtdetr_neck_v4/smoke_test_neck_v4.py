@@ -7,7 +7,7 @@ End-to-End Verification for `rtdetr_neck_v4` (`NeckO` - `NeckR` on `R18` + `HRNe
   4. Full-model pre-decoder FP64 (`Rel64 < 1e-12`) & FP32 (`Rel32 < 1e-4`) `fuse()` equivalence, 0 Neck BN, Grads=0.
   5. 2-Step AdamW AMP FP16 training check: verifies `zero_bn` activates on step 1 and EVERY Neck v4 `Conv2d`
      receives non-zero finite gradients on step 2, plus empty-GT batch safety & `deepcopy` (`ModelEMA`).
-  6. Interleaved CUDA `FP16 b16` and `FP32 b1` latency benchmark vs `Baseline_R18` and `Imp1`.
+  6. Sequential CUDA `FP16 b16` and `FP32 b1` latency diagnostics vs `Baseline_R18` and `Imp1`.
   7. CLI dry-run verification of `train_final_suite.py` for all 8 model keys.
 """
 
@@ -426,7 +426,11 @@ def main():
     finally:
         if tmp_data.exists():
             tmp_data.unlink()
-    print(f"[ALL PASS] Neck v4 suite (8 models) verified in {time.perf_counter()-t_all:.1f}s!", flush=True)
+    print(
+        f"[STRUCTURAL PASS] Neck v4 suite (8 models) verified in {time.perf_counter()-t_all:.1f}s; "
+        "latency numbers are diagnostics, not a no-slowdown acceptance result.",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

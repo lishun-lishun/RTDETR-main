@@ -1,0 +1,33 @@
+[ENV] torch=2.7.0+cu128 | device=cuda:0 | omp_threads=4
+[PASS] Unit t=0 exact baseline identity across all 7 residual/upsampling modules: max_diff=0.000e+00
+[PASS] Unit FP64 deploy equivalence (all 9 custom modules): max_abs_diff=3.553e-15
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+E:\code\RT-DETR\RTDETR-main\rtdetr_neck_v4\smoke_test_neck_v4.py:121: UserWarning: mods argument is not needed anymore, you can stop passing it
+  with FlopCounterMode(m_cpu, display=False) as fc:
+[BASE] R18 : DeployP=19.87M GFLOPs=58.01 FP16_b16=4.13ms FP32_b1=12.42ms | Imp1: DeployP=10.52M GFLOPs=54.89 FP16_b16=8.13ms FP32_b1=26.78ms
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[PASS] R18_NeckO_HiResPeakAIFI    | DeployP=19.99M (+0.11M) | GFLOPs=58.46 (+0.45) | Rel64=9.79e-16 | V4Convs= 6 | FP16_b16= 4.38ms | FP32_b1=12.94ms
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[PASS] R18_NeckP_DoGStarCCFM      | DeployP=20.00M (+0.13M) | GFLOPs=58.72 (+0.71) | Rel64=9.06e-16 | V4Convs=12 | FP16_b16= 4.60ms | FP32_b1=16.27ms
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[PASS] R18_NeckQ_SubPixelBiAlign  | DeployP=20.11M (+0.23M) | GFLOPs=58.73 (+0.71) | Rel64=1.58e-15 | V4Convs=11 | FP16_b16= 4.36ms | FP32_b1=14.78ms
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[PASS] R18_NeckR_CoordAxialGD     | DeployP=20.10M (+0.22M) | GFLOPs=58.90 (+0.89) | Rel64=9.43e-16 | V4Convs=19 | FP16_b16= 4.39ms | FP32_b1=14.65ms
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[PASS] Imp1_NeckO_HiResPeakAIFI   | DeployP=10.61M (+0.09M) | GFLOPs=55.32 (+0.43) | Rel64=3.77e-15 | V4Convs= 6 | FP16_b16= 8.31ms | FP32_b1=25.10ms
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[PASS] Imp1_NeckP_DoGStarCCFM     | DeployP=10.65M (+0.13M) | GFLOPs=55.60 (+0.71) | Rel64=5.06e-14 | V4Convs=12 | FP16_b16= 8.58ms | FP32_b1=22.43ms
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[PASS] Imp1_NeckQ_SubPixelBiAlign | DeployP=10.75M (+0.23M) | GFLOPs=55.61 (+0.71) | Rel64=3.26e-15 | V4Convs=11 | FP16_b16= 8.34ms | FP32_b1=24.82ms
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[PASS] Imp1_NeckR_CoordAxialGD    | DeployP=10.74M (+0.22M) | GFLOPs=55.78 (+0.89) | Rel64=3.93e-15 | V4Convs=19 | FP16_b16= 8.61ms | FP32_b1=60.80ms
+[ALL PASS] Neck v4 suite (8 models) verified in 82.2s!

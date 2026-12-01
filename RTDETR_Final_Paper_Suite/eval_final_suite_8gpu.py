@@ -221,6 +221,10 @@ def main():
         "R18_Neck_RepEdgePAN": 110, "Imp1_Neck_RepEdgePAN": 111,
         "R18_Neck_EdgePriorCCFM": 112, "Imp1_Neck_EdgePriorCCFM": 113,
         "R18_Neck_EdgePriorCCFM96": 114, "Imp1_Neck_EdgePriorCCFM96": 115,
+        "R18_NeckO_HiResPeakAIFI": 116, "R18_NeckP_DoGStarCCFM": 117,
+        "R18_NeckQ_SubPixelBiAlign": 118, "R18_NeckR_CoordAxialGD": 119,
+        "Imp1_NeckO_HiResPeakAIFI": 120, "Imp1_NeckP_DoGStarCCFM": 121,
+        "Imp1_NeckQ_SubPixelBiAlign": 122, "Imp1_NeckR_CoordAxialGD": 123,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 
