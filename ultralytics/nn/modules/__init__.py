@@ -179,3 +179,20 @@ from .neck_v2 import (
     SPCFuseP5,
 )
 # <<< [NECK_V2_END] <<<
+# >>> [NECK_V3_BEGIN] >>>
+from .neck_v3 import (
+    CrossDiffStarGate,
+    FastCachedAIFI,
+    GDDistributeInject,
+    GlobalGatherEncoder,
+    HighFreqProtectedC3,
+    IdRepC3,
+    IdRepConv,
+    PKIAsymRepC3,
+    PKIRepBlock,
+    PreDecoderSNRCalibrator,
+    RepDWConv5x5,
+    SPDPeakDown,
+    SubPixelALPFUpsample,
+)
+# <<< [NECK_V3_END] <<<

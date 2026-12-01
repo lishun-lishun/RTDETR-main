@@ -1,0 +1,42 @@
+# Imp1 (HRNetStarFast) + NeckN_SNRCalibCCFM
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, HRNetStarFast, [True]]                                     # 0
+  - [0, 1, HRNetFeature, [0]]                                          # 1-P3/8
+  - [0, 1, HRNetFeature, [1]]                                          # 2-P4/16
+  - [0, 1, HRNetFeature, [2]]                                          # 3-P5/32
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                      # 4  P5_proj
+  - [-1, 1, FastCachedAIFI, [512, 8]]                                  # 5  AIFI
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 6  Y5
+
+  - [-1, 1, nn.Upsample, [None, 2, 'bilinear']]                        # 7  Up_Y5
+  - [2, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 8  P4_proj
+  - [[8, 7], 1, CrossDiffStarGate, [256]]                              # 9  P4_gate
+  - [[7, 9], 1, Concat, [1]]                                           # 10
+  - [-1, 2, IdRepC3, [256, 0.5]]                                       # 11 fpn_blocks.0
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 12 Y4
+
+  - [-1, 1, nn.Upsample, [None, 2, 'bilinear']]                        # 13 Up_Y4
+  - [1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 14 P3_proj
+  - [[14, 13], 1, CrossDiffStarGate, [256]]                            # 15 P3_gate
+  - [[13, 15], 1, Concat, [1]]                                         # 16
+  - [-1, 2, IdRepC3, [256, 0.5]]                                       # 17 X3
+  - [-1, 1, RepAntiAliasDown, [256, 1, True]]                          # 18 D3->4
+
+  - [[18, 12], 1, Concat, [1]]                                         # 19
+  - [-1, 2, IdRepC3, [256, 0.5]]                                       # 20 F4_raw
+  - [-1, 1, RepAntiAliasDown, [256, 1, True]]                          # 21 D4->5
+
+  - [[21, 6], 1, Concat, [1]]                                          # 22
+  - [-1, 2, IdRepC3, [256, 0.5]]                                       # 23 F5_raw
+
+  - [17, 1, PreDecoderSNRCalibrator, [256]]                            # 24 F3
+  - [20, 1, PreDecoderSNRCalibrator, [256]]                            # 25 F4
+  - [23, 1, PreDecoderSNRCalibrator, [256]]                            # 26 F5
+
+  - [[24, 25, 26], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]          # 27

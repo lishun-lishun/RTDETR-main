@@ -116,6 +116,7 @@ def resolve_dataset_yaml(dataset: str) -> Path:
 # model_name -> (yaml_path, use_inner_nwd_loss)
 NECK_CFG_DIR = REPO_ROOT / "rtdetr_neck_innovations" / "configs"
 NECK_V2_CFG_DIR = REPO_ROOT / "rtdetr_neck_v2" / "configs"
+NECK_V3_CFG_DIR = REPO_ROOT / "rtdetr_neck_v3" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -175,6 +176,15 @@ MODEL_SPECS = {
     "Imp1_Head3_CAHMAL": (IMP3_V2_CFG_DIR / "imp1_head3_ca_hmal.yaml", False),
     "Imp1_Head4_IMRDenseSup": (IMP3_V2_CFG_DIR / "imp1_head4_imr_densesup.yaml", False),
     "Imp1_Head5_LDCQuerySel": (IMP3_V2_CFG_DIR / "imp1_head5_ldc_querysel.yaml", False),
+    # Neck v3: Capacity-Preserving Baseline-Superset Necks (NeckK-NeckN) on R18 & Imp1
+    "R18_NeckK_FreqAlignCCFM": (NECK_V3_CFG_DIR / "r18_neck_k_freqalign.yaml", False),
+    "R18_NeckL_SPDPeakPAN": (NECK_V3_CFG_DIR / "r18_neck_l_spdpeak.yaml", False),
+    "R18_NeckM_GlobalGDCCFM": (NECK_V3_CFG_DIR / "r18_neck_m_globalgd.yaml", False),
+    "R18_NeckN_SNRCalibCCFM": (NECK_V3_CFG_DIR / "r18_neck_n_snrcalib.yaml", False),
+    "Imp1_NeckK_FreqAlignCCFM": (NECK_V3_CFG_DIR / "imp1_neck_k_freqalign.yaml", False),
+    "Imp1_NeckL_SPDPeakPAN": (NECK_V3_CFG_DIR / "imp1_neck_l_spdpeak.yaml", False),
+    "Imp1_NeckM_GlobalGDCCFM": (NECK_V3_CFG_DIR / "imp1_neck_m_globalgd.yaml", False),
+    "Imp1_NeckN_SNRCalibCCFM": (NECK_V3_CFG_DIR / "imp1_neck_n_snrcalib.yaml", False),
 }
 
 IMP3_PATCH_MODES = {

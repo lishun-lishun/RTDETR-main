@@ -1,0 +1,36 @@
+# Imp1 (HRNetStarFast) + NeckL_SPDPeakPAN
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, HRNetStarFast, [True]]                                     # 0
+  - [0, 1, HRNetFeature, [0]]                                          # 1-P3/8
+  - [0, 1, HRNetFeature, [1]]                                          # 2-P4/16
+  - [0, 1, HRNetFeature, [2]]                                          # 3-P5/32
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                      # 4  P5_proj
+  - [-1, 1, FastCachedAIFI, [512, 8]]                                  # 5  AIFI
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 6  Y5
+
+  - [-1, 1, nn.Upsample, [None, 2, 'bilinear']]                        # 7
+  - [2, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 8  P4_proj
+  - [[-2, -1], 1, Concat, [1]]                                         # 9
+  - [-1, 2, PKIAsymRepC3, [256, 0.5]]                                  # 10 fpn_blocks.0
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 11 Y4
+
+  - [-1, 1, nn.Upsample, [None, 2, 'bilinear']]                        # 12
+  - [1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 13 P3_proj
+  - [[-2, -1], 1, Concat, [1]]                                         # 14
+  - [-1, 2, PKIAsymRepC3, [256, 0.5]]                                  # 15 F3
+  - [-1, 1, SPDPeakDown, [256]]                                        # 16 D3->4
+
+  - [[-1, 11], 1, Concat, [1]]                                         # 17
+  - [-1, 2, PKIAsymRepC3, [256, 0.5]]                                  # 18 F4
+  - [-1, 1, SPDPeakDown, [256]]                                        # 19 D4->5
+
+  - [[-1, 6], 1, Concat, [1]]                                          # 20
+  - [-1, 2, PKIAsymRepC3, [256, 0.5]]                                  # 21 F5
+
+  - [[15, 18, 21], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]          # 22

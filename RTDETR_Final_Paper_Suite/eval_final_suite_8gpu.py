@@ -202,6 +202,10 @@ def main():
         "R18_Head4_IMRDenseSup": 73, "R18_Head5_LDCQuerySel": 74,
         "Imp1_Head1_SubPixelFDR": 80, "Imp1_Head2_MRFDeform": 81, "Imp1_Head3_CAHMAL": 82,
         "Imp1_Head4_IMRDenseSup": 83, "Imp1_Head5_LDCQuerySel": 84,
+        "R18_NeckK_FreqAlignCCFM": 90, "R18_NeckL_SPDPeakPAN": 91,
+        "R18_NeckM_GlobalGDCCFM": 92, "R18_NeckN_SNRCalibCCFM": 93,
+        "Imp1_NeckK_FreqAlignCCFM": 100, "Imp1_NeckL_SPDPeakPAN": 101,
+        "Imp1_NeckM_GlobalGDCCFM": 102, "Imp1_NeckN_SNRCalibCCFM": 103,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 
