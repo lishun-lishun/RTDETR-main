@@ -117,6 +117,7 @@ def resolve_dataset_yaml(dataset: str) -> Path:
 NECK_CFG_DIR = REPO_ROOT / "rtdetr_neck_innovations" / "configs"
 NECK_V2_CFG_DIR = REPO_ROOT / "rtdetr_neck_v2" / "configs"
 NECK_V3_CFG_DIR = REPO_ROOT / "rtdetr_neck_v3" / "configs"
+NECK_V4_CFG_DIR = REPO_ROOT / "rtdetr_neck_v4" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -193,6 +194,15 @@ MODEL_SPECS = {
     "Imp1_Neck_EdgePriorCCFM": (SUITE_DIR / "configs" / "imp1_neck_edgeprior_ccfm.yaml", False),
     "R18_Neck_EdgePriorCCFM96": (SUITE_DIR / "configs" / "r18_neck_edgeprior_ccfm96.yaml", False),
     "Imp1_Neck_EdgePriorCCFM96": (SUITE_DIR / "configs" / "imp1_neck_edgeprior_ccfm96.yaml", False),
+    # Neck v4: Zero-Trunk-Intrusion, Single-Branch Deploy-Fusible Necks (NeckO-NeckR) on R18 & Imp1
+    "R18_NeckO_HiResPeakAIFI": (NECK_V4_CFG_DIR / "r18_neck_o_hires_aifi.yaml", False),
+    "R18_NeckP_DoGStarCCFM": (NECK_V4_CFG_DIR / "r18_neck_p_dog_star.yaml", False),
+    "R18_NeckQ_SubPixelBiAlign": (NECK_V4_CFG_DIR / "r18_neck_q_subpixel_bialign.yaml", False),
+    "R18_NeckR_CoordAxialGD": (NECK_V4_CFG_DIR / "r18_neck_r_coord_gd.yaml", False),
+    "Imp1_NeckO_HiResPeakAIFI": (NECK_V4_CFG_DIR / "imp1_neck_o_hires_aifi.yaml", False),
+    "Imp1_NeckP_DoGStarCCFM": (NECK_V4_CFG_DIR / "imp1_neck_p_dog_star.yaml", False),
+    "Imp1_NeckQ_SubPixelBiAlign": (NECK_V4_CFG_DIR / "imp1_neck_q_subpixel_bialign.yaml", False),
+    "Imp1_NeckR_CoordAxialGD": (NECK_V4_CFG_DIR / "imp1_neck_r_coord_gd.yaml", False),
 }
 
 IMP3_PATCH_MODES = {

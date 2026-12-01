@@ -1,0 +1,38 @@
+# Imp1 (HRNetStarFast) + NeckO_HiResPeakAIFI: Native CCFM + Pre-AIFI High-Res Peak Contrast Injector + Direct P3 Boundary Residual
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, HRNetStarFast, [True]]                                     # 0
+  - [0, 1, HRNetFeature, [0]]                                          # 1-P3/8
+  - [0, 1, HRNetFeature, [1]]                                          # 2-P4/16
+  - [0, 1, HRNetFeature, [2]]                                          # 3-P5/32
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                      # 4  P5_proj
+  - [[4, 1, 2], 1, HiResPeakTokenInjector, [256]]                      # 5  P5_enriched
+  - [-1, 1, AIFI, [512, 8]]                                            # 6  AIFI
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 7  Y5
+
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]                         # 8
+  - [2, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 9  P4_proj
+  - [[-2, -1], 1, Concat, [1]]                                         # 10
+  - [-1, 2, RepC3, [256, 0.5]]                                         # 11 fpn_blocks.0
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 12 Y4
+
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]                         # 13
+  - [1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 14 P3_proj
+  - [[-2, -1], 1, Concat, [1]]                                         # 15
+  - [-1, 2, RepC3, [256, 0.5]]                                         # 16 X3
+
+  - [-1, 1, Conv, [256, 3, 2]]                                         # 17 downsample_convs.0
+  - [[-1, 12], 1, Concat, [1]]                                         # 18 cat Y4
+  - [-1, 2, RepC3, [256, 0.5]]                                         # 19 F4
+
+  - [-1, 1, Conv, [256, 3, 2]]                                         # 20 downsample_convs.1
+  - [[-1, 7], 1, Concat, [1]]                                          # 21 cat Y5
+  - [-1, 2, RepC3, [256, 0.5]]                                         # 22 F5
+
+  - [[16, 14], 1, DirectP3BoundaryResidual, [256]]                     # 23 F3
+  - [[23, 19, 22], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]          # 24

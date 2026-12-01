@@ -199,3 +199,15 @@ from .neck_v3 import (
 # >>> [REPEDGE_PAN_BEGIN] >>>
 from .neck_innovations import RepEdgeBlock, RepEdgeC3, RepEdgeAntiAliasDown, SemGateFuse
 # <<< [REPEDGE_PAN_END] <<<
+# >>> [NECK_V4_BEGIN] >>>
+from .neck_v4 import (
+    CoordCrossHairInject,
+    DirectP3BoundaryResidual,
+    DoGStarRefiner,
+    HiResPeakTokenInjector,
+    LosslessSPDFuseDown,
+    NearestSubPixelUpsample,
+    PeakGlobalGatherHub,
+    SubPixelRefineP3,
+)
+# <<< [NECK_V4_END] <<<

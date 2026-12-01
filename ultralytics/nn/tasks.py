@@ -1373,6 +1373,27 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = sum(c1)
             args = [c1[0], c1[1]]
         # <<< [REPEDGE_PAN_END] <<<
+        # >>> [NECK_V4_BEGIN] >>>
+        elif m is DoGStarRefiner:
+            c1 = ch[f]
+            c2 = make_divisible(min(args[0], max_channels) * width, 8)
+            args = [c1, c2, *args[1:]]
+        elif m is NearestSubPixelUpsample:
+            c1 = ch[f]
+            c2 = c1
+            args = [c1, *args]
+        elif m in (
+            HiResPeakTokenInjector,
+            DirectP3BoundaryResidual,
+            LosslessSPDFuseDown,
+            SubPixelRefineP3,
+            PeakGlobalGatherHub,
+            CoordCrossHairInject,
+        ):
+            c1_list = [ch[x] for x in f]
+            c2 = make_divisible(min(args[0], max_channels) * width, 8)
+            args = [c1_list, c2, *args[1:]]
+        # <<< [NECK_V4_END] <<<
         # >>> [IMP3_V2_BEGIN] >>>
         elif m in (SubPixelFDRDecoder, MRFDeformDecoder, IMRDenseSupDecoder, LDCQuerySelDecoder):
             args.insert(1, [ch[x] for x in f])
