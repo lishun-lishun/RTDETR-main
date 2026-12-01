@@ -206,6 +206,7 @@ def main():
         "R18_NeckM_GlobalGDCCFM": 92, "R18_NeckN_SNRCalibCCFM": 93,
         "Imp1_NeckK_FreqAlignCCFM": 100, "Imp1_NeckL_SPDPeakPAN": 101,
         "Imp1_NeckM_GlobalGDCCFM": 102, "Imp1_NeckN_SNRCalibCCFM": 103,
+        "R18_Neck_RepEdgePAN": 110, "Imp1_Neck_RepEdgePAN": 111,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

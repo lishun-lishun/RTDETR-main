@@ -4,6 +4,7 @@ from .neck_b_star_rep import AsymRepConv, StarRepC3
 from .neck_c_dysample_gate import DySampleLite, SemanticGate
 from .neck_d_dyt_strip_aifi import DynamicTanh, DyTStripAIFI
 from .neck_e_maxconv_down import MaxConvDown
+from .neck_repedge_pan import RepEdgeBlock, RepEdgeC3, RepAntiAliasDown, SemGateFuse
 
 __all__ = [
     "ConvNormAct",
@@ -18,4 +19,8 @@ __all__ = [
     "DynamicTanh",
     "DyTStripAIFI",
     "MaxConvDown",
+    "RepEdgeBlock",
+    "RepEdgeC3",
+    "RepAntiAliasDown",
+    "SemGateFuse",
 ]

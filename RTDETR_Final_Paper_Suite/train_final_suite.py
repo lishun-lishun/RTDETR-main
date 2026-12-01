@@ -185,6 +185,9 @@ MODEL_SPECS = {
     "Imp1_NeckL_SPDPeakPAN": (NECK_V3_CFG_DIR / "imp1_neck_l_spdpeak.yaml", False),
     "Imp1_NeckM_GlobalGDCCFM": (NECK_V3_CFG_DIR / "imp1_neck_m_globalgd.yaml", False),
     "Imp1_NeckN_SNRCalibCCFM": (NECK_V3_CFG_DIR / "imp1_neck_n_snrcalib.yaml", False),
+    # RepEdgePAN Neck on R18 & Imp1 (Hardware-Friendly 5-Branch Edge RepC3 + Anti-Alias Down + SemGateFuse)
+    "R18_Neck_RepEdgePAN": (SUITE_DIR / "configs" / "r18_neck_repedge_pan.yaml", False),
+    "Imp1_Neck_RepEdgePAN": (SUITE_DIR / "configs" / "imp1_neck_repedge_pan.yaml", False),
 }
 
 IMP3_PATCH_MODES = {

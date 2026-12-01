@@ -56,6 +56,10 @@ from ultralytics.nn.modules.neck_innovations import (
     SemanticGate,
     DyTStripAIFI,
     MaxConvDown,
+    RepEdgeBlock,
+    RepEdgeC3,
+    RepAntiAliasDown,
+    SemGateFuse,
 )
 # <<< [NECK_INNOVATIONS_END] <<<
 # >>> [EXP33_ANTICOLLAPSE_BEGIN] >>>
@@ -1356,6 +1360,18 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = make_divisible(min(args[0], max_channels) * width, 8)
             args = [c1_list, c2, *args[1:]]
         # <<< [NECK_V3_END] <<<
+        # >>> [REPEDGE_PAN_BEGIN] >>>
+        elif m is RepEdgeC3:
+            c1, c2 = ch[f], args[0]
+            if c2 != nc:
+                c2 = make_divisible(min(c2, max_channels) * width, 8)
+            args = [c1, c2, n, *args[1:]]
+            n = 1
+        elif m is SemGateFuse:
+            c1 = [ch[x] for x in f]
+            c2 = sum(c1)
+            args = [c1[0], c1[1]]
+        # <<< [REPEDGE_PAN_END] <<<
         # >>> [IMP3_V2_BEGIN] >>>
         elif m in (SubPixelFDRDecoder, MRFDeformDecoder, IMRDenseSupDecoder, LDCQuerySelDecoder):
             args.insert(1, [ch[x] for x in f])

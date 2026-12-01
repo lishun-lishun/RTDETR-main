@@ -196,3 +196,6 @@ from .neck_v3 import (
     SubPixelALPFUpsample,
 )
 # <<< [NECK_V3_END] <<<
+# >>> [REPEDGE_PAN_BEGIN] >>>
+from .neck_innovations import RepEdgeBlock, RepEdgeC3, RepAntiAliasDown, SemGateFuse
+# <<< [REPEDGE_PAN_END] <<<

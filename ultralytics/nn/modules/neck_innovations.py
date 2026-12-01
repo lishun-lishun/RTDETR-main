@@ -14,6 +14,10 @@ from rtdetr_neck_innovations import (
     DynamicTanh,
     DyTStripAIFI,
     MaxConvDown,
+    RepEdgeBlock,
+    RepEdgeC3,
+    RepAntiAliasDown,
+    SemGateFuse,
 )
 
 __all__ = [
@@ -29,4 +33,8 @@ __all__ = [
     "DynamicTanh",
     "DyTStripAIFI",
     "MaxConvDown",
+    "RepEdgeBlock",
+    "RepEdgeC3",
+    "RepAntiAliasDown",
+    "SemGateFuse",
 ]
