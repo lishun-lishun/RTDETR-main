@@ -58,7 +58,7 @@ from ultralytics.nn.modules.neck_innovations import (
     MaxConvDown,
     RepEdgeBlock,
     RepEdgeC3,
-    RepAntiAliasDown,
+    RepEdgeAntiAliasDown,
     SemGateFuse,
 )
 # <<< [NECK_INNOVATIONS_END] <<<
@@ -1314,6 +1314,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         elif m in (
             ConvBNAct,
             RepAntiAliasDown,
+            RepEdgeAntiAliasDown,
             RepIdentityStage,
             RationalL2Downsample,
             SoftSNREnergyCalibrator,

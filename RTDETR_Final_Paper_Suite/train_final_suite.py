@@ -188,6 +188,11 @@ MODEL_SPECS = {
     # RepEdgePAN Neck on R18 & Imp1 (Hardware-Friendly 5-Branch Edge RepC3 + Anti-Alias Down + SemGateFuse)
     "R18_Neck_RepEdgePAN": (SUITE_DIR / "configs" / "r18_neck_repedge_pan.yaml", False),
     "Imp1_Neck_RepEdgePAN": (SUITE_DIR / "configs" / "imp1_neck_repedge_pan.yaml", False),
+    # Same edge/anti-alias training prior, with no dynamic gate at inference.
+    "R18_Neck_EdgePriorCCFM": (SUITE_DIR / "configs" / "r18_neck_edgeprior_ccfm.yaml", False),
+    "Imp1_Neck_EdgePriorCCFM": (SUITE_DIR / "configs" / "imp1_neck_edgeprior_ccfm.yaml", False),
+    "R18_Neck_EdgePriorCCFM96": (SUITE_DIR / "configs" / "r18_neck_edgeprior_ccfm96.yaml", False),
+    "Imp1_Neck_EdgePriorCCFM96": (SUITE_DIR / "configs" / "imp1_neck_edgeprior_ccfm96.yaml", False),
 }
 
 IMP3_PATCH_MODES = {

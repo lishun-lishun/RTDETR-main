@@ -2,8 +2,9 @@
 """
 RepEdgePAN: Hardware-friendly, edge-preserving & anti-aliased PAN Neck for tiny UAV detection.
 Strictly avoids PConv slicing, MaxPool downsampling, grid_sample, and Haar transforms.
-During `model.fuse()` (`switch_to_deploy()`), `RepEdgeBlock` (5-branch) and `RepAntiAliasDown`
-(2-branch) collapse losslessly into single standard `nn.Conv2d` layers for 0 extra deploy latency.
+During `model.fuse()` (`switch_to_deploy()`), `RepEdgeBlock` (5-branch) and
+`RepEdgeAntiAliasDown` (2-branch) collapse into standard `nn.Conv2d` layers.
+The semantic gate remains active at inference and its cost must be measured.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import torch.nn.functional as F
 
 from .common import ConvNormAct, fuse_conv_bn
 
-__all__ = ["RepEdgeBlock", "RepEdgeC3", "RepAntiAliasDown", "SemGateFuse"]
+__all__ = ["RepEdgeBlock", "RepEdgeC3", "RepEdgeAntiAliasDown", "SemGateFuse"]
 
 
 def _fuse_conv_bn(conv: nn.Conv2d, bn: nn.BatchNorm2d):
@@ -108,7 +109,7 @@ class RepEdgeC3(nn.Module):
         return self.cv3(self.m(self.cv1(x)) + self.cv2(x))
 
 
-class RepAntiAliasDown(nn.Module):
+class RepEdgeAntiAliasDown(nn.Module):
     """Anti-aliased stride-2 downsample: 3x3 s=2 + AvgPool(2x2,s=2)->1x1 -> single 3x3 s=2 Conv at deploy."""
 
     def __init__(self, c1: int, c2: int, groups: int = 1, act=True):
@@ -129,6 +130,11 @@ class RepAntiAliasDown(nn.Module):
         self.deploy_conv = None
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Pad odd feature maps once for both branches. Without this, stride-2
+        # convolution produces ceil(H/2) while AvgPool2d produces floor(H/2).
+        h, w = x.shape[-2:]
+        if h % 2 or w % 2:
+            x = F.pad(x, (0, w % 2, 0, h % 2))
         if self.deploy_conv is not None:
             return self.act(self.deploy_conv(x))
         return self.act(self.conv3x3(x) + self.avg_branch(x))
@@ -156,6 +162,10 @@ class RepAntiAliasDown(nn.Module):
 
     switch_to_deploy = convert_to_deploy
     fuse_convs = convert_to_deploy
+
+
+# Checkpoints made before this class was renamed still reference this symbol.
+RepAntiAliasDown = RepEdgeAntiAliasDown
 
 
 class SemGateFuse(nn.Module):

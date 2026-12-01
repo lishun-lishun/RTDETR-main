@@ -4,7 +4,7 @@ from .neck_b_star_rep import AsymRepConv, StarRepC3
 from .neck_c_dysample_gate import DySampleLite, SemanticGate
 from .neck_d_dyt_strip_aifi import DynamicTanh, DyTStripAIFI
 from .neck_e_maxconv_down import MaxConvDown
-from .neck_repedge_pan import RepEdgeBlock, RepEdgeC3, RepAntiAliasDown, SemGateFuse
+from .neck_repedge_pan import RepAntiAliasDown, RepEdgeBlock, RepEdgeC3, RepEdgeAntiAliasDown, SemGateFuse
 
 __all__ = [
     "ConvNormAct",
@@ -21,6 +21,7 @@ __all__ = [
     "MaxConvDown",
     "RepEdgeBlock",
     "RepEdgeC3",
-    "RepAntiAliasDown",
+    "RepEdgeAntiAliasDown",
+    "RepAntiAliasDown",  # Legacy RepEdgePAN import; YAML registration uses RepEdgeAntiAliasDown.
     "SemGateFuse",
 ]

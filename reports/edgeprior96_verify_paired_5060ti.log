@@ -1,0 +1,32 @@
+[ENV] torch=2.7.0+cu128 | device=cuda:0 (NVIDIA GeForce RTX 5060 Ti) | variant=edgeprior96
+[EQUIV] RepEdgeBlock      : float64 max_diff = 8.882e-15
+[EQUIV] RepEdgeC3         : float64 max_diff = 6.217e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 3.775e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 5.773e-15
+[PASS] SemGateFuse: t=0_concat_diff=0.0e+00 | |alpha.grad|=4.614e+02 | AMP=OK
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] R18_Neck_EdgePriorCCFM96: FP32 relative=2.341e-06, FP64 max_diff=7.105e-15
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] Imp1_Neck_EdgePriorCCFM96: FP32 relative=1.561e-06, FP64 max_diff=1.892e-10
+[PAIRED] R18_Neck_EdgePriorCCFM96 / Baseline_R18 fp16_b16: ratio=0.959x, ratio_spread=1.3%, baseline_samples=[4.1, 4.13, 4.14, 4.14], candidate_samples=[3.94, 3.96, 3.93, 3.93]
+[PAIRED] R18_Neck_EdgePriorCCFM96 / Baseline_R18 fp32_b1: ratio=1.038x, ratio_spread=23.9%, baseline_samples=[13.91, 14.12, 15.03, 14.98], candidate_samples=[14.44, 15.94, 13.24, 13.82]
+[PAIRED] Imp1_Neck_EdgePriorCCFM96 / Imp1_Backbone_HRNetStarFast fp16_b16: ratio=0.988x, ratio_spread=0.7%, baseline_samples=[8.14, 8.17, 8.14, 8.14], candidate_samples=[8.02, 8.07, 8.01, 8.06]
+[PAIRED] Imp1_Neck_EdgePriorCCFM96 / Imp1_Backbone_HRNetStarFast fp32_b1: ratio=1.138x, ratio_spread=16.1%, baseline_samples=[21.6, 22.88, 22.09, 21.94], candidate_samples=[26.03, 23.39, 22.75, 24.97]
+
+=== edgeprior96 Deploy & Speed Summary (ms per image; b16 is throughput latency) ===
+Baseline_R18                 | TrainP=20.08M DeployP=19.87M | GFLOPs=58.01 | FP16_b16= 4.14ms/ 241.8FPS | FP32_b1=14.98ms/ 66.7FPS
+R18_Neck_EdgePriorCCFM96     | TrainP=19.86M DeployP=18.93M | GFLOPs=53.32 | FP16_b16= 3.94ms/ 253.5FPS | FP32_b1=14.44ms/ 69.3FPS
+Imp1_Backbone_HRNetStarFast  | TrainP=10.67M DeployP=10.52M | GFLOPs=54.89 | FP16_b16= 8.14ms/ 122.9FPS | FP32_b1=22.09ms/ 45.3FPS
+Imp1_Neck_EdgePriorCCFM96    | TrainP=10.51M DeployP= 9.84M | GFLOPs=51.49 | FP16_b16= 8.06ms/ 124.0FPS | FP32_b1=24.97ms/ 40.1FPS
+Traceback (most recent call last):
+  File "E:\code\RT-DETR\RTDETR-main\rtdetr_neck_innovations\verify_repedge_pan.py", line 470, in <module>
+    main()
+  File "E:\code\RT-DETR\RTDETR-main\rtdetr_neck_innovations\verify_repedge_pan.py", line 462, in main
+    raise AssertionError(f"Speed acceptance not established: {speed_failures}")
+AssertionError: Speed acceptance not established: ['R18_Neck_EdgePriorCCFM96 fp32: unstable timing (23.9% ratio spread)', 'Imp1_Neck_EdgePriorCCFM96 fp32: unstable timing (16.1% ratio spread)']

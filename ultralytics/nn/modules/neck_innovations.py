@@ -16,6 +16,7 @@ from rtdetr_neck_innovations import (
     MaxConvDown,
     RepEdgeBlock,
     RepEdgeC3,
+    RepEdgeAntiAliasDown,
     RepAntiAliasDown,
     SemGateFuse,
 )
@@ -35,6 +36,7 @@ __all__ = [
     "MaxConvDown",
     "RepEdgeBlock",
     "RepEdgeC3",
-    "RepAntiAliasDown",
+    "RepEdgeAntiAliasDown",
+    "RepAntiAliasDown",  # Legacy direct import only; modules.__init__ exports the historical Neck V2 class.
     "SemGateFuse",
 ]

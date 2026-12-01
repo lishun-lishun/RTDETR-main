@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 8-GPU Subprocess-Isolated Master Evaluator for `final_model/<Dataset>/<Model>/weights/best.pt`.
-Evaluates strictly on `split="test"` across all 4 datasets, saves CSV + prints full Markdown
-tables and 4-Dataset Macro Average leaderboard.
+Evaluates checkpoints on a selected split (test by default), saves CSV and prints
+per-dataset and macro-average tables. Use val while selecting Neck candidates.
 """
 
 import sys
@@ -62,7 +62,7 @@ def bench(model, device, batch: int, half: bool, imgsz: int = 640, warmup: int =
     return ms, 1000.0 / ms
 
 
-def eval_single(dataset: str, model_name: str, ckpt: str, data_yaml: str, out_jsonl: str, imgsz: int = 640):
+def eval_single(dataset: str, model_name: str, ckpt: str, data_yaml: str, out_jsonl: str, split: str = "test", imgsz: int = 640):
     import torch
     from ultralytics import RTDETR
     from ultralytics.utils.torch_utils import get_flops
@@ -71,7 +71,7 @@ def eval_single(dataset: str, model_name: str, ckpt: str, data_yaml: str, out_js
     device = torch.device("cuda:0" if has_cuda else "cpu")
     val_device = "0" if has_cuda else "cpu"
     det = RTDETR(ckpt)
-    res = det.val(data=data_yaml, split="test", imgsz=imgsz, batch=16, device=val_device, verbose=False)
+    res = det.val(data=data_yaml, split=split, imgsz=imgsz, batch=16, device=val_device, verbose=False)
     P, R = float(res.box.mp), float(res.box.mr)
     F1 = (2 * P * R / (P + R)) if (P + R) > 0 else 0.0
 
@@ -89,7 +89,7 @@ def eval_single(dataset: str, model_name: str, ckpt: str, data_yaml: str, out_js
 
     row = {
         "Dataset": dataset,
-        "Split": "test",
+        "Split": split,
         "Model": model_name,
         "Params_M": round(params_m, 2),
         "Grads": int(grads),
@@ -120,17 +120,27 @@ def main():
     parser.add_argument("--data-yaml", type=str, default="")
     parser.add_argument("--out-jsonl", type=str, default="")
     parser.add_argument("--gpus", type=str, default="0,1,2,3,4,5,6,7")
+    parser.add_argument("--split", choices=("val", "test"), default="test")
+    parser.add_argument("--datasets", type=str, default="", help="Optional comma-separated dataset names")
+    parser.add_argument("--models", type=str, default="", help="Optional comma-separated model keys")
     args = parser.parse_args()
 
     if args.single:
-        eval_single(args.dataset, args.model_name, args.ckpt, args.data_yaml, args.out_jsonl)
+        eval_single(args.dataset, args.model_name, args.ckpt, args.data_yaml, args.out_jsonl, split=args.split)
         return
 
     from RTDETR_Final_Paper_Suite.train_final_suite import resolve_dataset_yaml
 
     final_root = REPO_ROOT / "final_model"
     gpus = [g.strip() for g in args.gpus.split(",") if g.strip()]
-    datasets = ["DUT-Anti-UAV", "Det-Fly", "TIB-Net", "NPS-Drones"]
+    if not gpus:
+        parser.error("--gpus must list at least one GPU")
+    all_datasets = ["DUT-Anti-UAV", "Det-Fly", "TIB-Net", "NPS-Drones"]
+    datasets = [d.strip() for d in args.datasets.split(",") if d.strip()] if args.datasets else all_datasets
+    unknown = set(datasets) - set(all_datasets)
+    if unknown:
+        parser.error(f"Unknown datasets: {sorted(unknown)}")
+    selected_models = {m.strip() for m in args.models.split(",") if m.strip()} if args.models else None
 
     tasks = []
     for ds in datasets:
@@ -139,20 +149,22 @@ def main():
             continue
         data_yaml = str(resolve_dataset_yaml(ds))
         for ckpt in sorted(ds_dir.glob("*/weights/best.pt")):
-            tasks.append((ds, ckpt.parents[1].name, str(ckpt), data_yaml))
+            model_name = ckpt.parents[1].name
+            if selected_models is None or model_name in selected_models:
+                tasks.append((ds, model_name, str(ckpt), data_yaml))
 
     if not tasks:
         print(f"[INFO] No checkpoints found under {final_root}/<Dataset>/*/weights/best.pt")
         return
 
-    print(f">>> Evaluating {len(tasks)} models across GPUs {gpus} (split=test)...", flush=True)
+    print(f">>> Evaluating {len(tasks)} models across GPUs {gpus} (split={args.split})...", flush=True)
     for g in gpus:
-        p = final_root / f"_eval_gpu{g}.jsonl"
+        p = final_root / f"_eval_{args.split}_gpu{g}.jsonl"
         if p.exists():
             p.unlink()
 
     def run_gpu_queue(gpu_idx: int, gpu_id: str):
-        out_jsonl = str(final_root / f"_eval_gpu{gpu_id}.jsonl")
+        out_jsonl = str(final_root / f"_eval_{args.split}_gpu{gpu_id}.jsonl")
         env = os.environ.copy()
         env["CUDA_VISIBLE_DEVICES"] = gpu_id
         env["OMP_NUM_THREADS"] = "4"
@@ -162,9 +174,9 @@ def main():
             cmd = [
                 sys.executable, "-u", str(Path(__file__).resolve()),
                 "--single", "--dataset", ds, "--model-name", mname,
-                "--ckpt", ckpt, "--data-yaml", dyaml, "--out-jsonl", out_jsonl,
+                "--ckpt", ckpt, "--data-yaml", dyaml, "--out-jsonl", out_jsonl, "--split", args.split,
             ]
-            subprocess.run(cmd, env=env, check=False)
+            subprocess.run(cmd, env=env, check=True)
 
     with ThreadPoolExecutor(max_workers=len(gpus)) as ex:
         futs = [ex.submit(run_gpu_queue, idx, g) for idx, g in enumerate(gpus)]
@@ -173,7 +185,7 @@ def main():
 
     rows = []
     for g in gpus:
-        p = final_root / f"_eval_gpu{g}.jsonl"
+        p = final_root / f"_eval_{args.split}_gpu{g}.jsonl"
         if p.exists():
             for line in p.read_text(encoding="utf-8").splitlines():
                 if line.strip():
@@ -207,17 +219,19 @@ def main():
         "Imp1_NeckK_FreqAlignCCFM": 100, "Imp1_NeckL_SPDPeakPAN": 101,
         "Imp1_NeckM_GlobalGDCCFM": 102, "Imp1_NeckN_SNRCalibCCFM": 103,
         "R18_Neck_RepEdgePAN": 110, "Imp1_Neck_RepEdgePAN": 111,
+        "R18_Neck_EdgePriorCCFM": 112, "Imp1_Neck_EdgePriorCCFM": 113,
+        "R18_Neck_EdgePriorCCFM96": 114, "Imp1_Neck_EdgePriorCCFM96": 115,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 
-    csv_path = final_root / "final_4dataset_summary.csv"
+    csv_path = final_root / ("final_4dataset_summary.csv" if args.split == "test" else "final_4dataset_val_summary.csv")
     if rows:
         with csv_path.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
             w.writeheader()
             w.writerows(rows)
 
-        print(f"\n================ final_model 四数据集完整评测总表 ({len(rows)} records, split=test) ================\n")
+        print(f"\n================ final_model 四数据集完整评测总表 ({len(rows)} records, split={args.split}) ================\n")
         print("| Dataset | Model | Params(M) | GFLOPs | P | R | F1 | mAP50 | mAP75 | mAP50:95 | FP16_b16(ms/FPS) | FP32_b1(ms/FPS) |")
         print("| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
         for r in rows:

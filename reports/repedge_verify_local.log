@@ -1,0 +1,23 @@
+[ENV] torch=2.7.0+cu128 | device=cuda:0 (NVIDIA GeForce RTX 5060 Ti) | variant=gated
+[EQUIV] RepEdgeBlock      : float64 max_diff = 8.882e-15
+[EQUIV] RepEdgeC3         : float64 max_diff = 6.217e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 3.775e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 5.773e-15
+[PASS] SemGateFuse: t=0_concat_diff=0.0e+00 | |alpha.grad|=4.614e+02 | AMP=OK
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] R18_Neck_RepEdgePAN: FP32 relative=2.704e-06, FP64 max_diff=7.105e-15
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] Imp1_Neck_RepEdgePAN: FP32 relative=1.665e-06, FP64 max_diff=3.420e-10
+
+=== gated Deploy & Speed Summary (ms per image; b16 is throughput latency) ===
+Baseline_R18                 | TrainP=20.08M DeployP=19.87M | GFLOPs=58.01 | FP16_b16=  nanms/   nanFPS | FP32_b1=  nanms/  nanFPS
+R18_Neck_RepEdgePAN          | TrainP=21.54M DeployP=20.00M | GFLOPs=59.06 | FP16_b16=  nanms/   nanFPS | FP32_b1=  nanms/  nanFPS
+Imp1_Backbone_HRNetStarFast  | TrainP=10.67M DeployP=10.52M | GFLOPs=54.89 | FP16_b16=  nanms/   nanFPS | FP32_b1=  nanms/  nanFPS
+Imp1_Neck_RepEdgePAN         | TrainP=11.73M DeployP=10.65M | GFLOPs=55.94 | FP16_b16=  nanms/   nanFPS | FP32_b1=  nanms/  nanFPS
+[PASS] gated structural, fusion, AMP, checkpoint, and CLI checks; speed was not measured.

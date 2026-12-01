@@ -1,0 +1,25 @@
+[ENV] torch=2.7.0+cu128 | device=cuda:0
+[EQUIV] RepEdgeBlock      : float64 max_diff = 8.882e-15
+[EQUIV] RepEdgeC3         : float64 max_diff = 6.217e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 3.775e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 5.773e-15
+[PASS] SemGateFuse: t=0_concat_diff=0.0e+00 | |alpha.grad|=4.614e+02 | AMP=OK
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] R18_Neck_EdgePriorCCFM96: FP32 relative=2.341e-06, FP64 max_diff=7.105e-15
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] Imp1_Neck_EdgePriorCCFM96: FP32 relative=1.561e-06, FP64 max_diff=1.892e-10
+
+=== RepEdgePAN Deploy & Speed Self-Check Summary (ms per image; b16 is throughput latency) ===
+Baseline_R18                 | TrainP=20.08M DeployP=19.87M | GFLOPs=58.01 | FP16_b16= 4.11ms/ 243.6FPS | FP32_b1=14.68ms/ 68.1FPS
+R18_Neck_EdgePriorCCFM96     | TrainP=19.86M DeployP=18.93M | GFLOPs=53.32 | FP16_b16= 3.91ms/ 256.0FPS | FP32_b1=12.97ms/ 77.1FPS
+Imp1_Backbone_HRNetStarFast  | TrainP=10.67M DeployP=10.52M | GFLOPs=54.89 | FP16_b16= 8.11ms/ 123.4FPS | FP32_b1=23.38ms/ 42.8FPS
+Imp1_Neck_EdgePriorCCFM96    | TrainP=10.51M DeployP= 9.84M | GFLOPs=51.49 | FP16_b16= 7.98ms/ 125.4FPS | FP32_b1=23.24ms/ 43.0FPS
+[SPEED] R18_Neck_EdgePriorCCFM96 / Baseline_R18: FP16_b16=0.952x, FP32_b1=0.884x
+[SPEED] Imp1_Neck_EdgePriorCCFM96 / Imp1_Backbone_HRNetStarFast: FP16_b16=0.984x, FP32_b1=0.994x
+[PASS] RepEdgePAN structural, fusion, AMP, checkpoint, CLI, and same-device speed checks.

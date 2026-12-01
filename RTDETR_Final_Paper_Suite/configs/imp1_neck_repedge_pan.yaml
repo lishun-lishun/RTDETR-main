@@ -1,4 +1,4 @@
-# Imp1 (HRNetStarFast) + RepEdgePAN (SemGateFuse + RepEdgeC3 + RepAntiAliasDown + Native AIFI[512, 8])
+# Imp1 (HRNetStarFast) + RepEdgePAN (SemGateFuse + RepEdgeC3 + RepEdgeAntiAliasDown + Native AIFI[512, 8])
 nc: 80
 scales:
   l: [1.00, 1.00, 1024]
@@ -24,11 +24,11 @@ head:
   - [1, 1, Conv, [256, 1, 1, None, 1, 1, False]]             # 13
   - [[-2, -1], 1, SemGateFuse, []]                           # 14
   - [-1, 2, RepEdgeC3, [256, 0.5]]                           # 15
-  - [-1, 1, RepAntiAliasDown, [256]]                         # 16
+  - [-1, 1, RepEdgeAntiAliasDown, [256]]                     # 16
 
   - [[-1, 11], 1, Concat, [1]]                               # 17
   - [-1, 2, RepEdgeC3, [256, 0.5]]                           # 18
-  - [-1, 1, RepAntiAliasDown, [256]]                         # 19
+  - [-1, 1, RepEdgeAntiAliasDown, [256]]                     # 19
 
   - [[-1, 6], 1, Concat, [1]]                                # 20
   - [-1, 2, RepEdgeC3, [256, 0.5]]                           # 21

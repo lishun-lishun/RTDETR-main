@@ -1,0 +1,29 @@
+[ENV] torch=2.7.0+cu128 | device=cuda:0
+[EQUIV] RepEdgeBlock      : float64 max_diff = 8.882e-15
+[EQUIV] RepEdgeC3         : float64 max_diff = 6.217e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 3.775e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 5.773e-15
+[PASS] SemGateFuse: t=0_concat_diff=0.0e+00 | |alpha.grad|=4.614e+02 | AMP=OK
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] R18_Neck_RepEdgePAN: FP32 relative=2.704e-06, FP64 max_diff=7.105e-15
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] Imp1_Neck_RepEdgePAN: FP32 relative=1.665e-06, FP64 max_diff=3.420e-10
+
+=== RepEdgePAN Deploy & Speed Self-Check Summary (ms per image; b16 is throughput latency) ===
+Baseline_R18                 | TrainP=20.08M DeployP=19.87M | GFLOPs=58.01 | FP16_b16= 4.09ms/ 244.4FPS | FP32_b1=12.28ms/ 81.4FPS
+R18_Neck_RepEdgePAN          | TrainP=21.54M DeployP=20.00M | GFLOPs=59.06 | FP16_b16= 4.27ms/ 234.2FPS | FP32_b1=11.90ms/ 84.1FPS
+Imp1_Backbone_HRNetStarFast  | TrainP=10.67M DeployP=10.52M | GFLOPs=54.89 | FP16_b16= 8.09ms/ 123.6FPS | FP32_b1=21.69ms/ 46.1FPS
+Imp1_Neck_RepEdgePAN         | TrainP=11.73M DeployP=10.65M | GFLOPs=55.94 | FP16_b16= 8.29ms/ 120.7FPS | FP32_b1=21.63ms/ 46.2FPS
+[SPEED] R18_Neck_RepEdgePAN / Baseline_R18: FP16_b16=1.044x, FP32_b1=0.969x
+Traceback (most recent call last):
+  File "E:\code\RT-DETR\RTDETR-main\rtdetr_neck_innovations\verify_repedge_pan.py", line 404, in <module>
+    main()
+  File "E:\code\RT-DETR\RTDETR-main\rtdetr_neck_innovations\verify_repedge_pan.py", line 356, in main
+    assert candidate_fp16 <= baseline_fp16 and candidate_fp32 <= baseline_fp32, (
+AssertionError: R18_Neck_RepEdgePAN is slower than Baseline_R18; speed acceptance failed

@@ -1,0 +1,30 @@
+[ENV] torch=2.7.0+cu128 | device=cuda:0 (NVIDIA GeForce RTX 5060 Ti) | variant=edgeprior96
+[EQUIV] RepEdgeBlock      : float64 max_diff = 8.882e-15
+[EQUIV] RepEdgeC3         : float64 max_diff = 6.217e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 3.775e-15
+[EQUIV] RepEdgeAntiAliasDown: float64 max_diff = 5.773e-15
+[PASS] SemGateFuse: t=0_concat_diff=0.0e+00 | |alpha.grad|=4.614e+02 | AMP=OK
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] R18_Neck_EdgePriorCCFM96: FP32 relative=2.341e-06, FP64 max_diff=7.105e-15
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+WARNING  no model scale passed. Assuming scale='l'.
+[FUSE] Imp1_Neck_EdgePriorCCFM96: FP32 relative=1.561e-06, FP64 max_diff=1.892e-10
+
+=== edgeprior96 Deploy & Speed Summary (ms per image; b16 is throughput latency) ===
+Baseline_R18                 | TrainP=20.08M DeployP=19.87M | GFLOPs=58.01 | FP16_b16= 4.36ms/ 229.5FPS | FP32_b1=25.25ms/ 39.6FPS
+R18_Neck_EdgePriorCCFM96     | TrainP=19.86M DeployP=18.93M | GFLOPs=53.32 | FP16_b16= 4.17ms/ 240.0FPS | FP32_b1=29.24ms/ 34.2FPS
+Imp1_Backbone_HRNetStarFast  | TrainP=10.67M DeployP=10.52M | GFLOPs=54.89 | FP16_b16= 8.27ms/ 120.8FPS | FP32_b1=55.44ms/ 18.0FPS
+Imp1_Neck_EdgePriorCCFM96    | TrainP=10.51M DeployP= 9.84M | GFLOPs=51.49 | FP16_b16= 8.04ms/ 124.4FPS | FP32_b1=22.77ms/ 43.9FPS
+[SPEED] R18_Neck_EdgePriorCCFM96 / Baseline_R18: FP16_b16=0.956x, FP32_b1=1.158x
+[SPEED] Imp1_Neck_EdgePriorCCFM96 / Imp1_Backbone_HRNetStarFast: FP16_b16=0.971x, FP32_b1=0.411x
+Traceback (most recent call last):
+  File "E:\code\RT-DETR\RTDETR-main\rtdetr_neck_innovations\verify_repedge_pan.py", line 433, in <module>
+    main()
+  File "E:\code\RT-DETR\RTDETR-main\rtdetr_neck_innovations\verify_repedge_pan.py", line 387, in main
+    assert not speed_failures, f"Speed acceptance failed: {speed_failures}"
+AssertionError: Speed acceptance failed: ['R18_Neck_EdgePriorCCFM96 slower than Baseline_R18']
