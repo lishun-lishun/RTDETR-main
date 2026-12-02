@@ -213,3 +213,17 @@ from .neck_v4 import (
 # <<< [NECK_V4_END] <<<
 from rtdetr_neck_v5.neck_st import PackedSplitStage
 from rtdetr_neck_v5.neck_uv import PhasePriorDown, SumDiffRepC3
+# >>> [NECK_V7_BEGIN] >>>
+from .neck_v7 import (
+    CachedDeviceAIFI,
+    CDCRepC3,
+    CDCRepConv,
+    HaarFoldDown,
+    HaarUnshuffleF3ToF4,
+    LaplacianFoldRepC3,
+    LaplacianFoldRepConv,
+    NeckQualityAuxTap,
+    PairedTrimRepC3,
+    SubPixelF4ToF3,
+)
+# <<< [NECK_V7_END] <<<

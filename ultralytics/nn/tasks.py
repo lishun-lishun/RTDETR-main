@@ -607,6 +607,10 @@ class RTDETRDetectionModel(DetectionModel):
         if imp3_v2_cfg:
             from rtdetr_imp3_v2 import build_imp3_v2_criterion
             return build_imp3_v2_criterion(nc=self.nc, cfg=imp3_v2_cfg)
+        neck_aux_cfg = self.yaml.get('neck_quality_aux')
+        if neck_aux_cfg and neck_aux_cfg.get('enabled', False):
+            from rtdetr_neck_v7 import build_neck_quality_aux_criterion
+            return build_neck_quality_aux_criterion(model=self, nc=self.nc, cfg=neck_aux_cfg)
         cfg = self.yaml.get('uav_research', {})
         size = cfg.get('size_loss', {})
         if size.get('enabled', False):
@@ -1395,6 +1399,26 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = make_divisible(min(args[0], max_channels) * width, 8)
             args = [c1_list, c2, *args[1:]]
         # <<< [NECK_V4_END] <<<
+        # >>> [NECK_V7_BEGIN] >>>
+        elif m in (LaplacianFoldRepC3, CDCRepC3, PairedTrimRepC3):
+            c1, c2 = ch[f], args[0]
+            if c2 != nc:
+                c2 = make_divisible(min(c2, max_channels) * width, 8)
+            args = [c1, c2, n, *args[1:]]
+            n = 1
+        elif m is HaarFoldDown:
+            c1 = ch[f]
+            c2 = make_divisible(min(args[0], max_channels) * width, 8)
+            args = [c1, c2, *args[1:]]
+        elif m in (CachedDeviceAIFI, NeckQualityAuxTap):
+            c1 = ch[f]
+            c2 = c1
+            args = [c1, *args]
+        elif m in (SubPixelF4ToF3, HaarUnshuffleF3ToF4):
+            c1_list = [ch[x] for x in f]
+            c2 = make_divisible(min(args[0], max_channels) * width, 8)
+            args = [c1_list, c2, *args[1:]]
+        # <<< [NECK_V7_END] <<<
         # >>> [IMP3_V2_BEGIN] >>>
         elif m in (SubPixelFDRDecoder, MRFDeformDecoder, IMRDenseSupDecoder, LDCQuerySelDecoder):
             args.insert(1, [ch[x] for x in f])

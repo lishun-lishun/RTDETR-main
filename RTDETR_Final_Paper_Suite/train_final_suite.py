@@ -119,6 +119,7 @@ NECK_V2_CFG_DIR = REPO_ROOT / "rtdetr_neck_v2" / "configs"
 NECK_V3_CFG_DIR = REPO_ROOT / "rtdetr_neck_v3" / "configs"
 NECK_V4_CFG_DIR = REPO_ROOT / "rtdetr_neck_v4" / "configs"
 NECK_V5_CFG_DIR = REPO_ROOT / "rtdetr_neck_v5" / "configs"
+NECK_V7_CFG_DIR = REPO_ROOT / "rtdetr_neck_v7" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -212,6 +213,15 @@ MODEL_SPECS = {
     "Imp1_NeckU_SumDiff": (NECK_V5_CFG_DIR / "imp1_neck_u_sum_diff.yaml", False),
     "R18_NeckV_PhaseDown": (NECK_V5_CFG_DIR / "r18_neck_v_phase_down.yaml", False),
     "Imp1_NeckV_PhaseDown": (NECK_V5_CFG_DIR / "imp1_neck_v_phase_down.yaml", False),
+    # Neck v7: Parameter-Neutral & Speed-Neutral Paired-Init Necks (NeckN1-NeckN4) on R18 & Imp1
+    "R18_NeckN1_HaarFoldPAN": (NECK_V7_CFG_DIR / "r18_neck_n1_haar_fold.yaml", False),
+    "R18_NeckN2_CDCRepCCFM": (NECK_V7_CFG_DIR / "r18_neck_n2_cdc_rep.yaml", False),
+    "R18_NeckN3_QualityAuxCCFM": (NECK_V7_CFG_DIR / "r18_neck_n3_quality_aux.yaml", False),
+    "R18_NeckN4_SlimP5SubPixelP3": (NECK_V7_CFG_DIR / "r18_neck_n4_slimp5_subpixel.yaml", False),
+    "Imp1_NeckN1_HaarFoldPAN": (NECK_V7_CFG_DIR / "imp1_neck_n1_haar_fold.yaml", False),
+    "Imp1_NeckN2_CDCRepCCFM": (NECK_V7_CFG_DIR / "imp1_neck_n2_cdc_rep.yaml", False),
+    "Imp1_NeckN3_QualityAuxCCFM": (NECK_V7_CFG_DIR / "imp1_neck_n3_quality_aux.yaml", False),
+    "Imp1_NeckN4_SlimP5SubPixelP3": (NECK_V7_CFG_DIR / "imp1_neck_n4_slimp5_subpixel.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
