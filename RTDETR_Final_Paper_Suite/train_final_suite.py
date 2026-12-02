@@ -121,6 +121,7 @@ NECK_V4_CFG_DIR = REPO_ROOT / "rtdetr_neck_v4" / "configs"
 NECK_V5_CFG_DIR = REPO_ROOT / "rtdetr_neck_v5" / "configs"
 NECK_V6_CFG_DIR = REPO_ROOT / "rtdetr_neck_v6" / "configs"
 NECK_V7_CFG_DIR = REPO_ROOT / "rtdetr_neck_v7" / "configs"
+NECK_V8_CFG_DIR = REPO_ROOT / "rtdetr_neck_v8" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -231,6 +232,14 @@ MODEL_SPECS = {
     "Imp1_NeckN2_CDCRepCCFM": (NECK_V7_CFG_DIR / "imp1_neck_n2_cdc_rep.yaml", False),
     "Imp1_NeckN3_QualityAuxCCFM": (NECK_V7_CFG_DIR / "imp1_neck_n3_quality_aux.yaml", False),
     "Imp1_NeckN4_SlimP5SubPixelP3": (NECK_V7_CFG_DIR / "imp1_neck_n4_slimp5_subpixel.yaml", False),
+    "R18_NeckN5_P3PackedSplit": (NECK_V8_CFG_DIR / "r18_neck_n5_p3_packed_split.yaml", False),
+    "R18_NeckN6_CoarseScale": (NECK_V8_CFG_DIR / "r18_neck_n6_coarse_scale.yaml", False),
+    "R18_NeckN7_ShuffleDown": (NECK_V8_CFG_DIR / "r18_neck_n7_shuffle_down.yaml", False),
+    "R18_NeckN8_LocalAIFI": (NECK_V8_CFG_DIR / "r18_neck_n8_local_aifi.yaml", False),
+    "Imp1_NeckN5_P3PackedSplit": (NECK_V8_CFG_DIR / "imp1_neck_n5_p3_packed_split.yaml", False),
+    "Imp1_NeckN6_CoarseScale": (NECK_V8_CFG_DIR / "imp1_neck_n6_coarse_scale.yaml", False),
+    "Imp1_NeckN7_ShuffleDown": (NECK_V8_CFG_DIR / "imp1_neck_n7_shuffle_down.yaml", False),
+    "Imp1_NeckN8_LocalAIFI": (NECK_V8_CFG_DIR / "imp1_neck_n8_local_aifi.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
@@ -276,7 +285,7 @@ def main():
     data_yaml = Path(args.data) if args.data else resolve_dataset_yaml(args.dataset)
     project_dir = REPO_ROOT / "final_model" / args.dataset
     run_name = args.model
-    if model_yaml.parent == NECK_V6_CFG_DIR and args.seed != 0:
+    if model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR) and args.seed != 0:
         run_name = f"{args.model}_seed{args.seed}"
     out_dir = project_dir / run_name
     last_pt = out_dir / "weights" / "last.pt"
