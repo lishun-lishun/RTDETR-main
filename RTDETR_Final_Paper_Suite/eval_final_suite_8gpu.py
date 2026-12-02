@@ -229,6 +229,10 @@ def main():
         "R18_NeckT_PackedSplit": 126, "Imp1_NeckT_PackedSplit": 127,
         "R18_NeckU_SumDiff": 128, "Imp1_NeckU_SumDiff": 129,
         "R18_NeckV_PhaseDown": 130, "Imp1_NeckV_PhaseDown": 131,
+        "R18_NeckW_PANGradient": 132, "Imp1_NeckW_PANGradient": 133,
+        "R18_NeckX_CentroidShift": 134, "Imp1_NeckX_CentroidShift": 135,
+        "R18_NeckY_CoarsePathDrop": 136, "Imp1_NeckY_CoarsePathDrop": 137,
+        "R18_NeckZ_DirectP5": 138, "Imp1_NeckZ_DirectP5": 139,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

@@ -119,6 +119,7 @@ NECK_V2_CFG_DIR = REPO_ROOT / "rtdetr_neck_v2" / "configs"
 NECK_V3_CFG_DIR = REPO_ROOT / "rtdetr_neck_v3" / "configs"
 NECK_V4_CFG_DIR = REPO_ROOT / "rtdetr_neck_v4" / "configs"
 NECK_V5_CFG_DIR = REPO_ROOT / "rtdetr_neck_v5" / "configs"
+NECK_V6_CFG_DIR = REPO_ROOT / "rtdetr_neck_v6" / "configs"
 NECK_V7_CFG_DIR = REPO_ROOT / "rtdetr_neck_v7" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
@@ -213,6 +214,14 @@ MODEL_SPECS = {
     "Imp1_NeckU_SumDiff": (NECK_V5_CFG_DIR / "imp1_neck_u_sum_diff.yaml", False),
     "R18_NeckV_PhaseDown": (NECK_V5_CFG_DIR / "r18_neck_v_phase_down.yaml", False),
     "Imp1_NeckV_PhaseDown": (NECK_V5_CFG_DIR / "imp1_neck_v_phase_down.yaml", False),
+    "R18_NeckW_PANGradient": (NECK_V6_CFG_DIR / "r18_neck_w_pan_gradient.yaml", False),
+    "Imp1_NeckW_PANGradient": (NECK_V6_CFG_DIR / "imp1_neck_w_pan_gradient.yaml", False),
+    "R18_NeckX_CentroidShift": (NECK_V6_CFG_DIR / "r18_neck_x_centroid_shift.yaml", False),
+    "Imp1_NeckX_CentroidShift": (NECK_V6_CFG_DIR / "imp1_neck_x_centroid_shift.yaml", False),
+    "R18_NeckY_CoarsePathDrop": (NECK_V6_CFG_DIR / "r18_neck_y_coarse_path_drop.yaml", False),
+    "Imp1_NeckY_CoarsePathDrop": (NECK_V6_CFG_DIR / "imp1_neck_y_coarse_path_drop.yaml", False),
+    "R18_NeckZ_DirectP5": (NECK_V6_CFG_DIR / "r18_neck_z_direct_p5.yaml", False),
+    "Imp1_NeckZ_DirectP5": (NECK_V6_CFG_DIR / "imp1_neck_z_direct_p5.yaml", False),
     # Neck v7: Parameter-Neutral & Speed-Neutral Paired-Init Necks (NeckN1-NeckN4) on R18 & Imp1
     "R18_NeckN1_HaarFoldPAN": (NECK_V7_CFG_DIR / "r18_neck_n1_haar_fold.yaml", False),
     "R18_NeckN2_CDCRepCCFM": (NECK_V7_CFG_DIR / "r18_neck_n2_cdc_rep.yaml", False),
@@ -267,6 +276,8 @@ def main():
     data_yaml = Path(args.data) if args.data else resolve_dataset_yaml(args.dataset)
     project_dir = REPO_ROOT / "final_model" / args.dataset
     run_name = args.model
+    if model_yaml.parent == NECK_V6_CFG_DIR and args.seed != 0:
+        run_name = f"{args.model}_seed{args.seed}"
     out_dir = project_dir / run_name
     last_pt = out_dir / "weights" / "last.pt"
 
@@ -349,7 +360,11 @@ def main():
         model.train(resume=True)
     else:
         model = RTDETR(str(model_yaml))
-        model.train(**train_kwargs)
+        if args.model in ("R18_NeckZ_DirectP5", "Imp1_NeckZ_DirectP5"):
+            from rtdetr_neck_v6.paired_init import DirectP5Trainer
+            model.train(trainer=DirectP5Trainer, **train_kwargs)
+        else:
+            model.train(**train_kwargs)
 
 
 if __name__ == "__main__":

@@ -213,6 +213,8 @@ from .neck_v4 import (
 # <<< [NECK_V4_END] <<<
 from rtdetr_neck_v5.neck_st import PackedSplitStage
 from rtdetr_neck_v5.neck_uv import PhasePriorDown, SumDiffRepC3
+from rtdetr_neck_v6.neck_wx import CentroidShiftRepC3, PANGradientDown
+from rtdetr_neck_v6.neck_yz import CoarseDropConcat
 # >>> [NECK_V7_BEGIN] >>>
 from .neck_v7 import (
     CachedDeviceAIFI,
