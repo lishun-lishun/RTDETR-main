@@ -222,6 +222,7 @@ from rtdetr_neck_v9.dual_cdc import DualBandCDCRepC3, DualBandCDCRepConv
 from rtdetr_neck_v10 import (
     CoarseDropGain, ConditionalPANDown, GroupedCoarseDropConcat, LowPassDropUpsample, MaskedUpsampleConcat,
 )
+from rtdetr_neck_v11 import CSCRRepC3
 # >>> [NECK_V7_BEGIN] >>>
 from .neck_v7 import (
     CachedDeviceAIFI,

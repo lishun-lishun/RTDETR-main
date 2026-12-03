@@ -1,0 +1,35 @@
+# Imp1_NeckN19_ParallelPyramid
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+# Initialization only, head-relative indices (new layer -> native layer).
+paired_head: {0: 0, 1: 1, 2: 2, 4: 4, 6: 6, 8: 9, 10: 11, 11: 12, 13: 14, 14: 15, 16: 17, 19: 18}
+
+backbone:
+  - [-1, 1, HRNetStarFast, [True]]
+  - [0, 1, HRNetFeature, [0]]  # P3
+  - [0, 1, HRNetFeature, [1]]  # P4
+  - [0, 1, HRNetFeature, [2]]  # P5
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]  # 4 P5 projection
+  - [-1, 1, AIFI, [512, 8]]  # 5 global context
+  - [-1, 1, Conv, [256, 1, 1]]  # 6 Y5
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]  # 7 Y5 to P4
+  - [2, 1, Conv, [256, 1, 1, None, 1, 1, False]]  # 8 L4
+  - [[7, 8], 1, Concat, [1]]  # 9
+  - [-1, 2, RepC3, [256, 0.5]]  # 10 T4, semantic stream
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]  # 11 T4 to P3
+  - [1, 1, Conv, [256, 1, 1, None, 1, 1, False]]  # 12 L3
+  - [[11, 12], 1, Concat, [1]]  # 13
+  - [-1, 2, RepC3, [256, 0.5]]  # 14 F3
+  - [12, 1, Conv, [256, 3, 2]]  # 15 independent detail stream from L3
+  - [[-1, 8], 1, Concat, [1]]  # 16
+  - [-1, 2, RepC3, [256, 0.5]]  # 17 B4
+  - [-1, 1, Conv, [256, 3, 2]]  # 18 B4 to P5
+  - [[-1, 6], 1, Concat, [1]]  # 19
+  - [-1, 2, RepC3, [256, 0.5]]  # 20 F5
+  - [[10, 17], 1, Concat, [1]]  # 21 only F4 joins the two streams
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]  # 22 F4
+  - [[14, 22, 20], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]  # 23 F3, F4, F5

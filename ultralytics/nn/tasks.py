@@ -1413,7 +1413,14 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             args = [c1_list, c2, *args[1:]]
         # <<< [NECK_V4_END] <<<
         # >>> [NECK_V7_BEGIN] >>>
-        elif m in (LaplacianFoldRepC3, CDCRepC3, PairedTrimRepC3, DualBandCDCRepC3):
+        elif m in (LaplacianFoldRepC3, CDCRepC3, PairedTrimRepC3, DualBandCDCRepC3, CSCRRepC3):
+            if m is CSCRRepC3:
+                merge = layers[f]
+                if not isinstance(merge, Concat) or len(merge.f) != 2 or merge.d != 1:
+                    raise ValueError("CSCRRepC3 expects a channel Concat of [coarse, lateral]")
+                inputs = [ch[j if j >= 0 else merge.i + j] for j in merge.f]
+                if inputs[0] != inputs[1]:
+                    raise ValueError(f"CSCRRepC3 requires equal feature widths, got {inputs}")
             c1, c2 = ch[f], args[0]
             if c2 != nc:
                 c2 = make_divisible(min(c2, max_channels) * width, 8)

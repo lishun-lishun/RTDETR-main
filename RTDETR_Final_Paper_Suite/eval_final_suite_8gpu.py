@@ -254,6 +254,11 @@ def main():
         "R18_NeckN16_LowPassCoarseDrop": 170, "Imp1_NeckN16_LowPassCoarseDrop": 171,
         "R18_NeckN13_TopDownCDCOnly": 172, "Imp1_NeckN13_TopDownCDCOnly": 173,
         "R18_NeckN15_FixedPANGradient": 174, "Imp1_NeckN15_FixedPANGradient": 175,
+        "R18_NeckN17_CSCR": 176, "Imp1_NeckN17_CSCR": 177,
+        "R18_NeckN17_SymmetricTie": 178, "Imp1_NeckN17_SymmetricTie": 179,
+        "R18_NeckN18_TriHub": 180, "Imp1_NeckN18_TriHub": 181,
+        "R18_NeckN19_ParallelPyramid": 182, "Imp1_NeckN19_ParallelPyramid": 183,
+        "R18_NeckN20_FineFirst": 184, "Imp1_NeckN20_FineFirst": 185,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

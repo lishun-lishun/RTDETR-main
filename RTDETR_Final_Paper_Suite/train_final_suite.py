@@ -126,6 +126,7 @@ NECK_V7_CFG_DIR = REPO_ROOT / "rtdetr_neck_v7" / "configs"
 NECK_V8_CFG_DIR = REPO_ROOT / "rtdetr_neck_v8" / "configs"
 NECK_V9_CFG_DIR = REPO_ROOT / "rtdetr_neck_v9" / "configs"
 NECK_V10_CFG_DIR = REPO_ROOT / "rtdetr_neck_v10" / "configs"
+NECK_V11_CFG_DIR = REPO_ROOT / "rtdetr_neck_v11" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -270,6 +271,16 @@ MODEL_SPECS = {
     "Imp1_NeckN13_TopDownCDCOnly": (NECK_V10_CFG_DIR / "imp1_neck_n13_top_down_cdc_only.yaml", False),
     "R18_NeckN15_FixedPANGradient": (NECK_V10_CFG_DIR / "r18_neck_n15_fixed_pan_gradient.yaml", False),
     "Imp1_NeckN15_FixedPANGradient": (NECK_V10_CFG_DIR / "imp1_neck_n15_fixed_pan_gradient.yaml", False),
+    "R18_NeckN17_CSCR": (NECK_V11_CFG_DIR / "r18_neck_n17_cscr.yaml", False),
+    "Imp1_NeckN17_CSCR": (NECK_V11_CFG_DIR / "imp1_neck_n17_cscr.yaml", False),
+    "R18_NeckN17_SymmetricTie": (NECK_V11_CFG_DIR / "r18_neck_n17_symmetric_tie.yaml", False),
+    "Imp1_NeckN17_SymmetricTie": (NECK_V11_CFG_DIR / "imp1_neck_n17_symmetric_tie.yaml", False),
+    "R18_NeckN18_TriHub": (NECK_V11_CFG_DIR / "r18_neck_n18_tri_hub.yaml", False),
+    "Imp1_NeckN18_TriHub": (NECK_V11_CFG_DIR / "imp1_neck_n18_tri_hub.yaml", False),
+    "R18_NeckN19_ParallelPyramid": (NECK_V11_CFG_DIR / "r18_neck_n19_parallel_pyramid.yaml", False),
+    "Imp1_NeckN19_ParallelPyramid": (NECK_V11_CFG_DIR / "imp1_neck_n19_parallel_pyramid.yaml", False),
+    "R18_NeckN20_FineFirst": (NECK_V11_CFG_DIR / "r18_neck_n20_fine_first.yaml", False),
+    "Imp1_NeckN20_FineFirst": (NECK_V11_CFG_DIR / "imp1_neck_n20_fine_first.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
@@ -321,7 +332,7 @@ def main():
     project_dir = root_dir / args.dataset
     run_name = args.model
     if args.seed != 0 and (
-        model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR, NECK_V10_CFG_DIR)
+        model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR, NECK_V10_CFG_DIR, NECK_V11_CFG_DIR)
         or args.save_root != "final_model"
     ):
         run_name = f"{args.model}_seed{args.seed}"
@@ -413,6 +424,9 @@ def main():
         if args.model in ("R18_NeckZ_DirectP5", "Imp1_NeckZ_DirectP5"):
             from rtdetr_neck_v6.paired_init import DirectP5Trainer
             model.train(trainer=DirectP5Trainer, **train_kwargs)
+        elif model_yaml.parent == NECK_V11_CFG_DIR and "paired_head" in model.model.yaml:
+            from rtdetr_neck_v11.paired_init import PyramidTrainer
+            model.train(trainer=PyramidTrainer, **train_kwargs)
         else:
             model.train(**train_kwargs)
 
