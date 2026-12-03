@@ -45,9 +45,11 @@ for fallback_env in [
         sys.path.append(fallback_env)
 
 
-def resolve_dataset_yaml(dataset: str) -> Path:
-    """Auto-generates/returns a clean YAML under `final_model/_yamls/` for each dataset."""
-    yaml_dir = REPO_ROOT / "final_model" / "_yamls"
+def resolve_dataset_yaml(dataset: str, save_root: str = "final_model") -> Path:
+    """Auto-generates/returns a clean YAML under `<save_root>/_yamls/` for each dataset."""
+    root_path = Path(save_root)
+    base_dir = root_path if root_path.is_absolute() else (REPO_ROOT / root_path)
+    yaml_dir = base_dir / "_yamls"
     yaml_dir.mkdir(parents=True, exist_ok=True)
     out_yaml = yaml_dir / f"{dataset}.yaml"
 
@@ -123,6 +125,7 @@ NECK_V6_CFG_DIR = REPO_ROOT / "rtdetr_neck_v6" / "configs"
 NECK_V7_CFG_DIR = REPO_ROOT / "rtdetr_neck_v7" / "configs"
 NECK_V8_CFG_DIR = REPO_ROOT / "rtdetr_neck_v8" / "configs"
 NECK_V9_CFG_DIR = REPO_ROOT / "rtdetr_neck_v9" / "configs"
+NECK_V10_CFG_DIR = REPO_ROOT / "rtdetr_neck_v10" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -134,6 +137,10 @@ MODEL_SPECS = {
     "Baseline_R18": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml", False),
     "Baseline_HRNet": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/exp1_base_hrnet_w18.yaml", False),
     "Imp12_Backbone_Neck": (SUITE_DIR / "configs" / "final_ours_full.yaml", False),
+    # Upgraded V2 Core Ablation Models (P3 Bi-Directional Decoupled Dual-Band CDC Neck + Coupled InnerGIoU-NWD O2M)
+    "Imp2_Neck_P3DecoupledCDC": (SUITE_DIR / "configs" / "final_v2_imp2_neck_r18.yaml", False),
+    "Imp3_MatcherLoss_CoupledO2M": (REPO_ROOT / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml", False),
+    "Final_Ours_Full_V2": (SUITE_DIR / "configs" / "final_v2_ours_full.yaml", False),
     # 5 New Candidate Necks on RT-DETR-R18 (Stage 1 Screening)
     "R18_NeckA_LCDRepPConv": (NECK_CFG_DIR / "r18_neck_a_lcd_reppconv.yaml", False),
     "R18_NeckB_StarRepCCFM": (NECK_CFG_DIR / "r18_neck_b_star_rep.yaml", False),
@@ -250,6 +257,19 @@ MODEL_SPECS = {
     "Imp1_NeckN10_DecoupledP3": (NECK_V9_CFG_DIR / "imp1_neck_n10_decoupled_p3.yaml", False),
     "Imp1_NeckN11_DecoupledCentroid": (NECK_V9_CFG_DIR / "imp1_neck_n11_decoupled_centroid.yaml", False),
     "Imp1_NeckN12_DecoupledDualCDC": (NECK_V9_CFG_DIR / "imp1_neck_n12_decoupled_dual_cdc.yaml", False),
+    # Native AIFI on both parents. The CDC-only and fixed-gradient variants are paired controls.
+    "R18_NeckN13_TopDownCDCPathDrop": (NECK_V10_CFG_DIR / "r18_neck_n13_top_down_cdc_path_drop.yaml", False),
+    "Imp1_NeckN13_TopDownCDCPathDrop": (NECK_V10_CFG_DIR / "imp1_neck_n13_top_down_cdc_path_drop.yaml", False),
+    "R18_NeckN14_GroupCoarseDrop": (NECK_V10_CFG_DIR / "r18_neck_n14_group_coarse_drop.yaml", False),
+    "Imp1_NeckN14_GroupCoarseDrop": (NECK_V10_CFG_DIR / "imp1_neck_n14_group_coarse_drop.yaml", False),
+    "R18_NeckN15_ConditionalPANGradient": (NECK_V10_CFG_DIR / "r18_neck_n15_conditional_pan_gradient.yaml", False),
+    "Imp1_NeckN15_ConditionalPANGradient": (NECK_V10_CFG_DIR / "imp1_neck_n15_conditional_pan_gradient.yaml", False),
+    "R18_NeckN16_LowPassCoarseDrop": (NECK_V10_CFG_DIR / "r18_neck_n16_low_pass_coarse_drop.yaml", False),
+    "Imp1_NeckN16_LowPassCoarseDrop": (NECK_V10_CFG_DIR / "imp1_neck_n16_low_pass_coarse_drop.yaml", False),
+    "R18_NeckN13_TopDownCDCOnly": (NECK_V10_CFG_DIR / "r18_neck_n13_top_down_cdc_only.yaml", False),
+    "Imp1_NeckN13_TopDownCDCOnly": (NECK_V10_CFG_DIR / "imp1_neck_n13_top_down_cdc_only.yaml", False),
+    "R18_NeckN15_FixedPANGradient": (NECK_V10_CFG_DIR / "r18_neck_n15_fixed_pan_gradient.yaml", False),
+    "Imp1_NeckN15_FixedPANGradient": (NECK_V10_CFG_DIR / "imp1_neck_n15_fixed_pan_gradient.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
@@ -259,6 +279,8 @@ IMP3_PATCH_MODES = {
     "Imp1_Imp3A_ScaleAdaptiveCDN": "imp3a_cdn",
     "Imp1_Imp3C_ScaleMatcherO2M": "imp3c_matcher_o2m",
     "Imp1_Imp3D_ScaleMPDIoU": "imp3d_mpdiou_vfl",
+    "Imp3_MatcherLoss_CoupledO2M": "coupled_imp3",
+    "Final_Ours_Full_V2": "coupled_imp3",
 }
 
 
@@ -267,6 +289,7 @@ def main():
     parser.add_argument("--dataset", type=str, required=True, choices=["DUT-Anti-UAV", "Det-Fly", "TIB-Net", "NPS-Drones"])
     parser.add_argument("--model", type=str, required=True, choices=list(MODEL_SPECS.keys()))
     parser.add_argument("--data", type=str, default="", help="Optional custom data YAML override")
+    parser.add_argument("--save-root", type=str, default="final_model", help="Output root directory (e.g. Final_zuhe_data)")
     parser.add_argument("--epochs", type=int, default=150)
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--micro-batch", type=int, default=None, help="Compatibility parameter for batch size")
@@ -292,10 +315,15 @@ def main():
     if not model_yaml.is_file():
         raise FileNotFoundError(f"Missing model YAML: {model_yaml}")
 
-    data_yaml = Path(args.data) if args.data else resolve_dataset_yaml(args.dataset)
-    project_dir = REPO_ROOT / "final_model" / args.dataset
+    save_root = Path(args.save_root)
+    root_dir = save_root if save_root.is_absolute() else (REPO_ROOT / save_root)
+    data_yaml = Path(args.data) if args.data else resolve_dataset_yaml(args.dataset, save_root=str(save_root))
+    project_dir = root_dir / args.dataset
     run_name = args.model
-    if model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR) and args.seed != 0:
+    if args.seed != 0 and (
+        model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR, NECK_V10_CFG_DIR)
+        or args.save_root != "final_model"
+    ):
         run_name = f"{args.model}_seed{args.seed}"
     out_dir = project_dir / run_name
     last_pt = out_dir / "weights" / "last.pt"
@@ -366,6 +394,9 @@ def main():
     elif imp3_mode == "imp3d_mpdiou_vfl":
         from rtdetr_imp3_innovations.rtdetr_imp3_patches import patch_rtdetr_imp3d_scale_mpdiou
         patch_rtdetr_imp3d_scale_mpdiou(boost_alpha=0.5, ref_area=0.01)
+    elif imp3_mode == "coupled_imp3":
+        from RTDETR_Final_Paper_Suite.coupled_imp3 import patch_rtdetr_coupled_imp3
+        patch_rtdetr_coupled_imp3()
 
     from ultralytics import RTDETR
 

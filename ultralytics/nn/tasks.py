@@ -1081,8 +1081,19 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
                 n = 1
         elif m is nn.BatchNorm2d:
             args = [ch[f]]
-        elif m in (Concat, CoarseDropConcat):
+        elif m in (Concat, CoarseDropConcat, GroupedCoarseDropConcat):
             c2 = sum(ch[x] for x in f)
+        elif m is CoarseDropGain:
+            c2 = args[1] if len(args) > 1 else 1
+        elif m is MaskedUpsampleConcat:
+            coarse, lateral, _ = f
+            c2 = ch[coarse] + ch[lateral]
+        elif m is ConditionalPANDown:
+            fine, _ = f
+            c2 = args[0]
+            if c2 != nc:
+                c2 = make_divisible(min(c2, max_channels) * width, 8)
+            args = [ch[fine], c2, *args[1:]]
         elif m is SARepBlocks:
             c2 = args[0]
             args = [ch[f], *args]

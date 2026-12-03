@@ -219,6 +219,9 @@ from rtdetr_neck_v8.attention import LocalAIFI
 from rtdetr_neck_v8.fusion import CoarseScaleRepC3, GSDown, ShuffleFoldRepC3
 from rtdetr_neck_v8.packed import P3PackedSplit
 from rtdetr_neck_v9.dual_cdc import DualBandCDCRepC3, DualBandCDCRepConv
+from rtdetr_neck_v10 import (
+    CoarseDropGain, ConditionalPANDown, GroupedCoarseDropConcat, LowPassDropUpsample, MaskedUpsampleConcat,
+)
 # >>> [NECK_V7_BEGIN] >>>
 from .neck_v7 import (
     CachedDeviceAIFI,

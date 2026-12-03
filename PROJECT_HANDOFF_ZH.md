@@ -1,5 +1,7 @@
 # RT-DETR 无人机小目标检测项目交接
 
+**2026-12-03 追加。** R18 的 W–Z 回传结果来自 A30，其他回传方案使用 RTX 4090。Y 在本批 DUT Test 上的 ΔAP50、ΔAP75、ΔAP50:95 为 +0.10、+0.66、+0.22 个百分点。根据这些结果以及完整 Val 上的 N2 分支对照，已为 R18 和纯 Imp1 接入 N13–N16。首轮优先比较 `N13_TopDownCDCOnly` 和 `N13_TopDownCDCPathDrop`。12 份配置已通过工程验证，正式精度待测。下文保留此前的盘点记录。[v10 结构、验收结果与单卡指令](rtdetr_neck_v10/README.md)
+
 **更新于 2026-12-02。** 工作分支为 `codex/uav-research-integration`，本文核对的代码提交为 `c71b7fd`。主工程是经过大量修改的 Ultralytics 8.0.201 分支。[仓库与核对版本](https://github.com/lishun-lishun/RTDETR-main/tree/c71b7fdd6934f161babecc132d845a8bff652ffa)
 
 ## 1. 新对话先看这四条

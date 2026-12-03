@@ -186,4 +186,7 @@ pnnx*
 .yolo/
 .uav_paper_backup/
 RTDETR_UAV_Paper_Innovations.zip
+final_model/
+Final_zuhe_data/
+.aris/
 

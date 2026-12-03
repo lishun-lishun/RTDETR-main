@@ -123,6 +123,7 @@ def main():
     parser.add_argument("--split", choices=("val", "test"), default="test")
     parser.add_argument("--datasets", type=str, default="", help="Optional comma-separated dataset names")
     parser.add_argument("--models", type=str, default="", help="Optional comma-separated model keys")
+    parser.add_argument("--save-root", type=str, default="final_model", help="Top-level model directory (e.g. Final_zuhe_data)")
     args = parser.parse_args()
 
     if args.single:
@@ -131,7 +132,8 @@ def main():
 
     from RTDETR_Final_Paper_Suite.train_final_suite import resolve_dataset_yaml
 
-    final_root = REPO_ROOT / "final_model"
+    save_root = Path(args.save_root)
+    final_root = save_root if save_root.is_absolute() else (REPO_ROOT / save_root)
     gpus = [g.strip() for g in args.gpus.split(",") if g.strip()]
     if not gpus:
         parser.error("--gpus must list at least one GPU")
@@ -147,7 +149,7 @@ def main():
         ds_dir = final_root / ds
         if not ds_dir.is_dir():
             continue
-        data_yaml = str(resolve_dataset_yaml(ds))
+        data_yaml = str(resolve_dataset_yaml(ds, save_root=str(save_root)))
         for ckpt in sorted(ds_dir.glob("*/weights/best.pt")):
             model_name = ckpt.parents[1].name
             if selected_models is None or model_name in selected_models:
@@ -194,8 +196,9 @@ def main():
     ds_order = {d: i for i, d in enumerate(datasets)}
     m_order = {
         "Baseline_R18": 0, "Baseline_HRNet": 1,
-        "Imp1_Backbone_HRNetStarFast": 2, "Imp2_Neck_HiLoHaar": 3,
-        "Imp3_Loss_InnerNWD": 4, "Imp12_Backbone_Neck": 5, "Final_Ours_Full": 6,
+        "Imp1_Backbone_HRNetStarFast": 2,
+        "Imp2_Neck_P3DecoupledCDC": 3, "Imp3_MatcherLoss_CoupledO2M": 4, "Final_Ours_Full_V2": 5,
+        "Imp2_Neck_HiLoHaar": 6, "Imp3_Loss_InnerNWD": 7, "Imp12_Backbone_Neck": 8, "Final_Ours_Full": 9,
         "R18_NeckA_LCDRepPConv": 10, "R18_NeckB_StarRepCCFM": 11,
         "R18_NeckC_SubPixelDyGate": 12, "R18_NeckD_DyTStripAIFI": 13,
         "R18_NeckE_MaxConvDownRep": 14,
@@ -245,6 +248,12 @@ def main():
         "R18_NeckN10_DecoupledP3": 158, "Imp1_NeckN10_DecoupledP3": 159,
         "R18_NeckN11_DecoupledCentroid": 160, "Imp1_NeckN11_DecoupledCentroid": 161,
         "R18_NeckN12_DecoupledDualCDC": 162, "Imp1_NeckN12_DecoupledDualCDC": 163,
+        "R18_NeckN13_TopDownCDCPathDrop": 164, "Imp1_NeckN13_TopDownCDCPathDrop": 165,
+        "R18_NeckN14_GroupCoarseDrop": 166, "Imp1_NeckN14_GroupCoarseDrop": 167,
+        "R18_NeckN15_ConditionalPANGradient": 168, "Imp1_NeckN15_ConditionalPANGradient": 169,
+        "R18_NeckN16_LowPassCoarseDrop": 170, "Imp1_NeckN16_LowPassCoarseDrop": 171,
+        "R18_NeckN13_TopDownCDCOnly": 172, "Imp1_NeckN13_TopDownCDCOnly": 173,
+        "R18_NeckN15_FixedPANGradient": 174, "Imp1_NeckN15_FixedPANGradient": 175,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 
