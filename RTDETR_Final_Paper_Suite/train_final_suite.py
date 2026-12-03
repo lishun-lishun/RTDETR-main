@@ -122,6 +122,7 @@ NECK_V5_CFG_DIR = REPO_ROOT / "rtdetr_neck_v5" / "configs"
 NECK_V6_CFG_DIR = REPO_ROOT / "rtdetr_neck_v6" / "configs"
 NECK_V7_CFG_DIR = REPO_ROOT / "rtdetr_neck_v7" / "configs"
 NECK_V8_CFG_DIR = REPO_ROOT / "rtdetr_neck_v8" / "configs"
+NECK_V9_CFG_DIR = REPO_ROOT / "rtdetr_neck_v9" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -240,6 +241,15 @@ MODEL_SPECS = {
     "Imp1_NeckN6_CoarseScale": (NECK_V8_CFG_DIR / "imp1_neck_n6_coarse_scale.yaml", False),
     "Imp1_NeckN7_ShuffleDown": (NECK_V8_CFG_DIR / "imp1_neck_n7_shuffle_down.yaml", False),
     "Imp1_NeckN8_LocalAIFI": (NECK_V8_CFG_DIR / "imp1_neck_n8_local_aifi.yaml", False),
+    # Neck v9: Proven-Winner Synergies (Bi-directional P3 Decoupling + Dual-Band CDC / CentroidShift)
+    "R18_NeckN9_P3DualCDC": (NECK_V9_CFG_DIR / "r18_neck_n9_p3_dual_cdc.yaml", False),
+    "R18_NeckN10_DecoupledP3": (NECK_V9_CFG_DIR / "r18_neck_n10_decoupled_p3.yaml", False),
+    "R18_NeckN11_DecoupledCentroid": (NECK_V9_CFG_DIR / "r18_neck_n11_decoupled_centroid.yaml", False),
+    "R18_NeckN12_DecoupledDualCDC": (NECK_V9_CFG_DIR / "r18_neck_n12_decoupled_dual_cdc.yaml", False),
+    "Imp1_NeckN9_P3DualCDC": (NECK_V9_CFG_DIR / "imp1_neck_n9_p3_dual_cdc.yaml", False),
+    "Imp1_NeckN10_DecoupledP3": (NECK_V9_CFG_DIR / "imp1_neck_n10_decoupled_p3.yaml", False),
+    "Imp1_NeckN11_DecoupledCentroid": (NECK_V9_CFG_DIR / "imp1_neck_n11_decoupled_centroid.yaml", False),
+    "Imp1_NeckN12_DecoupledDualCDC": (NECK_V9_CFG_DIR / "imp1_neck_n12_decoupled_dual_cdc.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
@@ -285,7 +295,7 @@ def main():
     data_yaml = Path(args.data) if args.data else resolve_dataset_yaml(args.dataset)
     project_dir = REPO_ROOT / "final_model" / args.dataset
     run_name = args.model
-    if model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR) and args.seed != 0:
+    if model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR) and args.seed != 0:
         run_name = f"{args.model}_seed{args.seed}"
     out_dir = project_dir / run_name
     last_pt = out_dir / "weights" / "last.pt"

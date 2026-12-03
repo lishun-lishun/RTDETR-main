@@ -1402,7 +1402,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             args = [c1_list, c2, *args[1:]]
         # <<< [NECK_V4_END] <<<
         # >>> [NECK_V7_BEGIN] >>>
-        elif m in (LaplacianFoldRepC3, CDCRepC3, PairedTrimRepC3):
+        elif m in (LaplacianFoldRepC3, CDCRepC3, PairedTrimRepC3, DualBandCDCRepC3):
             c1, c2 = ch[f], args[0]
             if c2 != nc:
                 c2 = make_divisible(min(c2, max_channels) * width, 8)

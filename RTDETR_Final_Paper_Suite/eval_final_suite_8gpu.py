@@ -233,6 +233,18 @@ def main():
         "R18_NeckX_CentroidShift": 134, "Imp1_NeckX_CentroidShift": 135,
         "R18_NeckY_CoarsePathDrop": 136, "Imp1_NeckY_CoarsePathDrop": 137,
         "R18_NeckZ_DirectP5": 138, "Imp1_NeckZ_DirectP5": 139,
+        "R18_NeckN1_HaarFoldPAN": 140, "Imp1_NeckN1_HaarFoldPAN": 141,
+        "R18_NeckN2_CDCRepCCFM": 142, "Imp1_NeckN2_CDCRepCCFM": 143,
+        "R18_NeckN3_QualityAuxCCFM": 144, "Imp1_NeckN3_QualityAuxCCFM": 145,
+        "R18_NeckN4_SlimP5SubPixelP3": 146, "Imp1_NeckN4_SlimP5SubPixelP3": 147,
+        "R18_NeckN5_P3PackedSplit": 148, "Imp1_NeckN5_P3PackedSplit": 149,
+        "R18_NeckN6_CoarseScale": 150, "Imp1_NeckN6_CoarseScale": 151,
+        "R18_NeckN7_ShuffleDown": 152, "Imp1_NeckN7_ShuffleDown": 153,
+        "R18_NeckN8_LocalAIFI": 154, "Imp1_NeckN8_LocalAIFI": 155,
+        "R18_NeckN9_P3DualCDC": 156, "Imp1_NeckN9_P3DualCDC": 157,
+        "R18_NeckN10_DecoupledP3": 158, "Imp1_NeckN10_DecoupledP3": 159,
+        "R18_NeckN11_DecoupledCentroid": 160, "Imp1_NeckN11_DecoupledCentroid": 161,
+        "R18_NeckN12_DecoupledDualCDC": 162, "Imp1_NeckN12_DecoupledDualCDC": 163,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 
