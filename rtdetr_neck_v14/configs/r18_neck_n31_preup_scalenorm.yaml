@@ -1,0 +1,36 @@
+# R18_NeckN31_PreUpScaleNormCCFM: Pre-Upsample Coarse Projection + Independent Scale-BN Fusion (-0.13M / -1.84G)
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, ConvNormLayer, [32, 3, 2, None, False, 'relu']]            # 0-P1/2
+  - [-1, 1, ConvNormLayer, [32, 3, 1, None, False, 'relu']]            # 1
+  - [-1, 1, ConvNormLayer, [64, 3, 1, None, False, 'relu']]            # 2
+  - [-1, 1, nn.MaxPool2d, [3, 2, 1]]                                   # 3-P2/4
+  - [-1, 1, Blocks, [64, BasicBlock, 2, 2, 'relu']]                    # 4-P2/4
+  - [-1, 1, Blocks, [128, BasicBlock, 2, 3, 'relu']]                   # 5-P3/8
+  - [-1, 1, Blocks, [256, BasicBlock, 2, 4, 'relu']]                   # 6-P4/16
+  - [-1, 1, Blocks, [512, BasicBlock, 2, 5, 'relu']]                   # 7-P5/32
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                      # 8  (h0) P5_proj
+  - [-1, 1, CachedDeviceAIFI, [1024, 8]]                               # 9  (h1) AIFI
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 10 (h2) Y5
+
+  - [[10, 6], 3, PreUpScaleNormBlock, [256, 0.5]]                      # 11 (h3) pre-upsample P5->P4 fusion
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 12 (h4) Y4
+
+  - [[12, 5], 3, PreUpScaleNormBlock, [256, 0.5]]                      # 13 (h5) F3 pre-upsample P4->P3 fusion
+
+  - [-1, 1, Conv, [256, 3, 2]]                                         # 14 (h6) F3 -> P4
+  - [[-1, 12], 1, Concat, [1]]                                         # 15 (h7) cat Y4
+  - [-1, 3, RepC3, [256, 0.5]]                                         # 16 (h8) F4
+
+  - [-1, 1, Conv, [256, 3, 2]]                                         # 17 (h9) F4 -> P5
+  - [[-1, 10], 1, Concat, [1]]                                         # 18 (h10) cat Y5
+  - [-1, 3, RepC3, [256, 0.5]]                                         # 19 (h11) F5
+
+  - [[13, 16, 19], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]          # 20 (h12)
+
+paired_head: {0: 0, 2: 2, 4: 7, 6: 12, 7: 13, 8: 14, 9: 15, 10: 16, 11: 17, 12: 18}

@@ -1,0 +1,38 @@
+# R18_NeckN34_LatentCDCBypassPAN: 128-ch Latent P3 Split + Pure L3 Shortcut Bypass + CDC (-0.33M / -1.36G)
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, ConvNormLayer, [32, 3, 2, None, False, 'relu']]            # 0-P1/2
+  - [-1, 1, ConvNormLayer, [32, 3, 1, None, False, 'relu']]            # 1
+  - [-1, 1, ConvNormLayer, [64, 3, 1, None, False, 'relu']]            # 2
+  - [-1, 1, nn.MaxPool2d, [3, 2, 1]]                                   # 3-P2/4
+  - [-1, 1, Blocks, [64, BasicBlock, 2, 2, 'relu']]                    # 4-P2/4
+  - [-1, 1, Blocks, [128, BasicBlock, 2, 3, 'relu']]                   # 5-P3/8
+  - [-1, 1, Blocks, [256, BasicBlock, 2, 4, 'relu']]                   # 6-P4/16
+  - [-1, 1, Blocks, [512, BasicBlock, 2, 5, 'relu']]                   # 7-P5/32
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]                      # 8  (h0) P5_proj
+  - [-1, 1, CachedDeviceAIFI, [1024, 8]]                               # 9  (h1) AIFI
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 10 (h2) Y5
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]                         # 11 (h3) Y5 -> P4
+  - [6, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 12 (h4) L4
+  - [[11, 12], 1, Concat, [1]]                                         # 13 (h5)
+  - [-1, 3, CDCRepC3, [256, 0.5]]                                      # 14 (h6) top-down P4
+  - [-1, 1, Conv, [256, 1, 1]]                                         # 15 (h7) Y4
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]                         # 16 (h8) Y4 -> P3
+  - [5, 1, Conv, [256, 1, 1, None, 1, 1, False]]                       # 17 (h9) L3
+  - [[16, 17], 1, Concat, [1]]                                         # 18 (h10) [coarse, lateral]
+  - [[18, 17], 3, LatentCDCBypassRepC3, [128, 1.0]]                    # 19 (h11) 128-ch latent H
+  - [19, 1, Conv, [256, 1, 1]]                                         # 20 (h12) F3 for Decoder only
+  - [19, 1, Conv, [256, 3, 2]]                                         # 21 (h13) PAN reads 128-ch H directly
+  - [[-1, 15], 1, Concat, [1]]                                         # 22 (h14) cat Y4
+  - [-1, 3, CDCRepC3, [256, 0.5]]                                      # 23 (h15) F4
+  - [-1, 1, Conv, [256, 3, 2]]                                         # 24 (h16) F4 -> P5
+  - [[-1, 10], 1, Concat, [1]]                                         # 25 (h17) cat Y5
+  - [-1, 3, RepC3, [256, 0.5]]                                         # 26 (h18) F5
+  - [[20, 23, 26], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]          # 27 (h19)
+
+paired_head: {14: 13, 16: 15, 17: 16, 18: 17, 19: 18}

@@ -264,6 +264,10 @@ def main():
         "R18_NeckN23_MomentUpsample": 190, "Imp1_NeckN23_MomentUpsample": 191,
         "R18_NeckN25_PartialSpatial": 192, "R18_NeckN26_LatentPAN": 193,
         "R18_NeckN27_AxialMoment": 194, "R18_NeckN28_LateralBypass": 195,
+        "R18_NeckN29_AllScaleCDCPathDrop": 196, "R18_NeckN30_MexicanHatRepCCFM": 197,
+        "R18_NeckN31_PreUpScaleNormCCFM": 198, "R18_NeckN32_LocalContrastRepCCFM": 199,
+        "R18_NeckN33_AnisoBoxClampCCFM": 200, "R18_NeckN34_LatentCDCBypassPAN": 201,
+        "R18_NeckN35_ConditionalCDC_PAN": 202, "R18_NeckN36_ScaleTempRepCCFM": 203,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 
