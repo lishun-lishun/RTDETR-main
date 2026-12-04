@@ -1,0 +1,38 @@
+# 08_Exp32_Full: Full Historical `Exp32_Exp28Plus_Full` (`HRNetRepStarFast` + `HiLoLinearAIFI/HaarDownsample` + `ScaleAwareInnerNWDLoss`)
+# Exact 1:1 match to `RTDETR_Exp28_Plus/configs/exp30_repstarfast_hilo_haar.yaml` + `patch_rtdetr_inner_nwd_loss(1.25, 0.05, 0.25)`.
+# Fuses 100% losslessly at `model.fuse()` (`switch_to_deploy()`) to the exact same 627 deploy layers & 9.87M params as `07_Exp31_Full`.
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, HRNetRepStarFast, [True]]  # 0 -> RepStarFastBlock (3x3+1x1+id -> single 3x3 at deploy!)
+  - [0, 1, HRNetFeature, [0]]          # 1-P3/8
+  - [0, 1, HRNetFeature, [1]]          # 2-P4/16
+  - [0, 1, HRNetFeature, [2]]          # 3-P5/32
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]  # 4
+  - [-1, 1, HiLoLinearAIFI, [512, 4]]              # 5
+  - [-1, 1, Conv, [256, 1, 1]]                     # 6
+
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]     # 7
+  - [2, 1, Conv, [256, 1, 1, None, 1, 1, False]]   # 8
+  - [[-2, -1], 1, Concat, [1]]                     # 9
+  - [-1, 2, RepC3, [256, 0.5]]                     # 10
+  - [-1, 1, Conv, [256, 1, 1]]                     # 11
+
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]     # 12
+  - [1, 1, Conv, [256, 1, 1, None, 1, 1, False]]   # 13
+  - [[-2, -1], 1, Concat, [1]]                     # 14
+  - [-1, 2, RepC3, [256, 0.5]]                     # 15
+  - [-1, 1, HaarDownsample, [256]]                 # 16
+
+  - [[-1, 11], 1, Concat, [1]]                     # 17
+  - [-1, 2, RepC3, [256, 0.5]]                     # 18
+  - [-1, 1, HaarDownsample, [256]]                 # 19
+
+  - [[-1, 6], 1, Concat, [1]]                      # 20
+  - [-1, 2, RepC3, [256, 0.5]]                     # 21
+
+  - [[15, 18, 21], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]  # 22
