@@ -301,7 +301,7 @@ class BaseModel(nn.Module):
                 if isinstance(m, RepConv):
                     m.fuse_convs()
                     m.forward = m.forward_fuse  # update forward
-                if isinstance(m, ConvNormLayer):
+                if isinstance(m, ConvNormLayer) and hasattr(m, 'norm'):
                     m.conv = fuse_conv_and_bn(m.conv, m.norm)  # update conv
                     delattr(m, 'norm')  # remove batchnorm
                     m.forward = m.forward_fuse  # update forward
@@ -1331,6 +1331,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             RepAntiAliasDown,
             RepEdgeAntiAliasDown,
             PhasePriorDown,
+            NullSpaceDown,
             PANGradientDown,
             RepIdentityStage,
             RationalL2Downsample,
@@ -1396,7 +1397,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c1 = ch[f]
             c2 = make_divisible(min(args[0], max_channels) * width, 8)
             args = [c1, c2, *args[1:]]
-        elif m is NearestSubPixelUpsample:
+        elif m in (NearestSubPixelUpsample, MomentUpsample):
             c1 = ch[f]
             c2 = c1
             args = [c1, *args]
@@ -1413,14 +1414,14 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             args = [c1_list, c2, *args[1:]]
         # <<< [NECK_V4_END] <<<
         # >>> [NECK_V7_BEGIN] >>>
-        elif m in (LaplacianFoldRepC3, CDCRepC3, PairedTrimRepC3, DualBandCDCRepC3, CSCRRepC3):
-            if m is CSCRRepC3:
+        elif m in (LaplacianFoldRepC3, CDCRepC3, PairedTrimRepC3, DualBandCDCRepC3, CSCRRepC3, BoundedRepC3):
+            if m in (CSCRRepC3, BoundedRepC3):
                 merge = layers[f]
                 if not isinstance(merge, Concat) or len(merge.f) != 2 or merge.d != 1:
-                    raise ValueError("CSCRRepC3 expects a channel Concat of [coarse, lateral]")
+                    raise ValueError(f"{m.__name__} expects a channel Concat of [coarse, lateral]")
                 inputs = [ch[j if j >= 0 else merge.i + j] for j in merge.f]
                 if inputs[0] != inputs[1]:
-                    raise ValueError(f"CSCRRepC3 requires equal feature widths, got {inputs}")
+                    raise ValueError(f"{m.__name__} requires equal feature widths, got {inputs}")
             c1, c2 = ch[f], args[0]
             if c2 != nc:
                 c2 = make_divisible(min(c2, max_channels) * width, 8)

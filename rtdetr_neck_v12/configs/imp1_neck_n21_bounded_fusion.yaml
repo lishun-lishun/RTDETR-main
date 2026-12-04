@@ -1,0 +1,31 @@
+# Imp1_NeckN21_BoundedFusion
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, HRNetStarFast, [True]]
+  - [0, 1, HRNetFeature, [0]]  # P3
+  - [0, 1, HRNetFeature, [1]]  # P4
+  - [0, 1, HRNetFeature, [2]]  # P5
+
+head:
+  - [-1, 1, Conv, [256, 1, 1, None, 1, 1, False]]  # 4 P5 projection
+  - [-1, 1, AIFI, [512, 8]]  # 5 global context
+  - [-1, 1, Conv, [256, 1, 1]]  # 6 Y5
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]  # 7 Y5 to P4
+  - [2, 1, Conv, [256, 1, 1, None, 1, 1, False]]  # 8 L4
+  - [[7, 8], 1, Concat, [1]]  # 9
+  - [-1, 2, RepC3, [256, 0.5]]  # 10 top-down P4
+  - [-1, 1, Conv, [256, 1, 1]]  # 11 Y4
+  - [-1, 1, nn.Upsample, [None, 2, 'nearest']]  # 12 Y4 to P3
+  - [1, 1, Conv, [256, 1, 1, None, 1, 1, False]]  # 13 L3
+  - [[12, 13], 1, Concat, [1]]  # 14 [coarse, lateral]
+  - [-1, 2, BoundedRepC3, [256, 0.5]]  # 15 F3
+  - [-1, 1, Conv, [256, 3, 2]]  # 16 F3 to P4
+  - [[-1, 11], 1, Concat, [1]]  # 17
+  - [-1, 2, RepC3, [256, 0.5]]  # 18 F4
+  - [-1, 1, Conv, [256, 3, 2]]  # 19 F4 to P5
+  - [[-1, 6], 1, Concat, [1]]  # 20
+  - [-1, 2, RepC3, [256, 0.5]]  # 21 F5
+  - [[15, 18, 21], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]  # 22 F3, F4, F5

@@ -1,5 +1,9 @@
 # RT-DETR 无人机小目标检测项目交接
 
+**本地论文库。** Windows 路径为 `E:\data\second_paper\data_paper`，2026-12-03 核对时有 17 篇 PDF。评估 N18 的创新性时，优先对照 DFFormer 图 3（两次在中尺度汇聚并向两端分发）和 AutoUAVFormer 图 3、表 4（以 P4 为中心的多核融合，以及 DUT Anti-UAV 上 P3/P4/P5 汇聚位置的对照）。N18 的具体区别是一次汇聚、常规 RepC3 和三尺度输出路径；DFFormer 的编码前浅层融合与双向传播也与 N19、N20 相关。[DFFormer](https://doi.org/10.1109/TGRS.2026.3658082) · [AutoUAVFormer](https://www.mdpi.com/2072-4292/18/9/1268)
+
+对照 N17 可读 STRUAV-DETR 图 5 的浅层空间–频域增强，并结合表 IV 同时核对 DUT 上的三项 AP 和 FPS。表 IV 的 UAV-DETR 引自参考文献 [25]（arXiv 2501.01855）；库内文件 `2603.22841v1.pdf` 是另一篇同简称论文。FUR-DETR 表 5 提供 Det-Fly 上固定 RT-DETR、替换 Neck 的对照。[STRUAV-DETR](https://doi.org/10.1109/JIOT.2026.3732420) · [FUR-DETR](https://doi.org/10.3390/drones9050365)
+
 **2026-12-03 · Neck v11。** R18 与纯 Imp1 各接入四种主方案和一个等参数对照。N17 在 P4→P3 融合中约束两路投影并支持原生 RT-DETR 部署。N18 改为 P4 三尺度汇聚分发，N19 在 P4 合并独立的上下行路径，N20 先从 P3 向上汇聚再经 P5 全局注意力回传。研究符号约束时配对比较 N17、`N17_SymmetricTie` 和同骨干基线。部署参数与 GFLOPs 在 N18 上下降。本轮完成工程验证和小样本训练，DUT 的正式三项 AP 待测。[v11 实现、验证结果与 10 条单卡指令](rtdetr_neck_v11/README.md)
 
 **2026-12-03 追加。** R18 的 W–Z 回传结果来自 A30，其他回传方案使用 RTX 4090。Y 在本批 DUT Test 上的 ΔAP50、ΔAP75、ΔAP50:95 为 +0.10、+0.66、+0.22 个百分点。根据这些结果以及完整 Val 上的 N2 分支对照，已为 R18 和纯 Imp1 接入 N13–N16。首轮优先比较 `N13_TopDownCDCOnly` 和 `N13_TopDownCDCPathDrop`。12 份配置已通过工程验证，正式精度待测。下文保留此前的盘点记录。[v10 结构、验收结果与单卡指令](rtdetr_neck_v10/README.md)

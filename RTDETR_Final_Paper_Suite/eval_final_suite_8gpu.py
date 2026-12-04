@@ -259,6 +259,9 @@ def main():
         "R18_NeckN18_TriHub": 180, "Imp1_NeckN18_TriHub": 181,
         "R18_NeckN19_ParallelPyramid": 182, "Imp1_NeckN19_ParallelPyramid": 183,
         "R18_NeckN20_FineFirst": 184, "Imp1_NeckN20_FineFirst": 185,
+        "R18_NeckN21_BoundedFusion": 186, "Imp1_NeckN21_BoundedFusion": 187,
+        "R18_NeckN22_NullSpaceDown": 188, "Imp1_NeckN22_NullSpaceDown": 189,
+        "R18_NeckN23_MomentUpsample": 190, "Imp1_NeckN23_MomentUpsample": 191,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

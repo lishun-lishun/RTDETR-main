@@ -127,6 +127,7 @@ NECK_V8_CFG_DIR = REPO_ROOT / "rtdetr_neck_v8" / "configs"
 NECK_V9_CFG_DIR = REPO_ROOT / "rtdetr_neck_v9" / "configs"
 NECK_V10_CFG_DIR = REPO_ROOT / "rtdetr_neck_v10" / "configs"
 NECK_V11_CFG_DIR = REPO_ROOT / "rtdetr_neck_v11" / "configs"
+NECK_V12_CFG_DIR = REPO_ROOT / "rtdetr_neck_v12" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -281,6 +282,12 @@ MODEL_SPECS = {
     "Imp1_NeckN19_ParallelPyramid": (NECK_V11_CFG_DIR / "imp1_neck_n19_parallel_pyramid.yaml", False),
     "R18_NeckN20_FineFirst": (NECK_V11_CFG_DIR / "r18_neck_n20_fine_first.yaml", False),
     "Imp1_NeckN20_FineFirst": (NECK_V11_CFG_DIR / "imp1_neck_n20_fine_first.yaml", False),
+    "R18_NeckN21_BoundedFusion": (NECK_V12_CFG_DIR / "r18_neck_n21_bounded_fusion.yaml", False),
+    "Imp1_NeckN21_BoundedFusion": (NECK_V12_CFG_DIR / "imp1_neck_n21_bounded_fusion.yaml", False),
+    "R18_NeckN22_NullSpaceDown": (NECK_V12_CFG_DIR / "r18_neck_n22_null_space_down.yaml", False),
+    "Imp1_NeckN22_NullSpaceDown": (NECK_V12_CFG_DIR / "imp1_neck_n22_null_space_down.yaml", False),
+    "R18_NeckN23_MomentUpsample": (NECK_V12_CFG_DIR / "r18_neck_n23_moment_upsample.yaml", False),
+    "Imp1_NeckN23_MomentUpsample": (NECK_V12_CFG_DIR / "imp1_neck_n23_moment_upsample.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
@@ -332,7 +339,8 @@ def main():
     project_dir = root_dir / args.dataset
     run_name = args.model
     if args.seed != 0 and (
-        model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR, NECK_V10_CFG_DIR, NECK_V11_CFG_DIR)
+        model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR, NECK_V10_CFG_DIR,
+                              NECK_V11_CFG_DIR, NECK_V12_CFG_DIR)
         or args.save_root != "final_model"
     ):
         run_name = f"{args.model}_seed{args.seed}"
