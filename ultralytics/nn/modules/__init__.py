@@ -224,6 +224,7 @@ from rtdetr_neck_v10 import (
 )
 from rtdetr_neck_v11 import CSCRRepC3
 from rtdetr_neck_v12 import BoundedRepC3, MomentUpsample, NullSpaceDown
+from .neck_v13 import AxialMomentRepC3, LateralBypassRepC3, PartialSpatialProjection
 # >>> [NECK_V7_BEGIN] >>>
 from .neck_v7 import (
     CachedDeviceAIFI,

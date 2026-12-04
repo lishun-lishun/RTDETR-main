@@ -262,6 +262,8 @@ def main():
         "R18_NeckN21_BoundedFusion": 186, "Imp1_NeckN21_BoundedFusion": 187,
         "R18_NeckN22_NullSpaceDown": 188, "Imp1_NeckN22_NullSpaceDown": 189,
         "R18_NeckN23_MomentUpsample": 190, "Imp1_NeckN23_MomentUpsample": 191,
+        "R18_NeckN25_PartialSpatial": 192, "R18_NeckN26_LatentPAN": 193,
+        "R18_NeckN27_AxialMoment": 194, "R18_NeckN28_LateralBypass": 195,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 
