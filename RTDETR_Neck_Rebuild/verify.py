@@ -298,8 +298,8 @@ def run_smoke_e2e(device: str = "0") -> None:
         run_dir = save_root / "DUT-Anti-UAV" / f"exp31_{variant}_seed0"
         args_loaded = yaml.safe_load((run_dir / "args.yaml").read_text(encoding="utf-8"))
         assert args_loaded["optimizer"] == "AdamW" and args_loaded["lr0"] == 1e-4 and args_loaded["lrf"] == 0.1
-        assert args_loaded["mosaic"] == 1.0 and args_loaded["close_mosaic"] == 15 and args_loaded["warmup_epochs"] == 3.0
-        assert args_loaded["deterministic"] is True and args_loaded["pretrained"] is False
+        assert args_loaded["mosaic"] == 0.0 and args_loaded["close_mosaic"] == 0 and args_loaded["warmup_epochs"] == 5.0
+        assert args_loaded["deterministic"] is False and args_loaded["pretrained"] is False
 
         # Bump last.pt target epochs from 1 -> 2? Actually Ultralytics resume resumes ckpt['train_args']['epochs'];
         # test resuming from an interrupted epoch-1 of a 2-epoch target by editing train_args or running epochs=2?

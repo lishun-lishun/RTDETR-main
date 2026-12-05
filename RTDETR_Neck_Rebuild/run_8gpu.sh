@@ -28,7 +28,8 @@ for job in "${jobs[@]}"; do
     fi
 done
 
-log_root=runs/neck_rebuild_queue
+# Each Exp31/Exp32 worker inherits exp31_legacy from train.py.
+log_root=runs/neck_rebuild_exp31_legacy_queue
 mkdir -p "$log_root" || exit 1
 log_dir=$(mktemp -d "$log_root/$(date +%Y%m%d_%H%M%S)_XXXXXX") || exit 1
 printf '[LOG DIR] %s\n' "$log_dir"

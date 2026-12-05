@@ -1,4 +1,4 @@
-"""Single-GPU launcher strictly aligned with R18_base (E0_seed0). Explicit --execute required."""
+"""Single-GPU launcher using the selected backbone's reproduction recipe."""
 
 from __future__ import annotations
 
@@ -16,14 +16,17 @@ ROOT = bootstrap_env()
 
 from RTDETR_Neck_Rebuild.generate_configs import PARENTS, VARIANTS
 
+LEGACY_RECIPE = {"warmup_epochs": 5.0, "mosaic": 0.0, "close_mosaic": 0, "deterministic": False}
+LEGACY_SAVE_ROOT = "runs/neck_rebuild_exp31_legacy"
+
 
 def main():
-    p = argparse.ArgumentParser(description="RTDETR_Neck_Rebuild Single-GPU Trainer (R18_base-aligned)")
+    p = argparse.ArgumentParser(description="RTDETR_Neck_Rebuild single-GPU trainer")
     p.add_argument("--backbone", choices=PARENTS, required=True)
     p.add_argument("--variant", choices=VARIANTS, required=True)
     p.add_argument("--dataset", default="DUT-Anti-UAV", choices=["DUT-Anti-UAV", "Det-Fly", "TIB-Net", "NPS-Drones"])
     p.add_argument("--data", default="", help="Dataset YAML path (default: auto-resolve via train_final_suite)")
-    p.add_argument("--save-root", default="runs/neck_rebuild", help="Top-level output directory")
+    p.add_argument("--save-root", help="Top-level output directory (Exp31/Exp32 default: runs/neck_rebuild_exp31_legacy)")
     p.add_argument("--device", default="0")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--epochs", type=int, default=150)
@@ -33,17 +36,21 @@ def main():
     p.add_argument("--lr0", type=float, default=1e-4)
     p.add_argument("--lrf", type=float, default=0.1)
     p.add_argument("--weight-decay", type=float, default=1e-4)
-    p.add_argument("--warmup-epochs", type=float, default=3.0)
-    p.add_argument("--mosaic", type=float, default=1.0)
-    p.add_argument("--close-mosaic", type=int, default=15)
+    p.add_argument("--warmup-epochs", type=float)
+    p.add_argument("--mosaic", type=float)
+    p.add_argument("--close-mosaic", type=int)
     p.add_argument("--workers", type=int, default=8)
-    p.add_argument("--deterministic", dest="deterministic", action="store_true", default=True)
+    p.add_argument("--deterministic", dest="deterministic", action="store_true", default=None)
     p.add_argument("--no-deterministic", dest="deterministic", action="store_false")
     p.add_argument("--aux-weight", type=float, default=None, help="Optional N53 aux_weight override (e.g. 0.0 for aux=0 control)")
     p.add_argument("--diag-n52", action="store_true", help="Log detached N52 cosine/conflict diagnostics per epoch")
     p.add_argument("--resume", action="store_true", help="Resume from <save_root>/<dataset>/<run_name>/weights/last.pt")
     p.add_argument("--execute", action="store_true", help="Required flag to launch actual training")
     a = p.parse_args()
+    a.save_root = a.save_root or LEGACY_SAVE_ROOT
+    for key, default in LEGACY_RECIPE.items():
+        if getattr(a, key) is None:
+            setattr(a, key, default)
 
     cfg = ROOT / "RTDETR_Neck_Rebuild/configs" / f"{a.backbone}_{a.variant}.yaml"
     if not cfg.is_file():
@@ -114,7 +121,7 @@ def main():
         flush=True,
     )
     if not a.execute:
-        print("[DRY-RUN] Verified R18_base-aligned configuration. Add `--execute` to start.", flush=True)
+        print("[DRY-RUN] Add `--execute` to start training.", flush=True)
         return
 
     os.environ["PYTHONHASHSEED"] = str(a.seed)
@@ -135,8 +142,19 @@ def main():
     if a.resume:
         if not last_pt.is_file():
             raise SystemExit(f"--resume requested but missing checkpoint: {last_pt}")
+        model = RTDETR(str(last_pt))
+        saved_args = model.ckpt.get("train_args") or {}
+        mismatches = [
+            f"{key}: checkpoint={saved_args.get(key)!r}, requested={kwargs[key]!r}"
+            for key in LEGACY_RECIPE if saved_args.get(key) != kwargs[key]
+        ]
+        if mismatches:
+            raise SystemExit(
+                f"Checkpoint recipe differs at {last_pt}: {'; '.join(mismatches)}. "
+                "Use a fresh output directory or explicitly match the checkpoint's recipe."
+            )
         print(f"[RESUME] Resuming training from {last_pt}", flush=True)
-        RTDETR(str(last_pt)).train(trainer=RebuildTrainer, resume=str(last_pt), device=str(a.device))
+        model.train(trainer=RebuildTrainer, resume=str(last_pt), device=str(a.device))
     else:
         if out_dir.exists():
             raise SystemExit(f"Output exists ({out_dir}); pass --resume or pick another --save-root / --seed.")

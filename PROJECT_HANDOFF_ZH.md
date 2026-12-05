@@ -1,5 +1,7 @@
 # RT-DETR 无人机小目标检测项目交接
 
+**2026-12-05 · HRNet 训练配方。** 后续 HRNet、Exp31、Exp32 实验默认使用 `exp31_legacy`，即 150 轮、640 输入、单卡 batch 8、AdamW、AMP、warmup 5.0、mosaic 0.0、close_mosaic 0、seed 0 和 `deterministic=False`。Exp31、Exp32 的 N51–N57 新权重写在 `runs/neck_rebuild_exp31_legacy/`。配对精度以同数据划分、同配方的父模型为基线。 [N51–N57 启动指令](RTDETR_Neck_Rebuild/README.md)
+
 **本地论文库。** Windows 路径为 `E:\data\second_paper\data_paper`，2026-12-03 核对时有 17 篇 PDF。评估 N18 的创新性时，优先对照 DFFormer 图 3（两次在中尺度汇聚并向两端分发）和 AutoUAVFormer 图 3、表 4（以 P4 为中心的多核融合，以及 DUT Anti-UAV 上 P3/P4/P5 汇聚位置的对照）。N18 的具体区别是一次汇聚、常规 RepC3 和三尺度输出路径；DFFormer 的编码前浅层融合与双向传播也与 N19、N20 相关。[DFFormer](https://doi.org/10.1109/TGRS.2026.3658082) · [AutoUAVFormer](https://www.mdpi.com/2072-4292/18/9/1268)
 
 对照 N17 可读 STRUAV-DETR 图 5 的浅层空间–频域增强，并结合表 IV 同时核对 DUT 上的三项 AP 和 FPS。表 IV 的 UAV-DETR 引自参考文献 [25]（arXiv 2501.01855）；库内文件 `2603.22841v1.pdf` 是另一篇同简称论文。FUR-DETR 表 5 提供 Det-Fly 上固定 RT-DETR、替换 Neck 的对照。[STRUAV-DETR](https://doi.org/10.1109/JIOT.2026.3732420) · [FUR-DETR](https://doi.org/10.3390/drones9050365)
