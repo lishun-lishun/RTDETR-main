@@ -271,6 +271,10 @@ def main():
         "R18_NeckN37_BypassDrop": 204, "R18_NeckN38_TileDrop": 205,
         "R18_NeckN39_SplitNorm": 206, "R18_NeckN40_DCTransfer": 207,
         "R18_NeckN41_LateralPAN": 208, "R18_NeckN42_EarlyP4": 209,
+        "R18_NeckN43_SwishBetaTopDownCDC": 210, "R18_NeckN44_CondPAN_SwishBetaCDC": 211,
+        "R18_NeckN45_CleanLatentCDCBypass": 212, "R18_NeckN46_PreUpCDCBypass": 213,
+        "R18_NeckN47_ZeroIdCDCRepCCFM": 214, "R18_NeckN48_PeakEnergyRepPAN": 215,
+        "R18_NeckN49_ActAlignedTopDownCDC": 216, "R18_NeckN50_DualScaleDropCDC": 217,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

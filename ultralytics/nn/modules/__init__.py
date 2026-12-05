@@ -237,6 +237,14 @@ from rtdetr_neck_v14 import (
     PreUpScaleNormBlock,
     ScaleTempRepC3,
 )
+from rtdetr_neck_v16 import (
+    PeakEnergyRepDown,
+    PreUpCDCBypassBlock,
+    SwishBetaConv,
+    SwishBetaRepC3,
+    ZeroIdRepC3,
+    ZeroIdRepConv,
+)
 # >>> [NECK_V7_BEGIN] >>>
 from .neck_v7 import (
     CachedDeviceAIFI,

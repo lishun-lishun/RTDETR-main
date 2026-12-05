@@ -1338,6 +1338,8 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             RationalL2Downsample,
             SoftSNREnergyCalibrator,
             RepAsymPlainStage,
+            SwishBetaConv,
+            PeakEnergyRepDown,
         ):
             c1 = ch[f]
             c2 = make_divisible(min(args[0], max_channels) * width, 8)
@@ -1422,14 +1424,14 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = make_divisible(min(args[0], max_channels) * width, 8)
             args = [ch[merged], c2, n, *args[1:]]
             n = 1
-        elif m is PreUpScaleNormBlock:
+        elif m in (PreUpScaleNormBlock, PreUpCDCBypassBlock):
             coarse, lateral = f
             c2 = make_divisible(min(args[0], max_channels) * width, 8)
             args = [ch[coarse], ch[lateral], c2, n, *args[1:]]
             n = 1
         elif m in (LaplacianFoldRepC3, CDCRepC3, PairedTrimRepC3, DualBandCDCRepC3, CSCRRepC3, BoundedRepC3,
                    AxialMomentRepC3, MexicanHatRepC3, LocalContrastRepC3, AnisoClampRepC3, ScaleTempRepC3,
-                   BypassDropRepC3, SplitNormRepC3, DCTransferRepC3):
+                   BypassDropRepC3, SplitNormRepC3, DCTransferRepC3, SwishBetaRepC3, ZeroIdRepC3):
             if m in (CSCRRepC3, BoundedRepC3, BypassDropRepC3, SplitNormRepC3):
                 merge = layers[f]
                 if not isinstance(merge, Concat) or len(merge.f) != 2 or merge.d != 1:
