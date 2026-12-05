@@ -809,10 +809,14 @@ class BaseHRNetV2W18(nn.Module):
             f"({100.0 * loaded / max(total_own, 1):.1f}%) from `{ckpt_file}`"
         )
         if not self.prune_stage4_p2 and not self.sparse_fuse and self.lite_min_channels > 1000:
-            missing = [k for k in own.keys() if k not in src_sd and not k.endswith("num_batches_tracked")]
-            if missing:
+            incompatible = [
+                k for k, v in own.items()
+                if not k.endswith("num_batches_tracked") and (k not in src_sd or src_sd[k].shape != v.shape)
+            ]
+            if incompatible:
                 raise RuntimeError(
-                    f"[BaseHRNetV2W18] Strict pretrained check failed! Missing {len(missing)} keys: {missing[:5]}"
+                    f"[BaseHRNetV2W18] Incomplete pretrained weights at `{ckpt_file}`: "
+                    f"{len(incompatible)} missing or shape-mismatched tensors, including {incompatible[:5]}"
                 )
         if loaded == 0:
             raise RuntimeError(f"[{self.__class__.__name__}] Loaded 0 tensors from `{ckpt_file}`!")

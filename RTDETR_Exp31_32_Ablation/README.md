@@ -17,11 +17,25 @@
 
 > 注：`01_baseline_r18.yaml` 与 `06_imp3_loss_innernwd.yaml` 共享完全一致的网络计算图，仅训练期回归损失不同；`04` 与 `08` 中的 `RepStarFastBlock` 在 `model.fuse()` 时无损折叠为 `StarFastBlock`，部署层数与参数量分别严格等于 `03` 与 `07`。
 
-## 2. 统一锁定的训练超参（默认 `--recipe base_r18`，100% 对齐 `Base_R18`）
+## 2. Exp31 / Exp32 原版训练配方
 
-- `batch=8`（硬件安全锁死，严禁 `batch=16`）
-- `epochs=150`, `patience=0`, `imgsz=640`, `workers=8`
-- `optimizer=AdamW`, `lr0=0.0001`, `lrf=0.1`, `momentum=0.9`, `weight_decay=0.0001`, `warmup_epochs=3.0`, `cos_lr=True`, `amp=True`
-- 精度提升增强全开：`mosaic=1.0`, `close_mosaic=15`, `mixup=0.0`, `copy_paste=0.0`
-- 可复现性锁死：`seed=0`, `deterministic=True`, `pretrained=False`
-- *(可选：传入 `--recipe exp31_legacy` 可切换为当年 `train_exp28_plus.py` 的 `mosaic=0.0, close_mosaic=0, warmup_epochs=5.0, deterministic=False` 口径。)*
+默认 `--recipe exp31_legacy` 使用 `train_exp28_plus.py` 的配方。正式实验是 150 轮、640 输入、batch 8、workers 8，使用 AdamW、余弦调度和 AMP，`lr0=0.0001`、`lrf=0.1`、`momentum=0.9`、`weight_decay=0.0001`。
+
+- `warmup_epochs=5.0`、`mosaic=0.0`、`close_mosaic=0`、`mixup=0.0`、`seed=0`、`deterministic=False`、`pretrained=False`。
+- 06、07、08 在各自子进程注入 `InnerNWD(1.25, 0.05, 0.25)`。
+- HRNet 的 ImageNet 初始化由模型 YAML 启用。启动器解析并记录 `RTHRNET_PRETRAINED` 的绝对路径，02 会检查权重键和张量形状。
+- `--recipe base_r18` 仍可复现 E0_seed0 的训练配方，建议为该配方指定独立的 `--out-root`。
+
+## 3. 干净重跑
+
+在仓库根目录执行。首次重跑使用 `--backup-mosaic1 --no-resume`，已有输出会重命名为 `runs/repro_exp31_32_8exp_mosaic1_bak`。如果目标备份已存在，启动器报错并保留两个目录。
+
+```bash
+mkdir -p runs && nohup python -u RTDETR_Exp31_32_Ablation/train_8exp.py --dataset DUT-Anti-UAV --data dataset/DUT-Anti-UAV.yaml --recipe exp31_legacy --gpus 0,1,2,3 --backup-mosaic1 --no-resume --execute > runs/repro_exp31_32_8exp_legacy_master.log 2>&1 &
+```
+
+只有一张空闲卡时，把 `--gpus 0,1,2,3` 改成 `--gpus 0`，同一张卡会依次训练 8 项。续训这轮实验时去掉 `--backup-mosaic1 --no-resume`。8 项全部完成后运行测试集评测。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python -u RTDETR_Exp31_32_Ablation/eval_8exp.py --dataset DUT-Anti-UAV --data dataset/DUT-Anti-UAV.yaml --out-root runs/repro_exp31_32_8exp --split test --device 0
+```

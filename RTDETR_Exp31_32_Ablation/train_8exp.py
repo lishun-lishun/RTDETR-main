@@ -14,12 +14,8 @@ Strictly Fair 8-Experiment Reproduction & Single-Factor Ablation Trainer (`RTDET
   07_Exp31_Full                 : HRNetStarFast + HiLoLinearAIFI/Haar PAN + ScaleAwareInnerNWDLoss
   08_Exp32_Full                 : HRNetRepStarFast + HiLoLinearAIFI/Haar PAN + ScaleAwareInnerNWDLoss
 
-Hyperparameter Lock (`--recipe base_r18`, default):
-  Locked 100% identically to `Base_R18` (`E0_seed0`) with all accuracy-boosting parameters enabled:
-  `batch=8` (NEVER 16), `epochs=150`, `patience=0`, `imgsz=640`, `optimizer=AdamW`,
-  `lr0=0.0001`, `lrf=0.1`, `momentum=0.9`, `weight_decay=0.0001`, `warmup_epochs=3.0`,
-  `cos_lr=True`, `amp=True`, `mosaic=1.0`, `close_mosaic=15`, `mixup=0.0`, `copy_paste=0.0`,
-  `workers=8`, `seed=0`, `deterministic=True`, `plots=True`, `pretrained=False`.
+Default `--recipe exp31_legacy` follows train_exp28_plus.py.
+Use `--recipe base_r18` for the separate E0_seed0 training recipe.
 """
 
 from __future__ import annotations
@@ -61,6 +57,7 @@ for fallback_env in [
         sys.path.append(fallback_env)
 
 DATASETS = ("DUT-Anti-UAV", "Det-Fly", "TIB-Net", "NPS-Drones")
+DEFAULT_OUT_ROOT = "runs/repro_exp31_32_8exp"
 
 # Ordered 8-experiment matrix: exp_key -> (yaml_filename, use_inner_nwd_loss)
 EXP_SPECS: "OrderedDict[str, Tuple[str, bool]]" = OrderedDict(
@@ -86,7 +83,7 @@ def resolve_abs_dataset_yaml(dataset: str, custom_data: str = "", out_root: Opti
     """
     import yaml
 
-    base_out = out_root if out_root is not None else (REPO_ROOT / "runs" / "repro_exp31_32_8exp")
+    base_out = out_root if out_root is not None else REPO_ROOT / DEFAULT_OUT_ROOT
     yaml_dir = base_out / "_yamls"
     yaml_dir.mkdir(parents=True, exist_ok=True)
     out_yaml = yaml_dir / f"{dataset}.yaml"
@@ -97,8 +94,8 @@ def resolve_abs_dataset_yaml(dataset: str, custom_data: str = "", out_root: Opti
             Path("/home/aigc/disk1/LiShun/muchuan/DUT-Anti-UAV/DUT-Anti-UAV"),
             Path("/home/sict/Documents/AILAB/Dataset/lishun/rtdetr_uav/DUT-Anti-UAV"),
             Path("/home/sict/Documents/AILAB/Dataset/lishun/rtdetr_uav/DUT-Anti-UAV/DUT-Anti-UAV"),
-            Path(r"E:\code\RT-DETR\DUT-Anti-UAV"),
-            Path(r"E:\code\RT-DETR\DUT-Anti-UAV\DUT-Anti-UAV"),
+            REPO_ROOT.parent / "DUT-Anti-UAV",
+            REPO_ROOT.parent / "DUT-Anti-UAV" / "DUT-Anti-UAV",
         ],
         "Det-Fly": [
             Path("/home/aigc/disk1/LiShun/muchuan/Det-Fly/Det-Fly-1080P"),
@@ -130,6 +127,16 @@ def resolve_abs_dataset_yaml(dataset: str, custom_data: str = "", out_root: Opti
         if p.is_absolute():
             return p.as_posix()
         return (root_dir / p).as_posix()
+
+    def _write_resolved(cfg: dict) -> Path:
+        missing = [f"{split}={cfg[split]}" for split in ("train", "val", "test") if not Path(cfg[split]).exists()]
+        if missing:
+            raise FileNotFoundError(f"Invalid {dataset} split paths: {', '.join(missing)}. Check --data.")
+        contents = yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True)
+        # Queue workers receive the already-resolved YAML. Do not rewrite it concurrently.
+        if not out_yaml.is_file() or out_yaml.read_text(encoding="utf-8") != contents:
+            out_yaml.write_text(contents, encoding="utf-8")
+        return out_yaml
 
     if custom_data:
         src_yaml = Path(custom_data)
@@ -171,8 +178,7 @@ def resolve_abs_dataset_yaml(dataset: str, custom_data: str = "", out_root: Opti
             "nc": int(raw.get("nc", len(names))),
             "names": names,
         }
-        out_yaml.write_text(yaml.safe_dump(clean_cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
-        return out_yaml
+        return _write_resolved(clean_cfg)
 
     root = next((p for p in candidates.get(dataset, []) if (p / "images" / "train").is_dir()), None)
     if root is None:
@@ -198,8 +204,7 @@ def resolve_abs_dataset_yaml(dataset: str, custom_data: str = "", out_root: Opti
         "nc": 1,
         "names": {0: cls_name},
     }
-    out_yaml.write_text(yaml.safe_dump(clean_cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    return out_yaml
+    return _write_resolved(clean_cfg)
 
 
 def build_train_kwargs(
@@ -233,7 +238,7 @@ def build_train_kwargs(
     close_mosaic = int(args.close_mosaic) if args.close_mosaic is not None else default_close_mosaic
     deterministic = bool(args.deterministic) if args.deterministic is not None else default_det
 
-    return {
+    kwargs = {
         "model": str(model_yaml.resolve()),
         "data": str(data_yaml.resolve()),
         "epochs": int(args.epochs),
@@ -253,15 +258,16 @@ def build_train_kwargs(
         "mosaic": mosaic,
         "close_mosaic": close_mosaic,
         "mixup": 0.0,
-        "copy_paste": 0.0,
         "seed": int(args.seed),
         "deterministic": deterministic,
-        "plots": True,
         "project": str(project_dir.resolve()),
         "name": run_name,
         "exist_ok": True,
         "pretrained": False,
     }
+    if args.recipe == "base_r18":
+        kwargs.update(copy_paste=0.0, plots=True)
+    return kwargs
 
 
 def is_exp_completed(exp_dir: Path, target_epochs: int) -> bool:
@@ -278,6 +284,60 @@ def is_exp_completed(exp_dir: Path, target_epochs: int) -> bool:
         return last_epoch >= int(target_epochs)
     except Exception:
         return False
+
+
+def check_recipe_consistency(exp_dir: Path, recipe: str, train_kwargs: dict, force: bool) -> None:
+    """Check both explicit recipe metadata and older runs that only have args.yaml."""
+    cfg_file = exp_dir / "training_config.json"
+    if force or not exp_dir.is_dir():
+        return
+    old_cfg = json.loads(cfg_file.read_text(encoding="utf-8")) if cfg_file.is_file() else {}
+    actual_args = exp_dir / "args.yaml"
+    if actual_args.is_file():
+        import yaml
+
+        old_cfg.update(yaml.safe_load(actual_args.read_text(encoding="utf-8")) or {})
+    keys = ("mosaic", "close_mosaic", "warmup_epochs", "deterministic")
+    mismatches = [k for k in keys if k in old_cfg and old_cfg[k] != train_kwargs[k]]
+    if old_cfg.get("recipe", recipe) != recipe or mismatches:
+        raise SystemExit(
+            f"[RECIPE MISMATCH] `{exp_dir}` has recipe={old_cfg.get('recipe', 'unknown')}, "
+            f"requested={recipe}, differing settings={mismatches}. Back up the directory or use a new --out-root."
+        )
+
+
+def pin_hrnet_pretrained() -> Path:
+    """Resolve the HRNetV2-W18 path once and pass the same file to each worker."""
+    from ultralytics.nn.modules.hrnet_lite_suite import _locate_or_download_hrnet_w18
+
+    requested = os.environ.get("RTHRNET_PRETRAINED", "").strip()
+    if requested:
+        path = Path(requested).expanduser().resolve()
+        if not path.is_file():
+            raise FileNotFoundError(f"RTHRNET_PRETRAINED points to a missing file: {path}")
+    else:
+        path = _locate_or_download_hrnet_w18().resolve()
+    os.environ["RTHRNET_PRETRAINED"] = str(path)
+    print(f"[PRETRAINED] RTHRNET_PRETRAINED={path}", flush=True)
+    return path
+
+
+def preflight_build(selected_exps: List[str]) -> None:
+    """Build every queued model once on CPU before launching, so YAML / pretrained-weight errors fail fast."""
+    from ultralytics.nn.tasks import RTDETRDetectionModel
+
+    for exp_key in selected_exps:
+        yaml_path = CFG_DIR / EXP_SPECS[exp_key][0]
+        try:
+            m = RTDETRDetectionModel(str(yaml_path), nc=1, verbose=False)
+        except Exception as exc:
+            raise SystemExit(
+                f"[PREFLIGHT FAILED] {exp_key} ({yaml_path.name}): {type(exc).__name__}: {exc}\n"
+                f"  RTHRNET_PRETRAINED={os.environ.get('RTHRNET_PRETRAINED', '<unset>')}"
+            ) from exc
+        n = sum(p.numel() for p in m.parameters())
+        del m
+        print(f"  [PREFLIGHT OK] {exp_key:<32} params={n}", flush=True)
 
 
 def compute_gflops(model, imgsz: int = 640) -> float:
@@ -452,11 +512,11 @@ def run_single_experiment(exp_key: str, args: argparse.Namespace, out_root: Path
     exp_dir = project_dir / run_name
     last_pt = exp_dir / "weights" / "last.pt"
 
+    train_kwargs = build_train_kwargs(model_yaml, data_yaml, project_dir, run_name, args)
+    check_recipe_consistency(exp_dir, args.recipe, train_kwargs, args.force)
     if not args.force and is_exp_completed(exp_dir, args.epochs):
         print(f"[SKIP] {exp_key} already completed {args.epochs} epochs at `{exp_dir}`.", flush=True)
         return
-
-    train_kwargs = build_train_kwargs(model_yaml, data_yaml, project_dir, run_name, args)
 
     print("=" * 92, flush=True)
     print(
@@ -477,12 +537,8 @@ def run_single_experiment(exp_key: str, args: argparse.Namespace, out_root: Path
     if dev_str and dev_str not in ("cpu", "mps", "mps:0") and "CUDA_VISIBLE_DEVICES" not in os.environ:
         os.environ["CUDA_VISIBLE_DEVICES"] = str(args.device).strip()
 
-    import torch
-
-    if not train_kwargs["deterministic"]:
-        torch.backends.cudnn.benchmark = True
-        torch.backends.cuda.matmul.allow_tf32 = True
-        torch.backends.cudnn.allow_tf32 = True
+    if exp_key[:2] in {"02", "03", "04", "07", "08"}:
+        pin_hrnet_pretrained()
 
     if use_inner_nwd:
         from ultralytics.nn.modules.exp28_plus import patch_rtdetr_inner_nwd_loss
@@ -498,7 +554,9 @@ def run_single_experiment(exp_key: str, args: argparse.Namespace, out_root: Path
     if args.resume and not args.force and last_pt.is_file():
         print(f"[RESUME] Resuming {exp_key} from `{last_pt}`...", flush=True)
         model = RTDETR(str(last_pt))
-        model.train(resume=True)
+        # Pass the exact checkpoint path: Ultralytics 8.0.201 maps `resume=True` to `get_latest_run()`,
+        # which picks the newest last.pt anywhere under runs/ (possibly another experiment's run).
+        model.train(resume=str(last_pt))
     else:
         model = RTDETR(str(model_yaml))
         model.train(**train_kwargs)
@@ -520,10 +578,11 @@ def run_multi_gpu_queue(selected_exps: List[str], gpus: List[str], args: argpars
     for exp_key in selected_exps:
         run_name = exp_key if int(args.seed) == 0 else f"{exp_key}_seed{args.seed}"
         exp_dir = project_dir / run_name
+        train_kwargs = build_train_kwargs(CFG_DIR / EXP_SPECS[exp_key][0], data_yaml, project_dir, run_name, args)
+        check_recipe_consistency(exp_dir, args.recipe, train_kwargs, args.force)
         if not args.force and is_exp_completed(exp_dir, args.epochs):
             print(f"  [DONE - SKIP] {exp_key} (`{exp_dir}`)", flush=True)
             continue
-        _ = build_train_kwargs(CFG_DIR / EXP_SPECS[exp_key][0], data_yaml, project_dir, run_name, args)
         pending.append(exp_key)
         print(f"  [QUEUED]      {exp_key} -> `{exp_dir}` (InnerNWD={EXP_SPECS[exp_key][1]})", flush=True)
 
@@ -535,6 +594,10 @@ def run_multi_gpu_queue(selected_exps: List[str], gpus: List[str], args: argpars
     if not pending:
         print("[ALL COMPLETED] Nothing left to run.", flush=True)
         return
+
+    if any(key[:2] in {"02", "03", "04", "07", "08"} for key in pending):
+        pin_hrnet_pretrained()
+    preflight_build(pending)
 
     free_gpus = list(gpus)
     running: Dict[str, Tuple[str, subprocess.Popen, object, float]] = {}
@@ -642,7 +705,7 @@ def main() -> None:
     parser.add_argument("--verify", action="store_true", help="Run forward + FP64 fuse + InnerNWD backward smoke test on all 8 models")
     parser.add_argument("--dataset", type=str, default="DUT-Anti-UAV", choices=DATASETS)
     parser.add_argument("--data", type=str, default="", help="Optional custom dataset YAML override")
-    parser.add_argument("--out-root", type=str, default="runs/repro_exp31_32_8exp", help="Output root directory")
+    parser.add_argument("--out-root", type=str, default=DEFAULT_OUT_ROOT, help="Output root directory")
     parser.add_argument("--gpus", type=str, default="0,1,2,3,4,5,6,7", help="Comma-separated GPU IDs for dynamic queue scheduling")
     parser.add_argument("--model", type=str, default="", choices=["", *EXP_SPECS.keys()], help="Run a single experiment directly (worker mode)")
     parser.add_argument("--models", type=str, default="", help="Optional comma-separated subset of experiment names for queue mode")
@@ -650,9 +713,9 @@ def main() -> None:
     parser.add_argument(
         "--recipe",
         type=str,
-        default="base_r18",
+        default="exp31_legacy",
         choices=["base_r18", "exp31_legacy"],
-        help="`base_r18` (default): 100%% aligned with Base_R18 E0_seed0 (mosaic=1.0, close_mosaic=15, warmup=3.0, deterministic=True); `exp31_legacy`: mosaic=0.0, warmup=5.0",
+        help="`exp31_legacy` (default): train_exp28_plus.py recipe; `base_r18`: E0_seed0 recipe",
     )
     parser.add_argument("--epochs", type=int, default=150)
     parser.add_argument("--batch", type=int, default=8)
@@ -672,6 +735,8 @@ def main() -> None:
     parser.add_argument("--resume", dest="resume", action="store_true", default=True, help="Auto-resume from last.pt if interrupted (default: True)")
     parser.add_argument("--no-resume", dest="resume", action="store_false")
     parser.add_argument("--force", action="store_true", help="Force re-training even if completed")
+    parser.add_argument("--backup-mosaic1", action="store_true",
+                        help="Rename the existing output root to <out-root>_mosaic1_bak before starting a fresh legacy run")
     parser.add_argument("--execute", action="store_true", help="Launch actual training (otherwise dry-run)")
     args = parser.parse_args()
 
@@ -682,6 +747,16 @@ def main() -> None:
     out_root = Path(args.out_root)
     if not out_root.is_absolute():
         out_root = (REPO_ROOT / out_root).resolve()
+
+    if args.backup_mosaic1:
+        if not args.execute or args.resume or args.recipe != "exp31_legacy":
+            parser.error("--backup-mosaic1 requires --execute --no-resume --recipe exp31_legacy")
+        backup = out_root.with_name(f"{out_root.name}_mosaic1_bak")
+        if out_root.exists():
+            if backup.exists():
+                parser.error(f"Backup already exists: {backup}. Choose an empty --out-root to avoid overwriting it.")
+            out_root.rename(backup)
+            print(f"[BACKUP] {out_root} -> {backup}", flush=True)
 
     data_yaml = resolve_abs_dataset_yaml(args.dataset, args.data, out_root=out_root)
 
