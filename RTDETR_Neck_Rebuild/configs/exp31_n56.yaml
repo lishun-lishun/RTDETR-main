@@ -1,0 +1,63 @@
+nc: 80
+scales:
+  l:
+  - 1.0
+  - 1.0
+  - 1024
+backbone:
+- - -1
+  - 1
+  - HRNetStarFast
+  - - true
+- - 0
+  - 1
+  - HRNetFeature
+  - - 0
+- - 0
+  - 1
+  - HRNetFeature
+  - - 1
+- - 0
+  - 1
+  - HRNetFeature
+  - - 2
+head:
+- - - 1
+    - 2
+    - 3
+  - 1
+  - DetailSemanticPyramid
+  - - 256
+    - 64
+    - 96
+- - 4
+  - 1
+  - NRFeature
+  - - 0
+- - 4
+  - 1
+  - NRFeature
+  - - 1
+- - 4
+  - 1
+  - NRFeature
+  - - 2
+- - - 5
+    - 6
+    - 7
+  - 1
+  - RTDETRDecoder
+  - - nc
+    - 256
+    - 300
+    - 4
+    - 8
+    - 3
+nr_pair:
+  8: 22
+  0: 0
+  1: 1
+  2: 2
+  3: 3
+nr_parent: exp31
+nr_variant: n56

@@ -940,6 +940,12 @@ def attempt_load_one_weight(weight, device=None, inplace=True, fuse=False):
     return model, ckpt
 
 
+# >>> NECK_REBUILD_BEGIN >>>
+from RTDETR_Neck_Rebuild.modules import (NRFeature, NativePreservingFusion, ConflictAwarePAN,
+    PredictiveResidualFusion, NativeMessagePyramid, LatentContextPyramid,
+    DetailSemanticPyramid, LiftingPyramid)
+# <<< NECK_REBUILD_END <<<
+
 def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, input_channels(3)
     """Parse a YOLO model.yaml dictionary into a PyTorch model."""
     import ast
@@ -1465,6 +1471,21 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         elif m is SaliencyRTDETRDecoder:
             args.insert(1, [ch[x] for x in f])
         # <<< [IMP3_INNOVATIONS_END] <<<
+        # >>> NECK_REBUILD_BEGIN >>>
+        elif m in (NativePreservingFusion, PredictiveResidualFusion):
+            assert isinstance(f, list) and len(f) == 2 and n == 1
+            c2 = int(args[0])
+            args = [[ch[x] for x in f], *args]
+        elif m is ConflictAwarePAN:
+            assert isinstance(f, int) and n == 1
+            c2 = (ch[f], ch[f])
+        elif m in (NativeMessagePyramid, LatentContextPyramid, DetailSemanticPyramid, LiftingPyramid):
+            assert isinstance(f, list) and len(f) == 3 and n == 1
+            c2 = (int(args[0]),) * 3
+            args = [[ch[x] for x in f], *args]
+        elif m is NRFeature:
+            c2 = ch[f][int(args[0])]
+        # <<< NECK_REBUILD_END <<<
         elif m in (RTDETRDecoder, UAVResearchDecoder, TinyUAVDecoder):  # special case, channels arg must be passed in index 1
             args.insert(1, [ch[x] for x in f])
         elif isinstance(m, str):
