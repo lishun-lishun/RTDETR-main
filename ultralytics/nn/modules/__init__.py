@@ -225,6 +225,7 @@ from rtdetr_neck_v10 import (
 from rtdetr_neck_v11 import CSCRRepC3
 from rtdetr_neck_v12 import BoundedRepC3, MomentUpsample, NullSpaceDown
 from .neck_v13 import AxialMomentRepC3, LateralBypassRepC3, PartialSpatialProjection
+from .neck_v15 import BypassDropRepC3, DCTransferRepC3, SplitNormRepC3, TileDropConcat
 from rtdetr_neck_v14 import (
     AnisoClampRepC3,
     AnisoClampRepConv,

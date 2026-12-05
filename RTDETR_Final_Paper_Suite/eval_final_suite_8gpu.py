@@ -268,6 +268,9 @@ def main():
         "R18_NeckN31_PreUpScaleNormCCFM": 198, "R18_NeckN32_LocalContrastRepCCFM": 199,
         "R18_NeckN33_AnisoBoxClampCCFM": 200, "R18_NeckN34_LatentCDCBypassPAN": 201,
         "R18_NeckN35_ConditionalCDC_PAN": 202, "R18_NeckN36_ScaleTempRepCCFM": 203,
+        "R18_NeckN37_BypassDrop": 204, "R18_NeckN38_TileDrop": 205,
+        "R18_NeckN39_SplitNorm": 206, "R18_NeckN40_DCTransfer": 207,
+        "R18_NeckN41_LateralPAN": 208, "R18_NeckN42_EarlyP4": 209,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

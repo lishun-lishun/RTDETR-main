@@ -1081,7 +1081,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
                 n = 1
         elif m is nn.BatchNorm2d:
             args = [ch[f]]
-        elif m in (Concat, CoarseDropConcat, GroupedCoarseDropConcat):
+        elif m in (Concat, CoarseDropConcat, GroupedCoarseDropConcat, TileDropConcat):
             c2 = sum(ch[x] for x in f)
         elif m is CoarseDropGain:
             c2 = args[1] if len(args) > 1 else 1
@@ -1428,8 +1428,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             args = [ch[coarse], ch[lateral], c2, n, *args[1:]]
             n = 1
         elif m in (LaplacianFoldRepC3, CDCRepC3, PairedTrimRepC3, DualBandCDCRepC3, CSCRRepC3, BoundedRepC3,
-                   AxialMomentRepC3, MexicanHatRepC3, LocalContrastRepC3, AnisoClampRepC3, ScaleTempRepC3):
-            if m in (CSCRRepC3, BoundedRepC3):
+                   AxialMomentRepC3, MexicanHatRepC3, LocalContrastRepC3, AnisoClampRepC3, ScaleTempRepC3,
+                   BypassDropRepC3, SplitNormRepC3, DCTransferRepC3):
+            if m in (CSCRRepC3, BoundedRepC3, BypassDropRepC3, SplitNormRepC3):
                 merge = layers[f]
                 if not isinstance(merge, Concat) or len(merge.f) != 2 or merge.d != 1:
                     raise ValueError(f"{m.__name__} expects a channel Concat of [coarse, lateral]")

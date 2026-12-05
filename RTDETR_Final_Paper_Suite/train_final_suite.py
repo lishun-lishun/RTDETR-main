@@ -130,6 +130,7 @@ NECK_V11_CFG_DIR = REPO_ROOT / "rtdetr_neck_v11" / "configs"
 NECK_V12_CFG_DIR = REPO_ROOT / "rtdetr_neck_v12" / "configs"
 NECK_V13_CFG_DIR = REPO_ROOT / "rtdetr_neck_v13" / "configs"
 NECK_V14_CFG_DIR = REPO_ROOT / "rtdetr_neck_v14" / "configs"
+NECK_V15_CFG_DIR = REPO_ROOT / "rtdetr_neck_v15" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -302,6 +303,12 @@ MODEL_SPECS = {
     "R18_NeckN34_LatentCDCBypassPAN": (NECK_V14_CFG_DIR / "r18_neck_n34_latent_cdc_bypass.yaml", False),
     "R18_NeckN35_ConditionalCDC_PAN": (NECK_V14_CFG_DIR / "r18_neck_n35_conditional_cdc_pan.yaml", False),
     "R18_NeckN36_ScaleTempRepCCFM": (NECK_V14_CFG_DIR / "r18_neck_n36_scale_temp_rep.yaml", False),
+    "R18_NeckN37_BypassDrop": (NECK_V15_CFG_DIR / "r18_neck_n37_bypass_drop.yaml", False),
+    "R18_NeckN38_TileDrop": (NECK_V15_CFG_DIR / "r18_neck_n38_tile_drop.yaml", False),
+    "R18_NeckN39_SplitNorm": (NECK_V15_CFG_DIR / "r18_neck_n39_split_norm.yaml", False),
+    "R18_NeckN40_DCTransfer": (NECK_V15_CFG_DIR / "r18_neck_n40_dc_transfer.yaml", False),
+    "R18_NeckN41_LateralPAN": (NECK_V15_CFG_DIR / "r18_neck_n41_lateral_pan.yaml", False),
+    "R18_NeckN42_EarlyP4": (NECK_V15_CFG_DIR / "r18_neck_n42_early_p4.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
@@ -354,7 +361,7 @@ def main():
     run_name = args.model
     if args.seed != 0 and (
         model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR, NECK_V10_CFG_DIR,
-                              NECK_V11_CFG_DIR, NECK_V12_CFG_DIR, NECK_V13_CFG_DIR, NECK_V14_CFG_DIR)
+                              NECK_V11_CFG_DIR, NECK_V12_CFG_DIR, NECK_V13_CFG_DIR, NECK_V14_CFG_DIR, NECK_V15_CFG_DIR)
         or args.save_root != "final_model"
     ):
         run_name = f"{args.model}_seed{args.seed}"
