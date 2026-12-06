@@ -1430,6 +1430,13 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = make_divisible(min(args[0], max_channels) * width, 8)
             args = [ch[merged], c2, n, *args[1:]]
             n = 1
+        elif m is NativeP3ReadoutRepC3:
+            merged, p3 = f
+            c2 = make_divisible(min(args[0], max_channels) * width, 8)
+            if c2 != 2 * ch[p3]:
+                raise ValueError("NativeP3ReadoutRepC3 needs an output twice the raw P3 width")
+            args = [ch[merged], c2, n, *args[1:]]
+            n = 1
         elif m in (PreUpScaleNormBlock, PreUpCDCBypassBlock):
             coarse, lateral = f
             c2 = make_divisible(min(args[0], max_channels) * width, 8)

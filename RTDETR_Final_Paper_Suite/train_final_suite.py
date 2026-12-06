@@ -132,6 +132,7 @@ NECK_V13_CFG_DIR = REPO_ROOT / "rtdetr_neck_v13" / "configs"
 NECK_V14_CFG_DIR = REPO_ROOT / "rtdetr_neck_v14" / "configs"
 NECK_V15_CFG_DIR = REPO_ROOT / "rtdetr_neck_v15" / "configs"
 NECK_V16_CFG_DIR = REPO_ROOT / "rtdetr_neck_v16" / "configs"
+NECK_V17_CFG_DIR = REPO_ROOT / "rtdetr_neck_v17" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -318,6 +319,8 @@ MODEL_SPECS = {
     "R18_NeckN48_PeakEnergyRepPAN": (NECK_V16_CFG_DIR / "r18_neck_n48_peak_energy_rep_pan.yaml", False),
     "R18_NeckN49_ActAlignedTopDownCDC": (NECK_V16_CFG_DIR / "r18_neck_n49_act_aligned_topdown_cdc.yaml", False),
     "R18_NeckN50_DualScaleDropCDC": (NECK_V16_CFG_DIR / "r18_neck_n50_dual_scale_drop_cdc.yaml", False),
+    "R18_NeckN51_NativePreserving": (NECK_V17_CFG_DIR / "r18_neck_n51_native_preserving.yaml", False),
+    "R18_NeckN51_EqualParams": (NECK_V17_CFG_DIR / "r18_neck_n51_equal_params.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
@@ -371,7 +374,7 @@ def main():
     if args.seed != 0 and (
         model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR, NECK_V10_CFG_DIR,
                               NECK_V11_CFG_DIR, NECK_V12_CFG_DIR, NECK_V13_CFG_DIR, NECK_V14_CFG_DIR,
-                              NECK_V15_CFG_DIR, NECK_V16_CFG_DIR)
+                              NECK_V15_CFG_DIR, NECK_V16_CFG_DIR, NECK_V17_CFG_DIR)
         or args.save_root != "final_model"
     ):
         run_name = f"{args.model}_seed{args.seed}"
@@ -463,7 +466,8 @@ def main():
         if args.model in ("R18_NeckZ_DirectP5", "Imp1_NeckZ_DirectP5"):
             from rtdetr_neck_v6.paired_init import DirectP5Trainer
             model.train(trainer=DirectP5Trainer, **train_kwargs)
-        elif model_yaml.parent in (NECK_V11_CFG_DIR, NECK_V13_CFG_DIR, NECK_V14_CFG_DIR, NECK_V16_CFG_DIR) and "paired_head" in model.model.yaml:
+        elif model_yaml.parent in (NECK_V11_CFG_DIR, NECK_V13_CFG_DIR, NECK_V14_CFG_DIR, NECK_V16_CFG_DIR,
+                                  NECK_V17_CFG_DIR) and "paired_head" in model.model.yaml:
             from rtdetr_neck_v11.paired_init import PyramidTrainer
             model.train(trainer=PyramidTrainer, **train_kwargs)
         else:

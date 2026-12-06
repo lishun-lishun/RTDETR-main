@@ -88,3 +88,12 @@ class LateralBypassRepC3(RepC3):
     def forward(self, inputs):
         merged, lateral = inputs
         return self.cv3(self.m(self.cv1(merged)) + self.cv2(lateral))
+
+
+class NativeP3ReadoutRepC3(RepC3):
+    """Keep the native fusion parameters and reserve half the output for raw P3."""
+
+    def forward(self, inputs):
+        merged, p3 = inputs
+        a, b = super().forward(merged).chunk(2, dim=1)
+        return torch.cat((p3, torch.lerp(a, b, 0.5)), dim=1)
