@@ -26,8 +26,9 @@ models=(
     R18_NeckN51_NativePreserving R18_NeckN55_LatentContext
     HRNet_NeckN51_NativePreserving HRNet_NeckN55_LatentContext
 )
-mkdir -p runs/rerun_n51_n55 || exit 1
-output=$(mktemp -d "runs/rerun_n51_n55/$(date +%Y%m%d_%H%M%S)_XXXXXX") || exit 1
+output_root=muchuan_model/rerun_n51_n55
+mkdir -p "$output_root" || exit 1
+output=$(mktemp -d "$output_root/$(date +%Y%m%d_%H%M%S)_XXXXXX") || exit 1
 mkdir "$output/logs" || exit 1
 printf '[OUTPUT] %s/%s\n' "$PWD" "$output"
 
