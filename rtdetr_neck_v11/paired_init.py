@@ -16,6 +16,8 @@ def build_paired_pyramid(cfg, nc, verbose=False):
     root = Path(__file__).resolve().parents[1]
     if cfg["backbone"][0][2] == "HRNetStarFast":
         parent = root / "RTDETR_Final_Paper_Suite/configs/final_imp1_backbone_hrnetstarfast.yaml"
+    elif cfg["backbone"][0][2] == "BaseHRNetV2W18":
+        parent = root / "ultralytics/cfg/models/rt-detr/exp1_base_hrnet_w18.yaml"
     else:
         parent = root / "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml"
     native_cfg = deepcopy(cfg)

@@ -133,6 +133,7 @@ NECK_V14_CFG_DIR = REPO_ROOT / "rtdetr_neck_v14" / "configs"
 NECK_V15_CFG_DIR = REPO_ROOT / "rtdetr_neck_v15" / "configs"
 NECK_V16_CFG_DIR = REPO_ROOT / "rtdetr_neck_v16" / "configs"
 NECK_V17_CFG_DIR = REPO_ROOT / "rtdetr_neck_v17" / "configs"
+NECK_REBUILD_CFG_DIR = REPO_ROOT / "RTDETR_Neck_Rebuild" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
 MODEL_SPECS = {
@@ -321,6 +322,11 @@ MODEL_SPECS = {
     "R18_NeckN50_DualScaleDropCDC": (NECK_V16_CFG_DIR / "r18_neck_n50_dual_scale_drop_cdc.yaml", False),
     "R18_NeckN51_NativePreserving": (NECK_V17_CFG_DIR / "r18_neck_n51_native_preserving.yaml", False),
     "R18_NeckN51_EqualParams": (NECK_V17_CFG_DIR / "r18_neck_n51_equal_params.yaml", False),
+    "R18_NeckN55_LatentContext": (NECK_V17_CFG_DIR / "r18_neck_n55_latent_context.yaml", False),
+    "HRNet_NeckN51_NativePreserving": (NECK_V17_CFG_DIR / "hrnet_neck_n51_native_preserving.yaml", False),
+    "HRNet_NeckN55_LatentContext": (NECK_V17_CFG_DIR / "hrnet_neck_n55_latent_context.yaml", False),
+    "Exp31_NeckN51": (NECK_REBUILD_CFG_DIR / "exp31_n51.yaml", False),
+    "Exp32_NeckN51": (NECK_REBUILD_CFG_DIR / "exp32_n51.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
@@ -332,6 +338,11 @@ IMP3_PATCH_MODES = {
     "Imp1_Imp3D_ScaleMPDIoU": "imp3d_mpdiou_vfl",
     "Imp3_MatcherLoss_CoupledO2M": "coupled_imp3",
     "Final_Ours_Full_V2": "coupled_imp3",
+}
+
+LEGACY_HRNET_MODELS = {
+    "Baseline_HRNet", "Exp31_NeckN51", "Exp32_NeckN51",
+    "HRNet_NeckN51_NativePreserving", "HRNet_NeckN55_LatentContext",
 }
 
 
@@ -348,19 +359,24 @@ def main():
     parser.add_argument("--lr0", type=float, default=1e-4)
     parser.add_argument("--lrf", type=float, default=0.1)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
-    parser.add_argument("--warmup-epochs", type=float, default=3.0)
-    parser.add_argument("--mosaic", type=float, default=1.0)
-    parser.add_argument("--close-mosaic", type=int, default=15)
+    parser.add_argument("--recipe", choices=("base_r18", "exp31_legacy"),
+                        help="Defaults to exp31_legacy for the HRNet reruns and base_r18 otherwise")
+    parser.add_argument("--warmup-epochs", type=float)
+    parser.add_argument("--mosaic", type=float)
+    parser.add_argument("--close-mosaic", type=int)
     parser.add_argument("--device", type=str, default="0")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--deterministic", dest="deterministic", action="store_true", default=True)
+    parser.add_argument("--deterministic", dest="deterministic", action="store_true", default=None)
     parser.add_argument("--no-deterministic", dest="deterministic", action="store_false")
     parser.add_argument("--resume", action="store_true", help="Resume from weights/last.pt if present")
     parser.add_argument("--execute", action="store_true", help="Launch actual training (otherwise dry-run)")
     args = parser.parse_args()
 
     actual_batch = int(args.micro_batch) if args.micro_batch is not None else int(args.batch)
+    recipe = args.recipe or ("exp31_legacy" if args.model in LEGACY_HRNET_MODELS else "base_r18")
+    legacy = recipe == "exp31_legacy"
+    deterministic = args.deterministic if args.deterministic is not None else not legacy
 
     model_yaml, use_inner_nwd = MODEL_SPECS[args.model]
     if not model_yaml.is_file():
@@ -374,14 +390,14 @@ def main():
     if args.seed != 0 and (
         model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR, NECK_V10_CFG_DIR,
                               NECK_V11_CFG_DIR, NECK_V12_CFG_DIR, NECK_V13_CFG_DIR, NECK_V14_CFG_DIR,
-                              NECK_V15_CFG_DIR, NECK_V16_CFG_DIR, NECK_V17_CFG_DIR)
+                              NECK_V15_CFG_DIR, NECK_V16_CFG_DIR, NECK_V17_CFG_DIR, NECK_REBUILD_CFG_DIR)
         or args.save_root != "final_model"
     ):
         run_name = f"{args.model}_seed{args.seed}"
     out_dir = project_dir / run_name
     last_pt = out_dir / "weights" / "last.pt"
 
-    # Strictly aligned with `runs/uav_paper_ablation/E0_seed0` (`R18_Baseline_E0`) fair training recipe
+    # Preserve the R18 and historical Exp31/32 training recipes.
     train_kwargs = {
         "model": str(model_yaml),
         "data": str(data_yaml),
@@ -396,15 +412,15 @@ def main():
         "lrf": float(args.lrf),
         "momentum": 0.9,
         "weight_decay": float(args.weight_decay),
-        "warmup_epochs": float(args.warmup_epochs),
+        "warmup_epochs": args.warmup_epochs if args.warmup_epochs is not None else (5.0 if legacy else 3.0),
         "cos_lr": True,
         "amp": True,
-        "mosaic": float(args.mosaic),
-        "close_mosaic": int(args.close_mosaic),
+        "mosaic": args.mosaic if args.mosaic is not None else (0.0 if legacy else 1.0),
+        "close_mosaic": args.close_mosaic if args.close_mosaic is not None else (0 if legacy else 15),
         "mixup": 0.0,
         "copy_paste": 0.0,
         "seed": int(args.seed),
-        "deterministic": bool(args.deterministic),
+        "deterministic": deterministic,
         "plots": True,
         "project": str(project_dir),
         "name": run_name,
@@ -417,11 +433,12 @@ def main():
     print(f"[Final Paper Suite] Dataset={args.dataset} | Model={args.model} | InnerNWD={use_inner_nwd} | Imp3Mode={imp3_mode or 'none'}", flush=True)
     print(f"[Output Dir]        {out_dir}", flush=True)
     print(f"[Data YAML]         {data_yaml}", flush=True)
+    print(f"[Recipe]            {recipe}", flush=True)
     print(json.dumps(train_kwargs, indent=2, ensure_ascii=False), flush=True)
     print("=" * 88, flush=True)
 
     if not args.execute:
-        print("[DRY-RUN] Verified E0_seed0-aligned config. Add `--execute` to start training.", flush=True)
+        print("[DRY-RUN] Add `--execute` to start training.", flush=True)
         return
 
     os.environ["PYTHONHASHSEED"] = str(args.seed)
@@ -429,7 +446,7 @@ def main():
     if dev_str and dev_str not in ("cpu", "mps", "mps:0") and "CUDA_VISIBLE_DEVICES" not in os.environ:
         os.environ["CUDA_VISIBLE_DEVICES"] = str(args.device).strip()
     import torch
-    if not args.deterministic:
+    if not legacy and not deterministic:
         torch.backends.cudnn.benchmark = True
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
@@ -454,7 +471,8 @@ def main():
     from ultralytics import RTDETR
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    meta = dict(train_kwargs, dataset=args.dataset, model_key=args.model, use_inner_nwd=use_inner_nwd, imp3_mode=imp3_mode)
+    meta = dict(train_kwargs, dataset=args.dataset, model_key=args.model, use_inner_nwd=use_inner_nwd,
+                imp3_mode=imp3_mode, recipe=recipe)
     (out_dir / "training_config.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
     if args.resume and last_pt.is_file():
@@ -466,6 +484,9 @@ def main():
         if args.model in ("R18_NeckZ_DirectP5", "Imp1_NeckZ_DirectP5"):
             from rtdetr_neck_v6.paired_init import DirectP5Trainer
             model.train(trainer=DirectP5Trainer, **train_kwargs)
+        elif model_yaml.parent == NECK_REBUILD_CFG_DIR:
+            from RTDETR_Neck_Rebuild.trainer import RebuildTrainer
+            model.train(trainer=RebuildTrainer, **train_kwargs)
         elif model_yaml.parent in (NECK_V11_CFG_DIR, NECK_V13_CFG_DIR, NECK_V14_CFG_DIR, NECK_V16_CFG_DIR,
                                   NECK_V17_CFG_DIR) and "paired_head" in model.model.yaml:
             from rtdetr_neck_v11.paired_init import PyramidTrainer

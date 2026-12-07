@@ -276,6 +276,8 @@ def main():
         "R18_NeckN47_ZeroIdCDCRepCCFM": 214, "R18_NeckN48_PeakEnergyRepPAN": 215,
         "R18_NeckN49_ActAlignedTopDownCDC": 216, "R18_NeckN50_DualScaleDropCDC": 217,
         "R18_NeckN51_NativePreserving": 218, "R18_NeckN51_EqualParams": 219,
+        "R18_NeckN55_LatentContext": 220, "HRNet_NeckN51_NativePreserving": 221,
+        "HRNet_NeckN55_LatentContext": 222, "Exp31_NeckN51": 223, "Exp32_NeckN51": 224,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

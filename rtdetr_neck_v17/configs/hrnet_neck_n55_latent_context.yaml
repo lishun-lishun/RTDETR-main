@@ -1,0 +1,19 @@
+# N55 on BaseHRNetV2W18. AGPL-3.0.
+nc: 80
+scales:
+  l: [1.00, 1.00, 1024]
+
+backbone:
+  - [-1, 1, BaseHRNetV2W18, [True]]  # 0 -> [P3(36), P4(72), P5(144)] with strict ImageNet W18 preload
+  - [0, 1, HRNetFeature, [0]]        # 1-P3/8  (80x80, 36ch)
+  - [0, 1, HRNetFeature, [1]]        # 2-P4/16 (40x40, 72ch)
+  - [0, 1, HRNetFeature, [2]]        # 3-P5/32 (20x20, 144ch)
+
+head:
+  - [[1, 2, 3], 1, LatentContextPyramid, [256, 64, 32, 4]]
+  - [4, 1, NRFeature, [0]]
+  - [4, 1, NRFeature, [1]]
+  - [4, 1, NRFeature, [2]]
+  - [[5, 6, 7], 1, RTDETRDecoder, [nc, 256, 300, 4, 8, 3]]
+
+paired_head: {4: 18}
