@@ -607,6 +607,10 @@ class RTDETRDetectionModel(DetectionModel):
         if imp3_v2_cfg:
             from rtdetr_imp3_v2 import build_imp3_v2_criterion
             return build_imp3_v2_criterion(nc=self.nc, cfg=imp3_v2_cfg)
+        imp3_v3_mode = self.yaml.get('imp3_v3')
+        if imp3_v3_mode:
+            from rtdetr_imp3_v3.criterion import Imp3V3Criterion
+            return Imp3V3Criterion(nc=self.nc, mode=imp3_v3_mode)
         neck_aux_cfg = self.yaml.get('neck_quality_aux')
         if neck_aux_cfg and neck_aux_cfg.get('enabled', False):
             from rtdetr_neck_v7 import build_neck_quality_aux_criterion
@@ -679,6 +683,8 @@ class RTDETRDetectionModel(DetectionModel):
             dec_scores = torch.cat([enc_scores.unsqueeze(0), dec_scores])
 
             extra_kwargs = {'apply_extra': self.training} if self.yaml.get('dut_sparse_v3') else {}
+            if self.yaml.get('imp3_v3'):
+                extra_kwargs = {'apply_extra': self.training, 'image_hw': img.shape[-2:]}
             if has_imp3_v2 and self.training:
                 train_cache = getattr(self.model[-1], '_train_cache', None)
                 if train_cache is not None:

@@ -278,6 +278,9 @@ def main():
         "R18_NeckN51_NativePreserving": 218, "R18_NeckN51_EqualParams": 219,
         "R18_NeckN55_LatentContext": 220, "HRNet_NeckN51_NativePreserving": 221,
         "HRNet_NeckN55_LatentContext": 222, "Exp31_NeckN51": 223, "Exp32_NeckN51": 224,
+        "R18_Imp3V3_AxisOverlap": 225, "R18_Imp3V3_EdgeTolerance": 226, "R18_Imp3V3_AreaAspect": 227,
+        "R18_Imp3V3_AmbiguityCost": 228, "R18_Imp3V3_LayerConsensus": 229, "R18_Imp3V3_LocalQueryRank": 230,
+        "R18_Imp3V3_TightQuality": 231, "R18_Imp3V3_DNPairMargin": 232,
     }
     rows.sort(key=lambda r: (ds_order.get(r["Dataset"], 99), m_order.get(r["Model"], 99), r["Model"]))
 

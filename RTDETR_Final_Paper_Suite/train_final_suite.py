@@ -136,6 +136,7 @@ NECK_V17_CFG_DIR = REPO_ROOT / "rtdetr_neck_v17" / "configs"
 NECK_REBUILD_CFG_DIR = REPO_ROOT / "RTDETR_Neck_Rebuild" / "configs"
 IMP3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_innovations" / "configs"
 IMP3_V2_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v2" / "configs"
+IMP3_V3_CFG_DIR = REPO_ROOT / "rtdetr_imp3_v3" / "configs"
 MODEL_SPECS = {
     "Imp1_Backbone_HRNetStarFast": (SUITE_DIR / "configs" / "final_imp1_backbone_hrnetstarfast.yaml", False),
     "Imp2_Neck_HiLoHaar": (SUITE_DIR / "configs" / "final_imp2_neck_hilohaar.yaml", False),
@@ -327,6 +328,14 @@ MODEL_SPECS = {
     "HRNet_NeckN55_LatentContext": (NECK_V17_CFG_DIR / "hrnet_neck_n55_latent_context.yaml", False),
     "Exp31_NeckN51": (NECK_REBUILD_CFG_DIR / "exp31_n51.yaml", False),
     "Exp32_NeckN51": (NECK_REBUILD_CFG_DIR / "exp32_n51.yaml", False),
+    "R18_Imp3V3_AxisOverlap": (IMP3_V3_CFG_DIR / "r18_axis_overlap.yaml", False),
+    "R18_Imp3V3_EdgeTolerance": (IMP3_V3_CFG_DIR / "r18_edge_tolerance.yaml", False),
+    "R18_Imp3V3_AreaAspect": (IMP3_V3_CFG_DIR / "r18_area_aspect.yaml", False),
+    "R18_Imp3V3_AmbiguityCost": (IMP3_V3_CFG_DIR / "r18_ambiguity_cost.yaml", False),
+    "R18_Imp3V3_LayerConsensus": (IMP3_V3_CFG_DIR / "r18_layer_consensus.yaml", False),
+    "R18_Imp3V3_LocalQueryRank": (IMP3_V3_CFG_DIR / "r18_local_query_rank.yaml", False),
+    "R18_Imp3V3_TightQuality": (IMP3_V3_CFG_DIR / "r18_tight_quality.yaml", False),
+    "R18_Imp3V3_DNPairMargin": (IMP3_V3_CFG_DIR / "r18_dn_pair_margin.yaml", False),
 }
 
 IMP3_PATCH_MODES = {
@@ -390,7 +399,7 @@ def main():
     if args.seed != 0 and (
         model_yaml.parent in (NECK_V6_CFG_DIR, NECK_V8_CFG_DIR, NECK_V9_CFG_DIR, NECK_V10_CFG_DIR,
                               NECK_V11_CFG_DIR, NECK_V12_CFG_DIR, NECK_V13_CFG_DIR, NECK_V14_CFG_DIR,
-                              NECK_V15_CFG_DIR, NECK_V16_CFG_DIR, NECK_V17_CFG_DIR, NECK_REBUILD_CFG_DIR)
+                              NECK_V15_CFG_DIR, NECK_V16_CFG_DIR, NECK_V17_CFG_DIR, NECK_REBUILD_CFG_DIR, IMP3_V3_CFG_DIR)
         or args.save_root != "final_model"
     ):
         run_name = f"{args.model}_seed{args.seed}"
@@ -478,7 +487,7 @@ def main():
     if args.resume and last_pt.is_file():
         print(f"[RESUME] Resuming training from {last_pt}", flush=True)
         model = RTDETR(str(last_pt))
-        model.train(resume=True)
+        model.train(resume=str(last_pt))
     else:
         model = RTDETR(str(model_yaml))
         if args.model in ("R18_NeckZ_DirectP5", "Imp1_NeckZ_DirectP5"):
