@@ -331,6 +331,14 @@ MODEL_SPECS = {
     "Exp32_Band_N51": (NECK_REBUILD_CFG_DIR / "exp32_band_n51.yaml", False),
     "Exp32_NativeResidual": (NECK_REBUILD_CFG_DIR / "exp32_native_residual.yaml", False),
     "Exp32_Band_NativeResidual": (NECK_REBUILD_CFG_DIR / "exp32_band_native_residual.yaml", False),
+    "Exp32_CCFM": (REPO_ROOT / "RTDETR_Exp31_32_Ablation/configs/04_imp1_exp32_hrnetrepstarfast.yaml", False),
+    "Exp32_N55": (NECK_REBUILD_CFG_DIR / "exp32_n55.yaml", False),
+    "Exp32_N58_Control": (NECK_REBUILD_CFG_DIR / "exp32_n58_control.yaml", False),
+    "Exp32_N58": (NECK_REBUILD_CFG_DIR / "exp32_n58.yaml", False),
+    "Exp32_Band_CCFM": (NECK_REBUILD_CFG_DIR / "exp32_band_ccfm.yaml", False),
+    "Exp32_Band_N55": (NECK_REBUILD_CFG_DIR / "exp32_band_n55.yaml", False),
+    "Exp32_Band_N58_Control": (NECK_REBUILD_CFG_DIR / "exp32_band_n58_control.yaml", False),
+    "Exp32_Band_N58": (NECK_REBUILD_CFG_DIR / "exp32_band_n58.yaml", False),
     "R18_Imp3V3_AxisOverlap": (IMP3_V3_CFG_DIR / "r18_axis_overlap.yaml", False),
     "R18_Imp3V3_EdgeTolerance": (IMP3_V3_CFG_DIR / "r18_edge_tolerance.yaml", False),
     "R18_Imp3V3_AreaAspect": (IMP3_V3_CFG_DIR / "r18_area_aspect.yaml", False),
@@ -355,6 +363,8 @@ IMP3_PATCH_MODES = {
 LEGACY_HRNET_MODELS = {
     "Baseline_HRNet", "Exp31_NeckN51", "Exp32_NeckN51",
     "Exp32_Band_N51", "Exp32_NativeResidual", "Exp32_Band_NativeResidual",
+    "Exp32_CCFM", "Exp32_N55", "Exp32_N58_Control", "Exp32_N58",
+    "Exp32_Band_CCFM", "Exp32_Band_N55", "Exp32_Band_N58_Control", "Exp32_Band_N58",
     "HRNet_NeckN51_NativePreserving", "HRNet_NeckN55_LatentContext",
 }
 

@@ -949,7 +949,7 @@ def attempt_load_one_weight(weight, device=None, inplace=True, fuse=False):
 
 # >>> NECK_REBUILD_BEGIN >>>
 from RTDETR_Neck_Rebuild.modules import (NRFeature, NativePreservingFusion, ConflictAwarePAN,
-    PredictiveResidualFusion, NativeMessagePyramid, LatentContextPyramid,
+    PredictiveResidualFusion, NativeMessagePyramid, LatentContextPyramid, CellResidualPyramid,
     DetailSemanticPyramid, LiftingPyramid)
 # <<< NECK_REBUILD_END <<<
 
@@ -1493,7 +1493,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         elif m is ConflictAwarePAN:
             assert isinstance(f, int) and n == 1
             c2 = (ch[f], ch[f])
-        elif m in (NativeMessagePyramid, LatentContextPyramid, DetailSemanticPyramid, LiftingPyramid):
+        elif m in (NativeMessagePyramid, LatentContextPyramid, CellResidualPyramid, DetailSemanticPyramid, LiftingPyramid):
             assert isinstance(f, list) and len(f) == 3 and n == 1
             c2 = (int(args[0]),) * 3
             args = [[ch[x] for x in f], *args]

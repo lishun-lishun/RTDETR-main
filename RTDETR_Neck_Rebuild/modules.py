@@ -269,16 +269,60 @@ class LatentContextPyramid(nn.Module):
             # Only token-bank reads are pooled; local output path keeps native resolution.
             a = F.adaptive_avg_pool2d(z, (min(h, 20), min(w, 20)))
             pooled.append(a.flatten(2).transpose(1, 2) + pos2d(*a.shape[-2:], c, z.device, z.dtype) + self.level[i].to(z.dtype))
-        kv = torch.cat(pooled, 1)
-        q = self.latent.to(kv.dtype).expand(kv.size(0), -1, -1)
-        lat = self.readnorm(q + self.read(q, kv, kv, need_weights=False)[0])
-        lat = self.latnorm(lat + self.self_attn(lat, lat, lat, need_weights=False)[0])
-        lat = lat + self.ff(lat)
+        lat = self.read_context(pooled)
         outputs = []
         for i, (v, t) in enumerate(zip(x, dense)):
             msg = self.write[i](self.qnorm[i](t), lat, lat, need_weights=False)[0]
             msg = msg.transpose(1, 2).reshape(v.size(0), self.width, *v.shape[-2:])
             outputs.append(self.out[i](torch.cat((self.local[i](v), self.gain[i].tanh() * msg), 1)))
+        return tuple(outputs)
+
+    def read_context(self, pooled):
+        kv = torch.cat(pooled, 1)
+        q = self.latent.to(kv.dtype).expand(kv.size(0), -1, -1)
+        lat = self.readnorm(q + self.read(q, kv, kv, need_weights=False)[0])
+        lat = self.latnorm(lat + self.self_attn(lat, lat, lat, need_weights=False)[0])
+        return lat + self.ff(lat)
+
+
+class CellResidualPyramid(LatentContextPyramid):
+    """N58: query shared context per cell and retain within-cell projected detail."""
+
+    def __init__(self, channels, out=256, width=64, tokens=32, heads=4, detail=True):
+        super().__init__(channels, out, width, tokens, heads)
+        self.detail = detail
+
+    @staticmethod
+    def restore(z, mean, message, stride, detail):
+        if stride == 1:
+            return message
+        # Each cell receives a constant shift, including partial cells at odd edges.
+        shift = message - mean if detail else message
+        expanded = F.interpolate(shift, scale_factor=stride, mode="nearest")
+        expanded = expanded[..., :z.shape[-2], :z.shape[-1]]
+        return z + expanded if detail else expanded
+
+    def forward(self, x):
+        strides = (4, 2, 1)
+        maps = []
+        means = []
+        queries = []
+        for i, (v, stride) in enumerate(zip(x, strides)):
+            z = self.proj[i](v)
+            mean = F.avg_pool2d(z, stride, stride, ceil_mode=True, count_include_pad=False) if stride > 1 else z
+            maps.append(z)
+            means.append(mean)
+            pos = pos2d(*mean.shape[-2:], self.width, z.device, z.dtype)
+            queries.append(mean.flatten(2).transpose(1, 2) + pos + self.level[i].to(z.dtype))
+
+        lat = self.read_context(queries)
+        outputs = []
+        for i, (v, query) in enumerate(zip(x, queries)):
+            message = self.write[i](self.qnorm[i](query), lat, lat, need_weights=False)[0]
+            message = message.transpose(1, 2).reshape_as(means[i])
+            context = self.restore(maps[i], means[i], message, strides[i], self.detail)
+            features = torch.cat((self.local[i](v), self.gain[i].tanh() * context), dim=1)
+            outputs.append(self.out[i](features))
         return tuple(outputs)
 
 
