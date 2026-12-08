@@ -67,6 +67,7 @@ from ultralytics.nn.modules.exp33_anticollapse import FCGHaarDownsample, AntiCol
 # <<< [EXP33_ANTICOLLAPSE_END] <<<
 # >>> [EXP28_PLUS_BEGIN] >>>
 from ultralytics.nn.modules.exp28_plus import HRNetRepStarFast
+from ultralytics.nn.modules.band_native import BandRepStarFast, NativeResidualFusion
 # <<< [EXP28_PLUS_END] <<<
 # >>> [EXP6_SPEED_BEGIN] >>>
 from ultralytics.nn.modules.exp6_speed import HRNetStarFast
@@ -1218,7 +1219,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         # <<< [UAV_PAPER_INNOVATIONS_END] <<<
         # >>> [RTHRNET_W18_BEGIN] >>>
         # >>> [EXP28_PLUS_BEGIN] >>>
-        elif m is HRNetRepStarFast:
+        elif m in (HRNetRepStarFast, BandRepStarFast):
             m_ = m(*args)
             c2 = list(m_.out_channels)
             t = str(m)[8:-2].replace("__main__.", "")
@@ -1485,7 +1486,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             args.insert(1, [ch[x] for x in f])
         # <<< [IMP3_INNOVATIONS_END] <<<
         # >>> NECK_REBUILD_BEGIN >>>
-        elif m in (NativePreservingFusion, PredictiveResidualFusion):
+        elif m in (NativePreservingFusion, NativeResidualFusion, PredictiveResidualFusion):
             assert isinstance(f, list) and len(f) == 2 and n == 1
             c2 = int(args[0])
             args = [[ch[x] for x in f], *args]

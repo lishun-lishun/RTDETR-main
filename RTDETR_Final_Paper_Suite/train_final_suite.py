@@ -328,6 +328,9 @@ MODEL_SPECS = {
     "HRNet_NeckN55_LatentContext": (NECK_V17_CFG_DIR / "hrnet_neck_n55_latent_context.yaml", False),
     "Exp31_NeckN51": (NECK_REBUILD_CFG_DIR / "exp31_n51.yaml", False),
     "Exp32_NeckN51": (NECK_REBUILD_CFG_DIR / "exp32_n51.yaml", False),
+    "Exp32_Band_N51": (NECK_REBUILD_CFG_DIR / "exp32_band_n51.yaml", False),
+    "Exp32_NativeResidual": (NECK_REBUILD_CFG_DIR / "exp32_native_residual.yaml", False),
+    "Exp32_Band_NativeResidual": (NECK_REBUILD_CFG_DIR / "exp32_band_native_residual.yaml", False),
     "R18_Imp3V3_AxisOverlap": (IMP3_V3_CFG_DIR / "r18_axis_overlap.yaml", False),
     "R18_Imp3V3_EdgeTolerance": (IMP3_V3_CFG_DIR / "r18_edge_tolerance.yaml", False),
     "R18_Imp3V3_AreaAspect": (IMP3_V3_CFG_DIR / "r18_area_aspect.yaml", False),
@@ -351,6 +354,7 @@ IMP3_PATCH_MODES = {
 
 LEGACY_HRNET_MODELS = {
     "Baseline_HRNet", "Exp31_NeckN51", "Exp32_NeckN51",
+    "Exp32_Band_N51", "Exp32_NativeResidual", "Exp32_Band_NativeResidual",
     "HRNet_NeckN51_NativePreserving", "HRNet_NeckN55_LatentContext",
 }
 
