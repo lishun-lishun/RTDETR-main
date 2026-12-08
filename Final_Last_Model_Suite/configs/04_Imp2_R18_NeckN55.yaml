@@ -1,0 +1,107 @@
+nc: 80
+scales:
+  l:
+  - 1.0
+  - 1.0
+  - 1024
+backbone:
+- - -1
+  - 1
+  - ConvNormLayer
+  - - 32
+    - 3
+    - 2
+    - None
+    - false
+    - relu
+- - -1
+  - 1
+  - ConvNormLayer
+  - - 32
+    - 3
+    - 1
+    - None
+    - false
+    - relu
+- - -1
+  - 1
+  - ConvNormLayer
+  - - 64
+    - 3
+    - 1
+    - None
+    - false
+    - relu
+- - -1
+  - 1
+  - nn.MaxPool2d
+  - - 3
+    - 2
+    - 1
+- - -1
+  - 1
+  - Blocks
+  - - 64
+    - BasicBlock
+    - 2
+    - 2
+    - relu
+- - -1
+  - 1
+  - Blocks
+  - - 128
+    - BasicBlock
+    - 2
+    - 3
+    - relu
+- - -1
+  - 1
+  - Blocks
+  - - 256
+    - BasicBlock
+    - 2
+    - 4
+    - relu
+- - -1
+  - 1
+  - Blocks
+  - - 512
+    - BasicBlock
+    - 2
+    - 5
+    - relu
+head:
+- - - 5
+    - 6
+    - 7
+  - 1
+  - LatentContextPyramid
+  - - 256
+    - 64
+    - 32
+    - 4
+- - 8
+  - 1
+  - NRFeature
+  - - 0
+- - 8
+  - 1
+  - NRFeature
+  - - 1
+- - 8
+  - 1
+  - NRFeature
+  - - 2
+- - - 9
+    - 10
+    - 11
+  - 1
+  - RTDETRDecoder
+  - - nc
+    - 256
+    - 300
+    - 4
+    - 8
+    - 3
+paired_head:
+  4: 18
