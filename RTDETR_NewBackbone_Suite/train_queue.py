@@ -74,7 +74,12 @@ def main() -> None:
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--only", type=str, default="", help="Comma-separated experiment names to run")
+    parser.add_argument("--only", type=str, default="", help="Comma-separated experiment names to run (preserves given order)")
+    parser.add_argument(
+        "--defer-baselines",
+        action="store_true",
+        help="Wait until all non-baseline models (03..07) finish before launching 01_Baseline_R18 and 02_Baseline_HRNet",
+    )
     parser.add_argument("--no-resume", dest="resume", action="store_false", default=True)
     parser.add_argument("--execute", action="store_true", help="Actually launch training (default is dry-run)")
     args = parser.parse_args()
@@ -99,14 +104,19 @@ def main() -> None:
     if not gpus:
         parser.error("--gpus must specify at least one GPU ID")
 
+    BASELINE_NAMES = {"01_Baseline_R18", "02_Baseline_HRNet"}
     items = list(manifest["experiments"])
+    # Enforce default priority: non-baselines (03..07) first, baselines (01, 02) last
+    items = [it for it in items if it["name"] not in BASELINE_NAMES] + [
+        it for it in items if it["name"] in BASELINE_NAMES
+    ]
     if args.only:
-        want = {x.strip() for x in args.only.split(",") if x.strip()}
-        known = {it["name"] for it in items}
-        unknown = want - known
+        ordered_want = [x.strip() for x in args.only.split(",") if x.strip()]
+        item_map = {it["name"]: it for it in items}
+        unknown = [x for x in ordered_want if x not in item_map]
         if unknown:
-            parser.error(f"Unknown experiment name(s): {sorted(unknown)}")
-        items = [it for it in items if it["name"] in want]
+            parser.error(f"Unknown experiment name(s): {unknown}")
+        items = [item_map[x] for x in ordered_want]
 
     queue = []
     for it in items:
@@ -123,11 +133,19 @@ def main() -> None:
     print(f"[INFO] Pending ({len(queue)}): {[it['name'] for it in queue]}", flush=True)
 
     if not args.execute:
+        base_slot = 0
         for idx, it in enumerate(queue):
-            g_prev = gpus[idx % len(gpus)]
+            is_base = it["name"] in BASELINE_NAMES
+            if args.defer_baselines and is_base:
+                g_prev = gpus[base_slot % len(gpus)]
+                base_slot += 1
+                tag = "[DRY-RUN][DEFERRED-LAST]"
+            else:
+                g_prev = gpus[idx % len(gpus)]
+                tag = "[DRY-RUN]"
             yml_abs = (REPO_ROOT / it["yaml"]).resolve()
             print(
-                f"[DRY-RUN] CUDA_VISIBLE_DEVICES={g_prev} python -u RTDETR_NewBackbone_Suite/train_single_exp.py "
+                f"{tag} CUDA_VISIBLE_DEVICES={g_prev} python -u RTDETR_NewBackbone_Suite/train_single_exp.py "
                 f"--name {it['name']} --model-yaml {yml_abs} --data-yaml {data_yaml} "
                 f"--project {out_root} --device {g_prev} --epochs {args.epochs} --batch {args.batch} "
                 f"--workers {args.workers} --seed {args.seed}",
@@ -162,6 +180,12 @@ def main() -> None:
 
             for g in gpus:
                 if g not in running and queue:
+                    if (
+                        args.defer_baselines
+                        and queue[0]["name"] in BASELINE_NAMES
+                        and any(r_name not in BASELINE_NAMES for r_name, _, _, _ in running.values())
+                    ):
+                        break
                     it = queue.pop(0)
                     name = it["name"]
                     yml_abs = (REPO_ROOT / it["yaml"]).resolve()

@@ -5,16 +5,6 @@
   },
   "experiments": [
     {
-      "name": "01_Baseline_R18",
-      "backbone": "ResNet-18",
-      "yaml": "RTDETR_NewBackbone_Suite/configs/01_Baseline_R18.yaml"
-    },
-    {
-      "name": "02_Baseline_HRNet",
-      "backbone": "BaseHRNetV2W18",
-      "yaml": "RTDETR_NewBackbone_Suite/configs/02_Baseline_HRNet.yaml"
-    },
-    {
       "name": "03_Ref_Exp32_NativeNeck",
       "backbone": "HRNetRepStarFast",
       "yaml": "RTDETR_NewBackbone_Suite/configs/03_Ref_Exp32_NativeNeck.yaml"
@@ -38,6 +28,16 @@
       "name": "07_Imp1D_FreqStarHRNet",
       "backbone": "FreqStarHRNet",
       "yaml": "RTDETR_NewBackbone_Suite/configs/07_Imp1D_FreqStarHRNet.yaml"
+    },
+    {
+      "name": "01_Baseline_R18",
+      "backbone": "ResNet-18",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/01_Baseline_R18.yaml"
+    },
+    {
+      "name": "02_Baseline_HRNet",
+      "backbone": "BaseHRNetV2W18",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/02_Baseline_HRNet.yaml"
     }
   ]
 }

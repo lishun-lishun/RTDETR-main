@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Generate and strictly verify all 7 single-factor Backbone ablation configs for `RTDETR_NewBackbone_Suite`:
-  01_Baseline_R18           : Official RT-DETR-R18 (Native Neck + Native GIoU)
-  02_Baseline_HRNet         : Official HRNetV2-W18 (Native Neck + Native GIoU)
+Generate and strictly verify all 7 single-factor Backbone ablation configs for `RTDETR_NewBackbone_Suite`
+(queue priority order: run the 5 lightweight backbones `03..07` first, then `01_Baseline_R18` & `02_Baseline_HRNet` last):
   03_Ref_Exp32_NativeNeck   : HRNetRepStarFast mounted on the EXACT SAME Native Neck (`AIFI[1024,8]+RepC3(n=3)`)
   04_Imp1A_WaveHRRepNet     : Scheme A (`WaveHRRepNet`) + Untouched Native Neck + Native GIoU
   05_Imp1B_LiteHRDualNet    : Scheme B (`LiteHRDualNet`) + Untouched Native Neck + Native GIoU
   06_Imp1C_LCHPNet          : Scheme C (`LCHPNet`) + Untouched Native Neck + Native GIoU
   07_Imp1D_FreqStarHRNet    : Scheme D (`FreqStarHRNet`) + Untouched Native Neck + Native GIoU
+  01_Baseline_R18           : Official RT-DETR-R18 (Native Neck + Native GIoU)
+  02_Baseline_HRNet         : Official HRNetV2-W18 (Native Neck + Native GIoU)
 """
 
 from __future__ import annotations
@@ -71,13 +72,13 @@ def build_all_configs() -> dict:
         return cfg
 
     exp_specs = [
-        ("01_Baseline_R18", r18_cfg, "ResNet-18"),
-        ("02_Baseline_HRNet", hrnet_cfg, "BaseHRNetV2W18"),
         ("03_Ref_Exp32_NativeNeck", _swap_backbone("HRNetRepStarFast"), "HRNetRepStarFast"),
         ("04_Imp1A_WaveHRRepNet", _swap_backbone("WaveHRRepNet"), "WaveHRRepNet"),
         ("05_Imp1B_LiteHRDualNet", _swap_backbone("LiteHRDualNet"), "LiteHRDualNet"),
         ("06_Imp1C_LCHPNet", _swap_backbone("LCHPNet"), "LCHPNet"),
         ("07_Imp1D_FreqStarHRNet", _swap_backbone("FreqStarHRNet"), "FreqStarHRNet"),
+        ("01_Baseline_R18", r18_cfg, "ResNet-18"),
+        ("02_Baseline_HRNet", hrnet_cfg, "BaseHRNetV2W18"),
     ]
 
     manifest = {
