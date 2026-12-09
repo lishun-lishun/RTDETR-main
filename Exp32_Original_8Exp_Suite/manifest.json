@@ -1,0 +1,50 @@
+{
+  "source_yamls": {
+    "r18": "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml",
+    "hrnet": "RTDETR_Exp31_32_Ablation/configs/02_baseline_hrnet.yaml",
+    "exp32_backbone": "RTDETR_Exp31_32_Ablation/configs/04_imp1_exp32_hrnetrepstarfast.yaml",
+    "exp32_full": "RTDETR_Exp31_32_Ablation/configs/08_exp32_full.yaml"
+  },
+  "experiments": [
+    {
+      "name": "01_Baseline_R18",
+      "yaml": "Exp32_Original_8Exp_Suite/configs/01_Baseline_R18.yaml",
+      "use_inner_nwd": false
+    },
+    {
+      "name": "02_Baseline_HRNet",
+      "yaml": "Exp32_Original_8Exp_Suite/configs/02_Baseline_HRNet.yaml",
+      "use_inner_nwd": false
+    },
+    {
+      "name": "03_Imp1_Exp32_Backbone",
+      "yaml": "Exp32_Original_8Exp_Suite/configs/03_Imp1_Exp32_Backbone.yaml",
+      "use_inner_nwd": false
+    },
+    {
+      "name": "04_Imp2_HRNet_HiLoHaar",
+      "yaml": "Exp32_Original_8Exp_Suite/configs/04_Imp2_HRNet_HiLoHaar.yaml",
+      "use_inner_nwd": false
+    },
+    {
+      "name": "05_Imp3_HRNet_InnerNWD",
+      "yaml": "Exp32_Original_8Exp_Suite/configs/05_Imp3_HRNet_InnerNWD.yaml",
+      "use_inner_nwd": true
+    },
+    {
+      "name": "06_Imp1_Imp2_Exp32_HiLoHaar",
+      "yaml": "Exp32_Original_8Exp_Suite/configs/06_Imp1_Imp2_Exp32_HiLoHaar.yaml",
+      "use_inner_nwd": false
+    },
+    {
+      "name": "07_Imp1_Imp3_Exp32_InnerNWD",
+      "yaml": "Exp32_Original_8Exp_Suite/configs/07_Imp1_Imp3_Exp32_InnerNWD.yaml",
+      "use_inner_nwd": true
+    },
+    {
+      "name": "08_Full_Exp32_All",
+      "yaml": "Exp32_Original_8Exp_Suite/configs/08_Full_Exp32_All.yaml",
+      "use_inner_nwd": true
+    }
+  ]
+}
