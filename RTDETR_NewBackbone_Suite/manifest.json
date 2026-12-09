@@ -5,29 +5,29 @@
   },
   "experiments": [
     {
+      "name": "04_Imp1V2A_PFWaveHRNet",
+      "backbone": "PFWaveHRNet",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/04_Imp1V2A_PFWaveHRNet.yaml"
+    },
+    {
+      "name": "05_Imp1V2B_BridgeHRNet",
+      "backbone": "BridgeHRNet",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/05_Imp1V2B_BridgeHRNet.yaml"
+    },
+    {
+      "name": "06_Imp1V2C_SCRHRNet",
+      "backbone": "SCRHRNet",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/06_Imp1V2C_SCRHRNet.yaml"
+    },
+    {
+      "name": "07_Imp1V2D_HomoStarHRNet",
+      "backbone": "HomoStarHRNet",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/07_Imp1V2D_HomoStarHRNet.yaml"
+    },
+    {
       "name": "03_Ref_Exp32_NativeNeck",
       "backbone": "HRNetRepStarFast",
       "yaml": "RTDETR_NewBackbone_Suite/configs/03_Ref_Exp32_NativeNeck.yaml"
-    },
-    {
-      "name": "04_Imp1A_WaveHRRepNet",
-      "backbone": "WaveHRRepNet",
-      "yaml": "RTDETR_NewBackbone_Suite/configs/04_Imp1A_WaveHRRepNet.yaml"
-    },
-    {
-      "name": "05_Imp1B_LiteHRDualNet",
-      "backbone": "LiteHRDualNet",
-      "yaml": "RTDETR_NewBackbone_Suite/configs/05_Imp1B_LiteHRDualNet.yaml"
-    },
-    {
-      "name": "06_Imp1C_LCHPNet",
-      "backbone": "LCHPNet",
-      "yaml": "RTDETR_NewBackbone_Suite/configs/06_Imp1C_LCHPNet.yaml"
-    },
-    {
-      "name": "07_Imp1D_FreqStarHRNet",
-      "backbone": "FreqStarHRNet",
-      "yaml": "RTDETR_NewBackbone_Suite/configs/07_Imp1D_FreqStarHRNet.yaml"
     },
     {
       "name": "01_Baseline_R18",

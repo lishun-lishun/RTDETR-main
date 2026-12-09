@@ -47,10 +47,10 @@ EXP_NAMES = [
     "01_Baseline_R18",
     "02_Baseline_HRNet",
     "03_Ref_Exp32_NativeNeck",
-    "04_Imp1A_WaveHRRepNet",
-    "05_Imp1B_LiteHRDualNet",
-    "06_Imp1C_LCHPNet",
-    "07_Imp1D_FreqStarHRNet",
+    "04_Imp1V2A_PFWaveHRNet",
+    "05_Imp1V2B_BridgeHRNet",
+    "06_Imp1V2C_SCRHRNet",
+    "07_Imp1V2D_HomoStarHRNet",
 ]
 
 
@@ -281,7 +281,6 @@ def main() -> None:
         net = RTDETR(str(weights)).model.eval()
         net.fuse(verbose=False)
         params_m = sum(param.numel() for param in net.parameters()) / 1e6
-        gflops = compute_exact_gflops(net, imgsz=args.imgsz)
 
         fp16_b16_ms, fp16_b16_fps = benchmark_speed(
             net, device, imgsz=args.imgsz, batch=16, fp16=True, warmup=args.warmup, iters=args.iters
@@ -292,6 +291,7 @@ def main() -> None:
         fp32_b1_ms, fp32_b1_fps = benchmark_speed(
             net, device, imgsz=args.imgsz, batch=1, fp16=False, warmup=args.warmup, iters=args.iters
         )
+        gflops = compute_exact_gflops(net, imgsz=args.imgsz)
 
         del net
         gc.collect()

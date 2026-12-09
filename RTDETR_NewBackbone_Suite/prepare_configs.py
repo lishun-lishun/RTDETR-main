@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Generate and strictly verify all 7 single-factor Backbone ablation configs for `RTDETR_NewBackbone_Suite`
-(queue priority order: run the 5 lightweight backbones `03..07` first, then `01_Baseline_R18` & `02_Baseline_HRNet` last):
+Generate and strictly verify all 7 single-factor Backbone ablation configs for `RTDETR_NewBackbone_Suite` (V2):
+Queue execution priority (4 brand-new V2 backbones FIRST, `03_Ref_Exp32` next, `01/02` baselines LAST):
+  04_Imp1V2A_PFWaveHRNet    : Scheme V2-A (`PFWaveHRNet`)   + Untouched Native Neck + Native GIoU
+  05_Imp1V2B_BridgeHRNet    : Scheme V2-B (`BridgeHRNet`)   + Untouched Native Neck + Native GIoU
+  06_Imp1V2C_SCRHRNet       : Scheme V2-C (`SCRHRNet`)      + Untouched Native Neck + Native GIoU
+  07_Imp1V2D_HomoStarHRNet  : Scheme V2-D (`HomoStarHRNet`) + Untouched Native Neck + Native GIoU
   03_Ref_Exp32_NativeNeck   : HRNetRepStarFast mounted on the EXACT SAME Native Neck (`AIFI[1024,8]+RepC3(n=3)`)
-  04_Imp1A_WaveHRRepNet     : Scheme A (`WaveHRRepNet`) + Untouched Native Neck + Native GIoU
-  05_Imp1B_LiteHRDualNet    : Scheme B (`LiteHRDualNet`) + Untouched Native Neck + Native GIoU
-  06_Imp1C_LCHPNet          : Scheme C (`LCHPNet`) + Untouched Native Neck + Native GIoU
-  07_Imp1D_FreqStarHRNet    : Scheme D (`FreqStarHRNet`) + Untouched Native Neck + Native GIoU
   01_Baseline_R18           : Official RT-DETR-R18 (Native Neck + Native GIoU)
   02_Baseline_HRNet         : Official HRNetV2-W18 (Native Neck + Native GIoU)
 """
@@ -41,7 +41,7 @@ for _fb in (
 
 import yaml
 
-import RTDETR_NewBackbone_Suite  # noqa: F401  (triggers non-invasive registration)
+import RTDETR_NewBackbone_Suite  # noqa: F401  (triggers non-invasive V2 registration)
 
 SUITE_DIR = Path(__file__).resolve().parent
 OUT_CFG_DIR = SUITE_DIR / "configs"
@@ -72,14 +72,20 @@ def build_all_configs() -> dict:
         return cfg
 
     exp_specs = [
+        ("04_Imp1V2A_PFWaveHRNet", _swap_backbone("PFWaveHRNet"), "PFWaveHRNet"),
+        ("05_Imp1V2B_BridgeHRNet", _swap_backbone("BridgeHRNet"), "BridgeHRNet"),
+        ("06_Imp1V2C_SCRHRNet", _swap_backbone("SCRHRNet"), "SCRHRNet"),
+        ("07_Imp1V2D_HomoStarHRNet", _swap_backbone("HomoStarHRNet"), "HomoStarHRNet"),
         ("03_Ref_Exp32_NativeNeck", _swap_backbone("HRNetRepStarFast"), "HRNetRepStarFast"),
-        ("04_Imp1A_WaveHRRepNet", _swap_backbone("WaveHRRepNet"), "WaveHRRepNet"),
-        ("05_Imp1B_LiteHRDualNet", _swap_backbone("LiteHRDualNet"), "LiteHRDualNet"),
-        ("06_Imp1C_LCHPNet", _swap_backbone("LCHPNet"), "LCHPNet"),
-        ("07_Imp1D_FreqStarHRNet", _swap_backbone("FreqStarHRNet"), "FreqStarHRNet"),
         ("01_Baseline_R18", r18_cfg, "ResNet-18"),
         ("02_Baseline_HRNet", hrnet_cfg, "BaseHRNetV2W18"),
     ]
+
+    valid_yaml_names = {f"{name}.yaml" for name, _, _ in exp_specs}
+    if OUT_CFG_DIR.is_dir():
+        for old_f in OUT_CFG_DIR.glob("*.yaml"):
+            if old_f.name not in valid_yaml_names:
+                old_f.unlink()
 
     manifest = {
         "source_yamls": {
@@ -143,7 +149,9 @@ def _bench_ms(fn, device, batch: int, warmup: int = 20, iters: int = 60) -> floa
 
 def smoke_test(manifest: dict, device_str: str = "auto", bench_speed: bool = True) -> None:
     import torch
+    import torch.nn.functional as F
     from ultralytics import RTDETR
+    from ultralytics.nn.modules.hrnet_lite_suite import BaseHRNetV2W18
     from ultralytics.nn.tasks import RTDETRDetectionModel
 
     local_w = REPO_ROOT / "weights" / "hrnetv2_w18-8cb57bb9.pth"
@@ -158,11 +166,17 @@ def smoke_test(manifest: dict, device_str: str = "auto", bench_speed: bool = Tru
 
     print(
         f"\n[SMOKE] Verifying all {len(manifest['experiments'])} models on {device} "
-        f"(YAML parse + FP64 fuse + Params/GFLOPs + ckpt reload + 1-batch backward + live latency)...",
+        f"(YAML parse + Pretrained Alignment + FP64 fuse + Params/GFLOPs + ckpt reload + step-1 grad + live latency)...",
         flush=True,
     )
 
+    torch.manual_seed(0)
     x_eval = torch.randn(1, 3, 640, 640, device=device)
+    ref_hrnet = BaseHRNetV2W18(True).to(device).eval()
+    with torch.no_grad():
+        ref_p345 = ref_hrnet(x_eval)
+    del ref_hrnet
+
     batch = {
         "img": torch.rand(2, 3, 256, 256, device=device),
         "batch_idx": torch.tensor([0, 0, 1], dtype=torch.long, device=device),
@@ -175,22 +189,33 @@ def smoke_test(manifest: dict, device_str: str = "auto", bench_speed: bool = Tru
     }
 
     novel_names = {
-        "04_Imp1A_WaveHRRepNet",
-        "05_Imp1B_LiteHRDualNet",
-        "06_Imp1C_LCHPNet",
-        "07_Imp1D_FreqStarHRNet",
+        "04_Imp1V2A_PFWaveHRNet",
+        "05_Imp1V2B_BridgeHRNet",
+        "06_Imp1V2C_SCRHRNet",
+        "07_Imp1V2D_HomoStarHRNet",
     }
 
-    stats = {}
     for item in manifest["experiments"]:
         name = item["name"]
         yml = REPO_ROOT / item["yaml"]
         model = RTDETRDetectionModel(str(yml), nc=1, verbose=False)
         train_p = sum(p.numel() for p in model.parameters()) / 1e6
 
-        # 1. For novel backbones: verify FP64 algebraic deploy equivalence (< 1e-11) & checkpoint save/load
+        # 1. For V2 backbones: check Epoch-0 cosine similarity vs Full HRNet, FP64 deploy folding (< 1e-11), & ckpt roundtrip
         fp64_err = 0.0
+        cos_str = ""
         if name in novel_names:
+            bb_gpu = copy.deepcopy(model.model[0]).to(device).eval()
+            with torch.no_grad():
+                cand_p345 = bb_gpu(x_eval)
+                sims = [
+                    F.cosine_similarity(a.flatten(1), b.flatten(1), dim=1).mean().item()
+                    for a, b in zip(cand_p345, ref_p345)
+                ]
+            del bb_gpu
+            assert min(sims) > 0.25, f"{name}: unexpected low Epoch-0 HRNet feature alignment: {sims}"
+            cos_str = f"| HRSim={[round(s, 3) for s in sims]} "
+
             bb64 = copy.deepcopy(model.model[0]).to(device).double().eval()
             x64 = torch.randn(1, 3, 128, 128, device=device, dtype=torch.float64)
             with torch.no_grad():
@@ -200,7 +225,6 @@ def smoke_test(manifest: dict, device_str: str = "auto", bench_speed: bool = Tru
                 fp64_err = max((a - b).abs().max().item() for a, b in zip(pre64, post64))
             assert fp64_err < 1e-11, f"{name}: FP64 fusion error {fp64_err:.2e} >= 1e-11!"
 
-            # Test ModelEMA deepcopy + torch.save / RTDETR(ckpt) roundtrip
             ema_copy = copy.deepcopy(model)
             with tempfile.TemporaryDirectory() as td:
                 pt_file = Path(td) / "roundtrip.pt"
@@ -215,33 +239,33 @@ def smoke_test(manifest: dict, device_str: str = "auto", bench_speed: bool = Tru
             assert (y_pre[0] if isinstance(y_pre, (tuple, list)) else y_pre).shape == (1, 300, 5)
         m_eval.fuse(verbose=False)
         deploy_p = sum(p.numel() for p in m_eval.parameters()) / 1e6
+        n_layers = len(list(m_eval.modules()))
         n_grads = sum(p.numel() for p in m_eval.parameters() if p.requires_grad)
         assert n_grads == 0, f"{name}: expected 0 grads after fuse(), got {n_grads}"
         with torch.no_grad():
             y_post = m_eval(x_eval)
             assert (y_post[0] if isinstance(y_post, (tuple, list)) else y_post).shape == (1, 300, 5)
-        gflops = compute_exact_gflops(m_eval, imgsz=640)
-
-        if name in novel_names:
-            assert deploy_p <= 10.52, f"{name}: deploy params {deploy_p:.2f}M exceeds 10.52M target!"
-
-        # 3. Live GPU FP16 b16 & FP32 b1 latency benchmark
+        # 3. Live GPU FP16 b16 & FP32 b1 latency benchmark (measured BEFORE CPU FlopCounter to keep GPU in P0 boost clock)
         fp16_ms, fp32_ms = 0.0, 0.0
         if bench_speed and device.type == "cuda":
             m16 = copy.deepcopy(m_eval).to(device).half()
             x16 = torch.randn(16, 3, 640, 640, device=device, dtype=torch.float16)
-            fp16_ms = _bench_ms(lambda: m16(x16), device, batch=16)
+            fp16_ms = _bench_ms(lambda: m16(x16), device, batch=16, warmup=30, iters=60)
             del m16, x16
             torch.cuda.empty_cache()
 
             m32 = copy.deepcopy(m_eval).to(device).float()
             x32 = torch.randn(1, 3, 640, 640, device=device, dtype=torch.float32)
-            fp32_ms = _bench_ms(lambda: m32(x32), device, batch=1)
+            fp32_ms = _bench_ms(lambda: m32(x32), device, batch=1, warmup=30, iters=60)
             del m32, x32
             torch.cuda.empty_cache()
+
+        gflops = compute_exact_gflops(m_eval, imgsz=640)
+        if name in novel_names:
+            assert deploy_p <= 10.52, f"{name}: deploy params {deploy_p:.2f}M exceeds 10.52M target!"
         del m_eval
 
-        # 4. 1-batch AMP training loss + backward gradient check
+        # 4. 1-batch AMP training loss + backward gradient activation check on Zero-Init grafted modules
         m_train = model.to(device).train()
         m_train.args = SimpleNamespace(box=7.5, cls=0.5, dfl=1.5)
         m_train.zero_grad(set_to_none=True)
@@ -252,11 +276,27 @@ def smoke_test(manifest: dict, device_str: str = "auto", bench_speed: bool = Tru
         total_loss.backward()
         grads = [p.grad for p in m_train.parameters() if p.grad is not None]
         assert grads and all(torch.isfinite(g).all() for g in grads), f"{name}: non-finite gradients!"
+
+        if name in novel_names:
+            bb_tr = m_train.model[0]
+            # Verify Zero-Init grafted branches receive immediate non-zero waking gradients at step 1!
+            asr_waking = any(
+                m.bn1x3.weight.grad is not None and m.bn1x3.weight.grad.abs().sum().item() > 0
+                for m in bb_tr.modules()
+                if m.__class__.__name__ == "PriorPreservingASRConv"
+            )
+            assert asr_waking, f"{name}: Zero-Init PP-ASR strip branches failed to wake up at step 1!"
+            if hasattr(bb_tr, "phase_p2_p3"):
+                assert bb_tr.phase_p2_p3.coefficients.grad.abs().sum().item() > 0, f"{name}: ZeroSumPhaseReadout dead!"
+            if hasattr(bb_tr, "scr_p3"):
+                assert bb_tr.scr_p3.alpha.grad.abs().sum().item() > 0, f"{name}: IdentityCenteredSCRGate dead!"
+            if hasattr(bb_tr, "star_s4_p5"):
+                assert bb_tr.star_s4_p5.proj_bn.weight.grad.abs().sum().item() > 0, f"{name}: HomoStar adapter dead!"
+
         del m_train
         if device.type == "cuda":
             torch.cuda.empty_cache()
 
-        stats[name] = (deploy_p, gflops, fp16_ms, fp32_ms)
         speed_str = (
             f"| FP16_b16={fp16_ms:4.2f}ms ({1000/max(fp16_ms,1e-6):5.1f}fps) "
             f"| FP32_b1={fp32_ms:5.2f}ms ({1000/max(fp32_ms,1e-6):4.1f}fps)"
@@ -264,12 +304,12 @@ def smoke_test(manifest: dict, device_str: str = "auto", bench_speed: bool = Tru
             else ""
         )
         print(
-            f"  [PASS] {name:26s} | Train={train_p:5.2f}M -> Deploy={deploy_p:5.2f}M "
-            f"| GFLOPs={gflops:5.2f} | FP64_err={fp64_err:.1e} {speed_str}",
+            f"  [PASS] {name:26s} | Layers={n_layers:3d} | Train={train_p:5.2f}M -> Deploy={deploy_p:5.2f}M "
+            f"| GFLOPs={gflops:5.2f} | FP64_err={fp64_err:.1e} {cos_str}{speed_str}",
             flush=True,
         )
 
-    print("[ALL 7 BACKBONE ABLATION MODELS PASSED BUILD + FP64 FUSE + CKPT + BACKWARD + SPEED VERIFICATION]", flush=True)
+    print("[ALL 7 V2 BACKBONE ABLATION MODELS PASSED PRETRAINED-CONTINUITY + FP64 FUSE + GRAD + SPEED VERIFICATION]", flush=True)
 
 
 def main() -> None:

@@ -7,7 +7,7 @@ scales:
 backbone:
 - - -1
   - 1
-  - LCHPNet
+  - HomoStarHRNet
   - - true
 - - 0
   - 1
