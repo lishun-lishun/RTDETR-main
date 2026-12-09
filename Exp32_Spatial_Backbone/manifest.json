@@ -1,0 +1,26 @@
+{
+  "neck_spec": "paper_native",
+  "source_yaml": "RTDETR_Exp31_32_Ablation/configs/02_baseline_hrnet.yaml",
+  "all_experiments": {
+    "B0": "Native_Exp32",
+    "B1": "SIPT_Haar72",
+    "B2": "SIPT_Phase72",
+    "B3": "Learned108_Control",
+    "B4": "SPS_Stem",
+    "B5": "SPRD_Stem2",
+    "B6": "SPRD_P2P3_Fusion",
+    "B7": "SIPT_SPS",
+    "B8": "SIPT_SPRD",
+    "B9": "SPRD_Transition1"
+  },
+  "new_innovation_experiments": {
+    "B1": "B1_SIPT_Haar72",
+    "B2": "B2_SIPT_Phase72",
+    "B4": "B4_SPS_Stem",
+    "B5": "B5_SPRD_Stem2",
+    "B6": "B6_SPRD_P2P3_Fusion",
+    "B9": "B9_SPRD_Transition1",
+    "B7": "B7_SIPT_SPS",
+    "B8": "B8_SIPT_SPRD"
+  }
+}
