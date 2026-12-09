@@ -1,0 +1,43 @@
+{
+  "source_yamls": {
+    "r18": "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml",
+    "hrnet_native_neck": "RTDETR_Exp31_32_Ablation/configs/02_baseline_hrnet.yaml"
+  },
+  "experiments": [
+    {
+      "name": "01_Baseline_R18",
+      "backbone": "ResNet-18",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/01_Baseline_R18.yaml"
+    },
+    {
+      "name": "02_Baseline_HRNet",
+      "backbone": "BaseHRNetV2W18",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/02_Baseline_HRNet.yaml"
+    },
+    {
+      "name": "03_Ref_Exp32_NativeNeck",
+      "backbone": "HRNetRepStarFast",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/03_Ref_Exp32_NativeNeck.yaml"
+    },
+    {
+      "name": "04_Imp1A_WaveHRRepNet",
+      "backbone": "WaveHRRepNet",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/04_Imp1A_WaveHRRepNet.yaml"
+    },
+    {
+      "name": "05_Imp1B_LiteHRDualNet",
+      "backbone": "LiteHRDualNet",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/05_Imp1B_LiteHRDualNet.yaml"
+    },
+    {
+      "name": "06_Imp1C_LCHPNet",
+      "backbone": "LCHPNet",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/06_Imp1C_LCHPNet.yaml"
+    },
+    {
+      "name": "07_Imp1D_FreqStarHRNet",
+      "backbone": "FreqStarHRNet",
+      "yaml": "RTDETR_NewBackbone_Suite/configs/07_Imp1D_FreqStarHRNet.yaml"
+    }
+  ]
+}
