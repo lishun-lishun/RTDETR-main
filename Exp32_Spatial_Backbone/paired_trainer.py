@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Paired Initialization & Safe Resume Trainer for `Exp32_Spatial_Backbone`:
+Paired Initialization & Safe Resume Trainer for Unified `Exp32_Spatial_Backbone` (16 Schemes):
+  - Supports both `HRNetSpatialExp32` (8 Spatial schemes) and `HRNetRepStarFastFGBG` (8 FGBG schemes).
   - Copies identical-shape initial weights from a canonical `HRNetRepStarFast` (`B0`) reference built
     under the same RNG state (never trained detection checkpoints).
   - For `108ch` `P3` bypass variants (`B1, B2, B3, B7, B8`), initializes the `P3` lateral `1x1 Conv (108 -> 256)`
@@ -21,15 +22,19 @@ from ultralytics.models.rtdetr.train import RTDETRTrainer
 from ultralytics.nn.tasks import RTDETRDetectionModel, yaml_model_load
 from ultralytics.utils import RANK
 
+PAIRED_BACKBONE_CLASSES = ("HRNetSpatialExp32", "HRNetRepStarFastFGBG")
+
 
 def build_paired_spatial_model(cfg, nc: int = 1, verbose: bool = True) -> RTDETRDetectionModel:
     """Constructs `RTDETRDetectionModel` with exact paired initialization against `B0 (HRNetRepStarFast)`."""
     d = copy.deepcopy(cfg) if isinstance(cfg, dict) else yaml_model_load(cfg)
-    if d["backbone"][0][2] != "HRNetSpatialExp32":
+    bb_cls = str(d["backbone"][0][2])
+    if bb_cls not in PAIRED_BACKBONE_CLASSES:
         return RTDETRDetectionModel(d, nc=nc, verbose=verbose)
 
     base = copy.deepcopy(d)
-    base["backbone"][0] = [-1, 1, "HRNetRepStarFast", [d["backbone"][0][3][0]]]
+    pretrained_flag = bool(d["backbone"][0][3][0]) if d["backbone"][0][3] else True
+    base["backbone"][0] = [-1, 1, "HRNetRepStarFast", [pretrained_flag]]
 
     with torch.random.fork_rng(devices=[]):
         model = RTDETRDetectionModel(d, nc=nc, verbose=verbose)
@@ -37,7 +42,14 @@ def build_paired_spatial_model(cfg, nc: int = 1, verbose: bool = True) -> RTDETR
 
     src = ref.state_dict()
     dst = model.state_dict()
-    shared = {k: v for k, v in src.items() if k in dst and v.shape == dst[k].shape}
+    shared = {}
+    for k, dv in dst.items():
+        if k in src and src[k].shape == dv.shape:
+            shared[k] = src[k]
+        elif ".hr_mod." in k:
+            alt_k = k.replace(".hr_mod.", ".")
+            if alt_k in src and src[alt_k].shape == dv.shape:
+                shared[k] = src[alt_k]
     model.load_state_dict(shared, strict=False)
 
     # Locate P3 lateral 1x1 Conv (takes input from layer 1 `HRNetFeature[0]`, index 13 in canonical head)
@@ -53,8 +65,8 @@ def build_paired_spatial_model(cfg, nc: int = 1, verbose: bool = True) -> RTDETR
             a[:, 72:].copy_(b)
 
     print(
-        f"[PAIRED INIT] Copied {len(shared)} common tensors from B0 reference (P3 lateral idx={p3_lat_idx}, "
-        f"in_ch={model.model[p3_lat_idx].conv.in_channels})",
+        f"[PAIRED INIT] {bb_cls}: copied {len(shared)} common tensors from B0 reference "
+        f"(P3 lateral idx={p3_lat_idx}, in_ch={model.model[p3_lat_idx].conv.in_channels})",
         flush=True,
     )
     return model
@@ -80,6 +92,6 @@ class PairedTrainer(RTDETRTrainer):
         if weights is not None:
             return super().get_model(cfg, weights, verbose)
         d = copy.deepcopy(cfg) if isinstance(cfg, dict) else yaml_model_load(cfg)
-        if d["backbone"][0][2] != "HRNetSpatialExp32":
+        if str(d["backbone"][0][2]) not in PAIRED_BACKBONE_CLASSES:
             return super().get_model(cfg, weights, verbose)
         return build_paired_spatial_model(d, nc=self.data["nc"], verbose=verbose and RANK == -1)

@@ -1,30 +1,22 @@
 # -*- coding: utf-8 -*-
-"""
-Non-invasive Spatial-Fidelity Backbone Suite (`Exp32_Spatial_Backbone`: B0-B9) for RT-DETR Tiny-UAV Detection.
-"""
+"""Unified Non-Invasive Exp32 Spatial + FGBG Backbone Innovation Package (16 Schemes)."""
 
-from .spatial_backbone import HRNetSpatialExp32, SPECS, register_spatial_backbone
-from .spatial_ops import (
-    PhaseRepDown,
-    SpatialPreservingStem,
-    haar,
-    haar_from_phases,
-    inverse_haar,
-    phase_code,
-    phases,
+from .fgbg_backbone import (
+    VALID_FGBG_VARIANTS,
+    HRNetRepStarFastFGBG,
+    compute_fgbg_hard_sep_loss,
+    patch_backbone_fgbg_aux_loss,
 )
+from .spatial_backbone import HRNetSpatialExp32, SPECS, register_spatial_backbone
 
 register_spatial_backbone()
 
 __all__ = [
-    "SPECS",
     "HRNetSpatialExp32",
-    "SpatialPreservingStem",
-    "PhaseRepDown",
-    "phases",
-    "haar_from_phases",
-    "haar",
-    "inverse_haar",
-    "phase_code",
+    "HRNetRepStarFastFGBG",
+    "SPECS",
+    "VALID_FGBG_VARIANTS",
     "register_spatial_backbone",
+    "compute_fgbg_hard_sep_loss",
+    "patch_backbone_fgbg_aux_loss",
 ]

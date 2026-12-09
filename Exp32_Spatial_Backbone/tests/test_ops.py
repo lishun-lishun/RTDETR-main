@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""FP64 algebraic invertibility & deploy-fusion equivalence unit tests for `Exp32_Spatial_Backbone.spatial_ops`."""
+"""FP64 algebraic invertibility, FGBG anti-confusion module fusion, & AuxHardBgSepLoss unit tests."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 REPO_ROOT = HERE.parent
+os.environ.setdefault("YOLO_CONFIG_DIR", str(REPO_ROOT / ".yolo"))
+os.environ.setdefault("MPLCONFIGDIR", str(REPO_ROOT / ".yolo"))
 for _fb in (
     str(HERE),
     str(REPO_ROOT),
@@ -26,7 +28,15 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from spatial_ops import (
+from Exp32_Spatial_Backbone.fgbg_backbone import (
+    BgPrototypeSubtractor,
+    CenterSurroundSuppressor,
+    FreqOrientHaarTransition,
+    LocalSingularityHaarTransition,
+    SemGateHaarFoldTransition,
+    compute_fgbg_hard_sep_loss,
+)
+from Exp32_Spatial_Backbone.spatial_ops import (
     PhaseRepDown,
     SpatialPreservingStem,
     haar,
@@ -36,7 +46,7 @@ from spatial_ops import (
 )
 
 
-class TestSpatialOps(unittest.TestCase):
+class TestSpatialAndFGBGOps(unittest.TestCase):
     def test_haar_and_phase_invertibility_fp64(self):
         x = torch.randn(2, 18, 16, 18, dtype=torch.float64)
         torch.testing.assert_close(inverse_haar(haar(x)), x, atol=1e-12, rtol=1e-12)
@@ -52,7 +62,6 @@ class TestSpatialOps(unittest.TestCase):
         y.mean().backward()
         self.assertTrue(torch.isfinite(x.grad).all())
 
-        # Also verify `switch_to_deploy()` works safely even if module was left in `train()` mode
         m.train()
         m.switch_to_deploy()
         m.eval()
@@ -71,12 +80,45 @@ class TestSpatialOps(unittest.TestCase):
             x = torch.randn(2, 3, h, w, dtype=torch.float64)
             with torch.no_grad():
                 y = m(x)
-                # Test safe fusion from train() mode (simulating Ultralytics AutoBackend order)
                 m.train()
                 m.switch_to_deploy()
-                m.switch_to_deploy()  # idempotency
+                m.switch_to_deploy()
                 m.eval()
                 torch.testing.assert_close(m(x), y, atol=1e-12, rtol=1e-12)
+
+    def test_fgbg_submodules_fusion_fp64(self):
+        f_p2 = torch.randn(2, 18, 32, 32, dtype=torch.float64)
+        f_p3 = torch.randn(2, 36, 16, 16, dtype=torch.float64)
+        f_p4 = torch.randn(2, 72, 8, 8, dtype=torch.float64)
+        for mod, args in (
+            (SemGateHaarFoldTransition(18, 36, 72).double(), (f_p2, f_p3, f_p4)),
+            (LocalSingularityHaarTransition(18, 36).double(), (f_p2, f_p3, f_p4)),
+            (FreqOrientHaarTransition(18, 36).double(), (f_p2, f_p3, f_p4)),
+            (CenterSurroundSuppressor(36).double(), (f_p3,)),
+            (BgPrototypeSubtractor(36).double(), (f_p3,)),
+        ):
+            mod.train()
+            mod(*args).mean().backward()
+            mod.eval()
+            with torch.no_grad():
+                y_ref = mod(*args)
+                mod.train()
+                mod.switch_to_deploy()
+                mod.switch_to_deploy()
+                mod.eval()
+                torch.testing.assert_close(mod(*args), y_ref, atol=1e-12, rtol=1e-12)
+
+    def test_aux_hard_bg_sep_loss_uses_ultralytics_bboxes(self):
+        p3 = torch.randn(2, 36, 16, 16, dtype=torch.float32, requires_grad=True)
+        batch = {
+            "bboxes": torch.tensor([[0.25, 0.25, 0.12, 0.12], [0.70, 0.70, 0.10, 0.10]], dtype=torch.float32),
+            "gt_groups": [1, 1],
+        }
+        loss = compute_fgbg_hard_sep_loss(p3, batch)
+        self.assertGreater(loss.item(), 0.0)
+        loss.backward()
+        self.assertIsNotNone(p3.grad)
+        self.assertGreater(p3.grad.abs().sum().item(), 0.0)
 
 
 if __name__ == "__main__":

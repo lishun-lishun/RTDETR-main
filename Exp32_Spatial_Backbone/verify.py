@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Comprehensive Real-Repo Verification for `Exp32_Spatial_Backbone` (`B0` through `B9`):
-  1. Backbone `[P3, P4, P5]` shapes (`108/72/144` for `B1/B2/B3/B7/B8`, `36/72/144` otherwise) & finite `640` / `imgsz` forward.
-  2. Exact mathematical reversibility on real `HRNetSpatialExp32` outputs:
-     - `B1` (`SIPT-Haar72`): `inverse_haar(P3[:, :72])` recovers Stage-3 `P2` (`atol < 1e-6` FP32 / `< 1e-12` FP64).
-     - `B2` (`SIPT-Phase72`): `F.pixel_shuffle(P3[:, :72], 2)` recovers Stage-3 `P2` (`0.0` error).
-     - `B4` (`SPS-Stem`): `F.pixel_shuffle(sps(x)[:, :48], 4)` recovers input RGB `x` (`0.0` error).
-  3. `PairedTrainer` Epoch-0 initial equivalence (`B1/B2/B3/B5/B6/B8/B9 == B0`) + AMP 1-batch backward gradient flow
-     into newly added paths (`P3` lateral leading `72` channels, `PhaseRepDown.phase_bn`, `SpatialPreservingStem`).
-  4. `model.fuse()` BEFORE `.eval()` safety check (fixes raw package crash), pre-fuse vs post-fuse equivalence,
-     idempotent double-`fuse()`, `ModelEMA` deepcopy, and `.pt` checkpoint save/reload roundtrip.
+Comprehensive Real-Repo Verification for Unified `Exp32_Spatial_Backbone` (18 Configs = B0 + 8 Spatial + B3 + 8 FGBG):
+  1. Backbone `[P3, P4, P5]` shapes (`108/72/144` for `B1/B2/B3/B7/B8`, `36/72/144` otherwise) & finite forward.
+  2. Exact mathematical reversibility for Spatial SIPT / SPS interfaces (`B1, B2, B4, B7, B8`).
+  3. `PairedTrainer` Epoch-0 equivalence & AMP 1-batch backward gradient flow into:
+       - `B1/B2/B3/B7/B8`: leading `72` channels of `P3` lateral conv;
+       - `B5/B6/B8/B9`: `PhaseRepDown.phase_bn`;
+       - `F7/F8`: `AuxHardBgSepLoss` non-zero loss contribution on real Ultralytics `bboxes` targets!
+  4. `model.fuse()` BEFORE `.eval()` safety, idempotent double-`fuse()`, FP64 pre/post-fuse equivalence,
+     `ModelEMA` deepcopy, and `.pt` checkpoint save/reload roundtrip.
 """
 
 from __future__ import annotations
@@ -45,9 +44,10 @@ import torch.nn.functional as F
 import yaml
 
 import Exp32_Spatial_Backbone  # noqa: F401
+from Exp32_Spatial_Backbone.fgbg_backbone import compute_fgbg_hard_sep_loss, patch_backbone_fgbg_aux_loss
 from Exp32_Spatial_Backbone.spatial_ops import inverse_haar
 from paired_trainer import build_paired_spatial_model
-from prepare_configs import NAMES, build
+from prepare_configs import ALL_16_EXPS, EXP_SPECS, FGBG_EXPS, SPATIAL_EXPS, build, resolve_exp_id
 from ultralytics import RTDETR
 from ultralytics.nn.tasks import RTDETRDetectionModel
 
@@ -70,7 +70,7 @@ def compute_exact_gflops(model: torch.nn.Module, imgsz: int = 640) -> float:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--exp", choices=["all", *NAMES.keys()], default="all")
+    p.add_argument("--exp", default="all", help="`all`, `16`, `spatial`, `fgbg`, or a specific ID e.g. `B1`, `F7`")
     p.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
     p.add_argument("--imgsz", type=int, default=128)
     p.add_argument("--backward", action="store_true")
@@ -80,7 +80,7 @@ def main() -> None:
     if args.imgsz % 32 != 0 or args.imgsz < 128:
         p.error("Use `--imgsz >= 128` divisible by 32.")
 
-    if not (HERE / "configs" / "B0.yaml").is_file():
+    if not (HERE / "configs" / "B0.yaml").is_file() or not (HERE / "configs" / "F8.yaml").is_file():
         build()
 
     local_w = REPO_ROOT / "weights" / "hrnetv2_w18-8cb57bb9.pth"
@@ -88,9 +88,20 @@ def main() -> None:
     if has_local_w:
         os.environ.setdefault("RTHRNET_PRETRAINED", str(local_w.resolve()))
 
+    arg_exp = str(args.exp).strip().lower()
+    if arg_exp == "all":
+        target_keys = list(EXP_SPECS.keys())
+    elif arg_exp == "16":
+        target_keys = list(ALL_16_EXPS)
+    elif arg_exp == "spatial":
+        target_keys = list(SPATIAL_EXPS)
+    elif arg_exp == "fgbg":
+        target_keys = list(FGBG_EXPS)
+    else:
+        target_keys = [resolve_exp_id(args.exp)]
+
     device = torch.device(args.device)
     use_amp = device.type == "cuda"
-    target_keys = list(NAMES.keys()) if args.exp == "all" else [args.exp]
 
     # Reference B0 prediction under fixed seed for PairedTrainer Epoch-0 equivalence check
     b0_cfg = yaml.safe_load((HERE / "configs" / "B0.yaml").read_text(encoding="utf-8"))
@@ -107,10 +118,12 @@ def main() -> None:
     del m_b0
 
     for key in target_keys:
+        group, run_name, _bb_cls, _variant, use_aux_sep = EXP_SPECS[key]
         d = yaml.safe_load((HERE / "configs" / f"{key}.yaml").read_text(encoding="utf-8"))
         if not has_local_w:
             d["backbone"][0][3][0] = False
 
+        patch_backbone_fgbg_aux_loss(False)
         torch.manual_seed(777)
         m = build_paired_spatial_model(d, nc=1, verbose=False).to(device)
         m.eval()
@@ -123,10 +136,12 @@ def main() -> None:
                 (2, c, args.imgsz // s, args.imgsz // s) for c, s in zip(exp_ch, (8, 16, 32))
             ], f"{key}: unexpected backbone output shapes {[tuple(t.shape) for t in out]}"
 
-            # Check exact SIPT / SPS invertibility at designated interfaces
             if key in ("B1", "B2", "B7", "B8"):
-                # Recompute Stage-3 P2 feature to verify exact bypass recovery
-                x_s = bb.sps(x_ref) if getattr(bb, "use_sps", False) else bb.relu(bb.bn2(bb.conv2(bb.relu(bb.bn1(bb.conv1(x_ref))))))
+                x_s = (
+                    bb.sps(x_ref)
+                    if getattr(bb, "use_sps", False)
+                    else bb.relu(bb.bn2(bb.conv2(bb.relu(bb.bn1(bb.conv1(x_ref))))))
+                )
                 x_s = bb.layer1(x_s)
                 f_s2 = bb.stage2([bb.transition1[0](x_s), bb.transition1[1](x_s)])
                 f_s3 = bb.stage3([f_s2[0], f_s2[1], bb.transition2[2](f_s2[1])])
@@ -145,15 +160,15 @@ def main() -> None:
             y = y[0] if isinstance(y, (tuple, list)) else y
             assert torch.isfinite(y).all(), f"{key}: non-finite forward predictions"
 
-            # Variants that don't replace Stem (`B0, B1, B2, B3, B5, B6, B8, B9`) must match B0 at Epoch 0!
-            if key not in ("B4", "B7"):
+            # Zero-init variants (`B0,B1,B2,B3,B5,B6,B8,B9` and `F1,F2,F3,F5,F6,F7,F8`) match B0 at Epoch 0
+            if key not in ("B4", "B7", "F4"):
                 max_init_diff = (y - y_b0).abs().max().item()
                 assert max_init_diff < 1e-5, f"{key}: PairedTrainer Epoch-0 output deviated from B0 by {max_init_diff:.2e}!"
 
         # Test `fuse()` BEFORE `.eval()` (simulating AutoBackend) + double `fuse()` idempotency
         f_train_mode = copy.deepcopy(m).train()
         f_train_mode.fuse(verbose=False)
-        f_train_mode.fuse(verbose=False)  # idempotency check
+        f_train_mode.fuse(verbose=False)
         del f_train_mode
 
         if args.backward:
@@ -165,16 +180,38 @@ def main() -> None:
                 "bboxes": torch.tensor([[0.4, 0.4, 0.12, 0.10], [0.6, 0.6, 0.08, 0.08]], dtype=torch.float32, device=device),
                 "batch_idx": torch.tensor([0, 1], dtype=torch.long, device=device),
             }
-            m.zero_grad(set_to_none=True)
-            with torch.amp.autocast("cuda" if use_amp else "cpu", enabled=use_amp):
-                loss, loss_items = m.loss(batch)
+
+            if use_aux_sep:
+                # Verify real `AuxHardBgSepLoss` turns non-zero loss_class delta on Ultralytics `bboxes` targets!
+                patch_backbone_fgbg_aux_loss(False)
+                torch.manual_seed(42)
+                with torch.amp.autocast("cuda" if use_amp else "cpu", enabled=use_amp):
+                    loss_off, _ = m.loss(batch)
+                patch_backbone_fgbg_aux_loss(True)
+                torch.manual_seed(42)
+                m.zero_grad(set_to_none=True)
+                with torch.amp.autocast("cuda" if use_amp else "cpu", enabled=use_amp):
+                    loss, loss_items = m.loss(batch)
+                aux_val = compute_fgbg_hard_sep_loss(
+                    m.model[0](batch["img"])[0],
+                    {"bboxes": batch["bboxes"], "gt_groups": [1, 1]},
+                )
+                assert aux_val.item() > 0.0, f"{key}: AuxHardBgSepLoss returned 0.0 on active foreground/background batch!"
+                assert (loss.sum() - loss_off.sum()).abs().item() > 1e-5, (
+                    f"{key}: patched AuxHardBgSepLoss did not alter total loss!"
+                )
+            else:
+                patch_backbone_fgbg_aux_loss(False)
+                m.zero_grad(set_to_none=True)
+                with torch.amp.autocast("cuda" if use_amp else "cpu", enabled=use_amp):
+                    loss, loss_items = m.loss(batch)
+
             total_loss = loss.sum()
             assert torch.isfinite(total_loss) and torch.isfinite(loss_items).all(), f"{key}: non-finite loss"
             total_loss.backward()
             grads = [v.grad for v in m.parameters() if v.grad is not None]
             assert grads and all(torch.isfinite(g).all() for g in grads), f"{key}: non-finite gradients"
 
-            # Verify gradients flow into newly added paths!
             if key in ("B1", "B2", "B3", "B7", "B8"):
                 p3_lat = m.model[13].conv.weight
                 assert p3_lat.grad is not None and p3_lat.grad[:, :72].abs().sum().item() > 0, (
@@ -188,7 +225,7 @@ def main() -> None:
                 ]
                 assert rep_grads and sum(rep_grads) > 0, f"{key}: PhaseRepDown auxiliary Haar branch received zero gradient!"
 
-        # Pre-fuse vs post-fuse equivalence (exact FP64 machine-precision check + FP32 relative check)
+        patch_backbone_fgbg_aux_loss(False)
         m.eval()
         f = copy.deepcopy(m).eval()
         f.fuse(verbose=False)
@@ -237,7 +274,7 @@ def main() -> None:
         deploy_p = sum(v.numel() for v in f.parameters()) / 1e6
         gf_str = f" | GFLOPs@640={compute_exact_gflops(f, 640):.2f}" if args.gflops else ""
         print(
-            f"  [PASS] {key}_{NAMES[key]:20s} | Train={train_p:6.3f}M -> Deploy={deploy_p:6.3f}M "
+            f"  [PASS] {key} ({run_name:32s}) | Train={train_p:6.3f}M -> Deploy={deploy_p:6.3f}M "
             f"| FP64_rel={fp64_rel_err:.2e} | FP32_rel={fp32_rel_err:.2e}{gf_str}",
             flush=True,
         )
@@ -247,7 +284,7 @@ def main() -> None:
         if device.type == "cuda":
             torch.cuda.empty_cache()
 
-    print(f"[ALL {len(target_keys)} EXP32_SPATIAL_BACKBONE MODELS PASSED REAL-REPO VERIFICATION]", flush=True)
+    print(f"[ALL {len(target_keys)} UNIFIED EXP32_SPATIAL_BACKBONE MODELS PASSED REAL-REPO VERIFICATION]", flush=True)
 
 
 if __name__ == "__main__":

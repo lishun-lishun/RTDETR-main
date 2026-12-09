@@ -143,12 +143,19 @@ class HRNetSpatialExp32(HRNetRepStarFast):
 
 def register_spatial_backbone() -> None:
     """
-    Non-invasively registers `HRNetSpatialExp32` into `ultralytics.nn.tasks` in memory
-    without modifying a single byte of `ultralytics/nn/tasks.py`.
+    Non-invasively registers `HRNetSpatialExp32` and `HRNetRepStarFastFGBG` into `ultralytics.nn.tasks`
+    in memory without modifying a single byte of `ultralytics/nn/tasks.py`.
     """
     import ultralytics.nn.tasks as tasks_mod
+    from .fgbg_backbone import HRNetRepStarFastFGBG
 
-    setattr(tasks_mod, "HRNetSpatialExp32", HRNetSpatialExp32)
+    custom_classes = {
+        "HRNetSpatialExp32": HRNetSpatialExp32,
+        "HRNetRepStarFastFGBG": HRNetRepStarFastFGBG,
+    }
+    for cls_name, cls_obj in custom_classes.items():
+        setattr(tasks_mod, cls_name, cls_obj)
+
     if getattr(tasks_mod, "_exp32_spatial_backbone_registered", False):
         return
 
@@ -160,9 +167,10 @@ def register_spatial_backbone() -> None:
         if bb_list and isinstance(bb_list[0], list) and len(bb_list[0]) >= 4:
             mod_name = bb_list[0][2]
             cls_name = mod_name if isinstance(mod_name, str) else getattr(mod_name, "__name__", "")
-            if cls_name == "HRNetSpatialExp32":
+            if cls_name in custom_classes:
+                target_cls = custom_classes[cls_name]
                 raw_args = list(bb_list[0][3])
-                bb_instance = HRNetSpatialExp32(*raw_args)
+                bb_instance = target_cls(*raw_args)
                 out_ch = list(bb_instance.out_channels)
 
                 class _ZeroCostChannelStub(nn.Module):
@@ -181,7 +189,7 @@ def register_spatial_backbone() -> None:
                 finally:
                     tasks_mod.HRNetRepStarFast = orig_hrnet_cls
 
-                full_type = f"{HRNetSpatialExp32.__module__}.{HRNetSpatialExp32.__name__}"
+                full_type = f"{target_cls.__module__}.{target_cls.__name__}"
                 bb_instance.np = sum(p.numel() for p in bb_instance.parameters())
                 bb_instance.i = 0
                 bb_instance.f = bb_list[0][0]

@@ -1,26 +1,226 @@
 {
   "neck_spec": "paper_native",
+  "loss_spec": "native_giou",
+  "save_root": "Final_Exp32_Backbone_All",
   "source_yaml": "RTDETR_Exp31_32_Ablation/configs/02_baseline_hrnet.yaml",
-  "all_experiments": {
-    "B0": "Native_Exp32",
-    "B1": "SIPT_Haar72",
-    "B2": "SIPT_Phase72",
-    "B3": "Learned108_Control",
-    "B4": "SPS_Stem",
-    "B5": "SPRD_Stem2",
-    "B6": "SPRD_P2P3_Fusion",
-    "B7": "SIPT_SPS",
-    "B8": "SIPT_SPRD",
-    "B9": "SPRD_Transition1"
-  },
-  "new_innovation_experiments": {
-    "B1": "B1_SIPT_Haar72",
-    "B2": "B2_SIPT_Phase72",
-    "B4": "B4_SPS_Stem",
-    "B5": "B5_SPRD_Stem2",
-    "B6": "B6_SPRD_P2P3_Fusion",
-    "B9": "B9_SPRD_Transition1",
-    "B7": "B7_SIPT_SPS",
-    "B8": "B8_SIPT_SPRD"
-  }
+  "spatial_experiments": [
+    "B1",
+    "B2",
+    "B4",
+    "B5",
+    "B6",
+    "B9",
+    "B7",
+    "B8"
+  ],
+  "fgbg_experiments": [
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8"
+  ],
+  "active_16_experiments": [
+    "B1",
+    "B2",
+    "B4",
+    "B5",
+    "B6",
+    "B9",
+    "B7",
+    "B8",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8"
+  ],
+  "experiments": [
+    {
+      "id": "B0",
+      "group": "ref",
+      "run_name": "00_Ref_Native_Exp32",
+      "backbone": "HRNetRepStarFast",
+      "variant": "Exp32_Baseline",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B0.yaml"
+    },
+    {
+      "id": "B3",
+      "group": "ref",
+      "run_name": "B3_Learned108_Control",
+      "backbone": "HRNetSpatialExp32",
+      "variant": "B3",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B3.yaml"
+    },
+    {
+      "id": "B1",
+      "group": "spatial",
+      "run_name": "01_Spatial_B1_SIPT_Haar72",
+      "backbone": "HRNetSpatialExp32",
+      "variant": "B1",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B1.yaml"
+    },
+    {
+      "id": "B2",
+      "group": "spatial",
+      "run_name": "02_Spatial_B2_SIPT_Phase72",
+      "backbone": "HRNetSpatialExp32",
+      "variant": "B2",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B2.yaml"
+    },
+    {
+      "id": "B4",
+      "group": "spatial",
+      "run_name": "03_Spatial_B4_SPS_Stem",
+      "backbone": "HRNetSpatialExp32",
+      "variant": "B4",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B4.yaml"
+    },
+    {
+      "id": "B5",
+      "group": "spatial",
+      "run_name": "04_Spatial_B5_SPRD_Stem2",
+      "backbone": "HRNetSpatialExp32",
+      "variant": "B5",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B5.yaml"
+    },
+    {
+      "id": "B6",
+      "group": "spatial",
+      "run_name": "05_Spatial_B6_SPRD_P2P3_Fusion",
+      "backbone": "HRNetSpatialExp32",
+      "variant": "B6",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B6.yaml"
+    },
+    {
+      "id": "B9",
+      "group": "spatial",
+      "run_name": "06_Spatial_B9_SPRD_Transition1",
+      "backbone": "HRNetSpatialExp32",
+      "variant": "B9",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B9.yaml"
+    },
+    {
+      "id": "B7",
+      "group": "spatial",
+      "run_name": "07_Spatial_B7_SIPT_SPS",
+      "backbone": "HRNetSpatialExp32",
+      "variant": "B7",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B7.yaml"
+    },
+    {
+      "id": "B8",
+      "group": "spatial",
+      "run_name": "08_Spatial_B8_SIPT_SPRD",
+      "backbone": "HRNetSpatialExp32",
+      "variant": "B8",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/B8.yaml"
+    },
+    {
+      "id": "F1",
+      "group": "fgbg",
+      "run_name": "09_FGBG_B1_SemGateHaarFold",
+      "backbone": "HRNetRepStarFastFGBG",
+      "variant": "B1_SemGateHaarFold",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/F1.yaml"
+    },
+    {
+      "id": "F2",
+      "group": "fgbg",
+      "run_name": "10_FGBG_B2_LocalSingularityHaar",
+      "backbone": "HRNetRepStarFastFGBG",
+      "variant": "B2_LocalSingularityHaar",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/F2.yaml"
+    },
+    {
+      "id": "F3",
+      "group": "fgbg",
+      "run_name": "11_FGBG_B3_CenterSurroundHR",
+      "backbone": "HRNetRepStarFastFGBG",
+      "variant": "B3_CenterSurroundHR",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/F3.yaml"
+    },
+    {
+      "id": "F4",
+      "group": "fgbg",
+      "run_name": "12_FGBG_B4_TopDownSemSuppress",
+      "backbone": "HRNetRepStarFastFGBG",
+      "variant": "B4_TopDownSemSuppress",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/F4.yaml"
+    },
+    {
+      "id": "F5",
+      "group": "fgbg",
+      "run_name": "13_FGBG_B5_BgPrototypeSub",
+      "backbone": "HRNetRepStarFastFGBG",
+      "variant": "B5_BgPrototypeSub",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/F5.yaml"
+    },
+    {
+      "id": "F6",
+      "group": "fgbg",
+      "run_name": "14_FGBG_B6_FreqOrientFilter",
+      "backbone": "HRNetRepStarFastFGBG",
+      "variant": "B6_FreqOrientFilter",
+      "use_aux_sep": false,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/F6.yaml"
+    },
+    {
+      "id": "F7",
+      "group": "fgbg",
+      "run_name": "15_FGBG_B7_AuxHardBgSepLoss",
+      "backbone": "HRNetRepStarFastFGBG",
+      "variant": "B7_AuxHardBgSepLoss",
+      "use_aux_sep": true,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/F7.yaml"
+    },
+    {
+      "id": "F8",
+      "group": "fgbg",
+      "run_name": "16_FGBG_B8_UnifiedFGBG_Full",
+      "backbone": "HRNetRepStarFastFGBG",
+      "variant": "B8_UnifiedFGBG_Full",
+      "use_aux_sep": true,
+      "use_inner_nwd": false,
+      "yaml": "Exp32_Spatial_Backbone/configs/F8.yaml"
+    }
+  ]
 }

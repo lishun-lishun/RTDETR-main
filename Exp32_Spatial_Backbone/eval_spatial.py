@@ -5,7 +5,7 @@ Idle Single-GPU Unified Evaluation for `Exp32_Spatial_Backbone` (`split=test`, `
   - Outputs standard 11-column metrics (`Params (M) | GFLOPs | P | R | F1 | mAP50 | mAP75 | mAP50:95 | FP16 b16 | FP32 b1`),
     gain comparison table, and IoU `AP50 -> AP95` per-threshold breakdown.
   - Saves `summary_11cols.tsv`, `summary_detailed.csv`, `summary.json`, and `summary_report.md` under
-    `Final_Exp32_Spatial_Backbone/DUT-Anti-UAV/_eval_summary/`.
+    `Final_Exp32_Backbone_All/DUT-Anti-UAV/_eval_summary/`.
 """
 
 from __future__ import annotations
@@ -40,23 +40,12 @@ import numpy as np
 import torch
 
 import Exp32_Spatial_Backbone  # noqa: F401
-from prepare_configs import NAMES
+from prepare_configs import ALL_16_EXPS, EXP_SPECS
 from RTDETR_Exp31_32_Ablation.train_8exp import resolve_abs_dataset_yaml
 from ultralytics import RTDETR
 from ultralytics.utils.torch_utils import get_flops
 
-ORDERED_RUNS = [
-    "B0_Native_Exp32",
-    "B1_SIPT_Haar72",
-    "B2_SIPT_Phase72",
-    "B3_Learned108_Control",
-    "B4_SPS_Stem",
-    "B5_SPRD_Stem2",
-    "B6_SPRD_P2P3_Fusion",
-    "B9_SPRD_Transition1",
-    "B7_SIPT_SPS",
-    "B8_SIPT_SPRD",
-]
+ORDERED_RUNS = [EXP_SPECS["B0"][1], *(EXP_SPECS[k][1] for k in ALL_16_EXPS), EXP_SPECS["B3"][1]]
 
 
 def compute_exact_gflops(model: torch.nn.Module, imgsz: int = 640) -> float:
@@ -189,7 +178,7 @@ def format_delta_table(results: list[dict], base_idx: int) -> str:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--dataset", type=str, default="DUT-Anti-UAV")
-    p.add_argument("--base-dir", type=str, default="Final_Exp32_Spatial_Backbone/DUT-Anti-UAV")
+    p.add_argument("--base-dir", type=str, default="Final_Exp32_Backbone_All/DUT-Anti-UAV")
     p.add_argument(
         "--ref-dir",
         type=str,
