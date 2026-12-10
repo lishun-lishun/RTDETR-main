@@ -24,8 +24,9 @@ HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
 os.environ.setdefault("YOLO_CONFIG_DIR", str(REPO_ROOT / ".yolo"))
 os.environ.setdefault("MPLCONFIGDIR", str(REPO_ROOT / ".yolo"))
+# Direct script launches must resolve this checkout before any installed Ultralytics.
+sys.path[:0] = [str(HERE), str(REPO_ROOT)]
 for _fb in (
-    str(REPO_ROOT),
     str(REPO_ROOT / ".pypkg"),
     r"E:\envs\my_env\Lib\site-packages",
     r"E:\envs\isaaclab\Lib\site-packages",
@@ -33,8 +34,6 @@ for _fb in (
 ):
     if os.path.isdir(_fb) and _fb not in sys.path:
         sys.path.append(_fb)
-if str(HERE) not in sys.path:
-    sys.path.insert(0, str(HERE))
 
 import numpy as np
 import torch
