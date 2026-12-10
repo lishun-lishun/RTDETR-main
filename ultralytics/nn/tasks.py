@@ -953,6 +953,10 @@ from RTDETR_Neck_Rebuild.modules import (NRFeature, NativePreservingFusion, Conf
     DetailSemanticPyramid, LiftingPyramid)
 # <<< NECK_REBUILD_END <<<
 
+# >>> EXP32_DEMAND_FUSION >>>
+from ultralytics.nn.modules.exp32_demand import HRNetDemandExp32
+# <<< EXP32_DEMAND_FUSION <<<
+
 def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, input_channels(3)
     """Parse a YOLO model.yaml dictionary into a PyTorch model."""
     import ast
@@ -1219,7 +1223,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         # <<< [UAV_PAPER_INNOVATIONS_END] <<<
         # >>> [RTHRNET_W18_BEGIN] >>>
         # >>> [EXP28_PLUS_BEGIN] >>>
-        elif m in (HRNetRepStarFast, BandRepStarFast):
+        elif m in (HRNetRepStarFast, BandRepStarFast, HRNetDemandExp32):
             m_ = m(*args)
             c2 = list(m_.out_channels)
             t = str(m)[8:-2].replace("__main__.", "")

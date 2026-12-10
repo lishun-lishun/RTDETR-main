@@ -1,0 +1,278 @@
+{
+  "neck": "slim_exp32",
+  "loss": "native_giou",
+  "source": "RTDETR_Exp31_32_Ablation/configs/04_imp1_exp32_hrnetrepstarfast.yaml",
+  "source_sha256": "ee6ed53b0a16e8afce200af041cec4c4da6b482efc5bf21a3819d7201fdf461c",
+  "experiments": {
+    "R0": {
+      "name": "Native Exp32",
+      "stage3": null,
+      "stage4": null,
+      "sha256": "ee6ed53b0a16e8afce200af041cec4c4da6b482efc5bf21a3819d7201fdf461c"
+    },
+    "R1": {
+      "name": "Stage3 late",
+      "stage3": {
+        "kind": "fixed",
+        "schedule": [
+          3
+        ]
+      },
+      "stage4": null,
+      "sha256": "259399a3131c8b7dd2574650b444cc06476a51299772db78f940e0c91262c942"
+    },
+    "R2": {
+      "name": "Stage3 half",
+      "stage3": {
+        "kind": "fixed",
+        "schedule": [
+          1,
+          3
+        ]
+      },
+      "stage4": null,
+      "sha256": "c27a87ab154f4f20ea30df243b5bd04e3b2c54b21977be959bb07652acf93d0d"
+    },
+    "R3": {
+      "name": "Stage4 late",
+      "stage3": null,
+      "stage4": {
+        "kind": "fixed",
+        "schedule": [
+          1
+        ]
+      },
+      "sha256": "e8d1a21603642870fcce4111683c144478322cfc4551b8a274021dbd4590aa47"
+    },
+    "R4": {
+      "name": "Minimal fusion",
+      "stage3": {
+        "kind": "fixed",
+        "schedule": [
+          3
+        ]
+      },
+      "stage4": {
+        "kind": "fixed",
+        "schedule": [
+          1
+        ]
+      },
+      "sha256": "18e2d970f2cbaf17af9aac72e947eafcd81898008b335ab027645f65098b59de"
+    },
+    "R5": {
+      "name": "No HR fusion in Stage3/4",
+      "stage3": {
+        "kind": "fixed",
+        "schedule": []
+      },
+      "stage4": {
+        "kind": "fixed",
+        "schedule": []
+      },
+      "sha256": "c18e8859e01ed4000b94246fa28d77f03a83ae4cabb024ac7ed9ac7878e1d799"
+    },
+    "R6": {
+      "name": "Half and late",
+      "stage3": {
+        "kind": "fixed",
+        "schedule": [
+          1,
+          3
+        ]
+      },
+      "stage4": {
+        "kind": "fixed",
+        "schedule": [
+          1
+        ]
+      },
+      "sha256": "0baad2fdd1a4f554c7d1089935ecec12529763a0623c005f72728092c8221978"
+    },
+    "D1": {
+      "name": "Bank static mean",
+      "stage3": {
+        "kind": "bank",
+        "schedule": [
+          3
+        ],
+        "mode": "mean"
+      },
+      "stage4": {
+        "kind": "bank",
+        "schedule": [
+          1
+        ],
+        "mode": "mean"
+      },
+      "sha256": "0473e5f5a88d323c92e4aad03167247c86c77e6a9946143e83b5c67a070d0678"
+    },
+    "D2": {
+      "name": "Bank query",
+      "stage3": {
+        "kind": "bank",
+        "schedule": [
+          3
+        ],
+        "mode": "query"
+      },
+      "stage4": {
+        "kind": "bank",
+        "schedule": [
+          1
+        ],
+        "mode": "query"
+      },
+      "sha256": "5f0ed7f6a284901f0a8aaf16d37d129a9a1c0b7bb7d31340a081c1c4b5edc8a0"
+    },
+    "D3": {
+      "name": "Bank query + null",
+      "stage3": {
+        "kind": "bank",
+        "schedule": [
+          3
+        ],
+        "mode": "null"
+      },
+      "stage4": {
+        "kind": "bank",
+        "schedule": [
+          1
+        ],
+        "mode": "null"
+      },
+      "sha256": "3cf551b448d9f8449e7cbea2eaac4232282fe773a4b3657d8c9daaab8892e606"
+    },
+    "D4": {
+      "name": "Bank two reads + null",
+      "stage3": {
+        "kind": "bank",
+        "schedule": [
+          1,
+          3
+        ],
+        "mode": "null"
+      },
+      "stage4": {
+        "kind": "bank",
+        "schedule": [
+          1
+        ],
+        "mode": "null"
+      },
+      "sha256": "2c68e8c3f2dd377bece75e3432e811cc537cc3405dd105ffec81917195ab25ab"
+    },
+    "D5": {
+      "name": "Bank Stage3 only",
+      "stage3": {
+        "kind": "bank",
+        "schedule": [
+          3
+        ],
+        "mode": "null"
+      },
+      "stage4": null,
+      "sha256": "50a2a3fb004496fa289218713f6d822332b68969b365d71bbcc417d8f4020f9a"
+    },
+    "L1": {
+      "name": "Route half budget",
+      "stage3": {
+        "kind": "route",
+        "budget": 8
+      },
+      "stage4": {
+        "kind": "route",
+        "budget": 4
+      },
+      "sha256": "afa94918302c24789f79f021f8948fc23957891440ea2322cea0a5ab6f00ca41"
+    },
+    "L2": {
+      "name": "Route half cost-aware",
+      "stage3": {
+        "kind": "route",
+        "budget": 8,
+        "cost_weight": 0.02
+      },
+      "stage4": {
+        "kind": "route",
+        "budget": 4,
+        "cost_weight": 0.02
+      },
+      "sha256": "bdfda8a1a5388bed7846aed0021763804853dd631133a8aec2bbb128894917d4"
+    },
+    "L3": {
+      "name": "Route tight cost-aware",
+      "stage3": {
+        "kind": "route",
+        "budget": 4,
+        "cost_weight": 0.02
+      },
+      "stage4": {
+        "kind": "route",
+        "budget": 2,
+        "cost_weight": 0.02
+      },
+      "sha256": "8dc0807364a357663f1992365ac7347a1dcc1f3799a48ae1d41473383879e9b5"
+    },
+    "C1": {
+      "name": "Shared bank full refresh",
+      "stage3": {
+        "kind": "full"
+      },
+      "stage4": {
+        "kind": "full"
+      },
+      "sha256": "d40067883914eab8287209468173650fa65232a41cd28e381dcf63723765d0a2"
+    },
+    "C2": {
+      "name": "Shared bank periodic hold",
+      "stage3": {
+        "kind": "hold",
+        "refresh": [
+          0,
+          2
+        ]
+      },
+      "stage4": {
+        "kind": "hold",
+        "refresh": [
+          0
+        ]
+      },
+      "sha256": "bca48df8262bc722b5847f123fc5f78fb87219d71ee5d92b6a697abb39300ce6"
+    },
+    "C3": {
+      "name": "Shared bank low-rank delta",
+      "stage3": {
+        "kind": "delta",
+        "refresh": [
+          0,
+          2
+        ]
+      },
+      "stage4": {
+        "kind": "delta",
+        "refresh": [
+          0
+        ]
+      },
+      "sha256": "bc3157f7dbf8b73d2408c1721e21080889eda8f538770c5990fdcad3b6cbac61"
+    },
+    "C4": {
+      "name": "Shared bank delta no mid refresh",
+      "stage3": {
+        "kind": "delta",
+        "refresh": [
+          0
+        ]
+      },
+      "stage4": {
+        "kind": "delta",
+        "refresh": [
+          0
+        ]
+      },
+      "sha256": "20e5eedb59d74e26b899a686b226b9b89b533d380c1aa91d25be19856045b52b"
+    }
+  }
+}
