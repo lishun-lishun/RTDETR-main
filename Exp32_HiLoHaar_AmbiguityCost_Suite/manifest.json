@@ -1,0 +1,22 @@
+{
+  "experiments": [
+    {
+      "name": "09_Full_Exp32_HiLoHaar_AmbiguityCost",
+      "yaml": "Exp32_HiLoHaar_AmbiguityCost_Suite\\configs\\09_Full_Exp32_HiLoHaar_AmbiguityCost.yaml",
+      "source_yaml": "Exp32_Original_8Exp_Suite\\configs\\06_Imp1_Imp2_Exp32_HiLoHaar.yaml",
+      "imp3_v3": "ambiguity_cost"
+    },
+    {
+      "name": "07b_Imp1_Imp3_Exp32_AmbiguityCost",
+      "yaml": "Exp32_HiLoHaar_AmbiguityCost_Suite\\configs\\07b_Imp1_Imp3_Exp32_AmbiguityCost.yaml",
+      "source_yaml": "Exp32_Original_8Exp_Suite\\configs\\03_Imp1_Exp32_Backbone.yaml",
+      "imp3_v3": "ambiguity_cost"
+    },
+    {
+      "name": "05b_Imp3_HRNet_AmbiguityCost",
+      "yaml": "Exp32_HiLoHaar_AmbiguityCost_Suite\\configs\\05b_Imp3_HRNet_AmbiguityCost.yaml",
+      "source_yaml": "Exp32_Original_8Exp_Suite\\configs\\02_Baseline_HRNet.yaml",
+      "imp3_v3": "ambiguity_cost"
+    }
+  ]
+}
