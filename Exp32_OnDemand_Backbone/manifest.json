@@ -1,0 +1,72 @@
+{
+  "neck_spec": "paper_native",
+  "loss_spec": "native_giou",
+  "save_root": "Final_Exp32_OnDemand_Backbone",
+  "source_yaml": "RTDETR_Exp31_32_Ablation/configs/02_baseline_hrnet.yaml",
+  "active_experiments": [
+    "OD1",
+    "OD2",
+    "OD3",
+    "OD4",
+    "OD5",
+    "OD6"
+  ],
+  "experiments": [
+    {
+      "id": "OD0",
+      "run_name": "00_Ref_Exp32_Baseline",
+      "backbone": "HRNetRepStarFast",
+      "variant": "Exp32_Baseline",
+      "description": "Reference HRNetRepStarFast (26 cross-scale edges across Stage 2-4)",
+      "yaml": "Exp32_OnDemand_Backbone/configs/OD0.yaml"
+    },
+    {
+      "id": "OD1",
+      "run_name": "01_OD1_ZeroEdge_Control",
+      "backbone": "HRNetOnDemandExp32",
+      "variant": "OD1",
+      "description": "Ablation control: remove 16 intra-stage fusion edges in Stage 3 & 4 (stage-end fusion only)",
+      "yaml": "Exp32_OnDemand_Backbone/configs/OD1.yaml"
+    },
+    {
+      "id": "OD2",
+      "run_name": "02_OD2_ODBus_ChannelHub",
+      "backbone": "HRNetOnDemandExp32",
+      "variant": "OD2",
+      "description": "Innovation A (OD-Bus): 0 pairwise Stage-3/4 edges + 2 stage-boundary On-Demand Latent Feature Buses",
+      "yaml": "Exp32_OnDemand_Backbone/configs/OD2.yaml"
+    },
+    {
+      "id": "OD3",
+      "run_name": "03_OD3_ODMemory_EarlyExitP2",
+      "backbone": "HRNetOnDemandExp32",
+      "variant": "OD3",
+      "description": "Innovation B (OD-Memory): Early-exit Stage-2 P2 Detail Memory Bank + Spatial On-Demand Dual Fetcher",
+      "yaml": "Exp32_OnDemand_Backbone/configs/OD3.yaml"
+    },
+    {
+      "id": "OD4",
+      "run_name": "04_OD4_ODPruneRep_SparseGate",
+      "backbone": "HRNetOnDemandExp32",
+      "variant": "OD4",
+      "description": "Innovation C (OD-PruneRep): Self-scoring stretched hard-sigmoid edge gates + physical zero-edge deploy pruning",
+      "yaml": "Exp32_OnDemand_Backbone/configs/OD4.yaml"
+    },
+    {
+      "id": "OD5",
+      "run_name": "05_OD5_Unified_OD_HRNet",
+      "backbone": "HRNetOnDemandExp32",
+      "variant": "OD5",
+      "description": "Combined A + B (OD-HRNet): Early-exit P2 Detail Memory + Spatial Dual Fetcher + Stage-3/4 OD-Bus",
+      "yaml": "Exp32_OnDemand_Backbone/configs/OD5.yaml"
+    },
+    {
+      "id": "OD6",
+      "run_name": "06_OD6_Turbo_OD_HRNet",
+      "backbone": "HRNetOnDemandExp32",
+      "variant": "OD6",
+      "description": "Ultra-Fast A + B + LiteStage1 (OD-HRNet-Turbo): OD5 + 2-block pretrained Layer1 (160x160 bottleneck halved)",
+      "yaml": "Exp32_OnDemand_Backbone/configs/OD6.yaml"
+    }
+  ]
+}
