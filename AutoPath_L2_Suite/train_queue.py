@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Multi-GPU non-DDP queue launcher for AutoPath-L2 (`01_AutoPathL2_Exp32` & `02_AutoPathL2_HRNet`)."""
+"""Multi-GPU non-DDP queue launcher for AutoPath-L2 V1 (01, 02) & V2 (03, 04)."""
 import argparse
 import os
 import subprocess
@@ -10,23 +10,29 @@ from pathlib import Path
 SUITE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SUITE_DIR.parent
 
-EXPS = [
-    "01_AutoPathL2_Exp32",
-    "02_AutoPathL2_HRNet",
-]
+V1_EXPS = ["01_AutoPathL2_Exp32", "02_AutoPathL2_HRNet"]
+V2_EXPS = ["03_AutoPathL2V2_Exp32", "04_AutoPathL2V2_HRNet"]
+ALL_EXPS = V1_EXPS + V2_EXPS
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--gpus", type=str, required=True, help="Comma-separated idle GPU IDs, e.g. '0,1' or '0'.")
+    p.add_argument("--gpus", type=str, required=True, help="Comma-separated idle GPU IDs, e.g. '0,1,2,3' or '0,1'.")
     p.add_argument("--data", type=str, default="dataset/DUT-Anti-UAV.yaml")
     p.add_argument("--project", type=str, default="Final_AutoPath_L2/DUT-Anti-UAV")
-    p.add_argument("--only", type=str, default="all", help="'all' or comma-separated exp names.")
+    p.add_argument("--only", type=str, default="all", help="'all' (01..04), 'v1' (01,02), 'v2' (03,04), or comma-separated exp names.")
     p.add_argument("--execute", action="store_true", help="Actually launch training (without this flag, dry-run).")
     args = p.parse_args()
 
     gpus = [g.strip() for g in args.gpus.split(",") if g.strip()]
-    selected = list(EXPS) if args.only == "all" else [x.strip() for x in args.only.split(",") if x.strip()]
+    if args.only == "all":
+        selected = list(ALL_EXPS)
+    elif args.only == "v1":
+        selected = list(V1_EXPS)
+    elif args.only == "v2":
+        selected = list(V2_EXPS)
+    else:
+        selected = [x.strip() for x in args.only.split(",") if x.strip()]
 
     out_root = (REPO_ROOT / args.project).resolve()
     out_root.mkdir(parents=True, exist_ok=True)
@@ -40,7 +46,7 @@ def main():
         return
 
     queue = list(selected)
-    running = {}  # gpu -> (exp, proc, log_fh)
+    running = {}
 
     try:
         while queue or running:

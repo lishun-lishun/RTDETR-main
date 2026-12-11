@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Idempotent non-invasive registration of AutoPathExp32 & AutoPathHRNet into Ultralytics.
+"""Idempotent non-invasive registration of AutoPath V1 & V2 backbones into Ultralytics.
 
+Registers: AutoPathExp32, AutoPathHRNet (V1) and AutoPathV2Exp32, AutoPathV2HRNet (V2).
 After running `python AutoPath_L2_Suite/install.py --apply`, ANY standard Ultralytics
 script (`RTDETR("best.pt")` -> `model.fuse()` / `model.val()`) automatically loads,
 physically prunes inactive nodes & paths, fuses Conv+BN, and accelerates directly.
@@ -15,45 +16,46 @@ TASKS_PY = ROOT / "ultralytics" / "nn" / "tasks.py"
 BRIDGE_PY = ROOT / "ultralytics" / "nn" / "modules" / "autopath_l2.py"
 
 BRIDGE_CONTENT = (
-    '"""Thin re-export bridge for AutoPath_L2_Suite backbones."""\n'
-    "from AutoPath_L2_Suite.autopath_ops import AutoPathExp32, AutoPathHRNet\n\n"
-    '__all__ = ["AutoPathExp32", "AutoPathHRNet"]\n'
+    '"""Thin re-export bridge for AutoPath_L2_Suite (V1 + V2) backbones."""\n'
+    "from AutoPath_L2_Suite.autopath_ops import AutoPathExp32, AutoPathHRNet\n"
+    "from AutoPath_L2_Suite.autopath_v2_ops import AutoPathV2Exp32, AutoPathV2HRNet\n\n"
+    '__all__ = ["AutoPathExp32", "AutoPathHRNet", "AutoPathV2Exp32", "AutoPathV2HRNet"]\n'
 )
 
 IMPORT_MARK = (
     "# >>> AUTOPATH_L2_SUITE >>>\n"
-    "from ultralytics.nn.modules.autopath_l2 import AutoPathExp32, AutoPathHRNet\n"
+    "from ultralytics.nn.modules.autopath_l2 import AutoPathExp32, AutoPathHRNet, AutoPathV2Exp32, AutoPathV2HRNet\n"
     "# <<< AUTOPATH_L2_SUITE <<<\n\n"
 )
 
+OLD_IMPORT_RE = re.compile(r"# >>> AUTOPATH_L2_SUITE >>>.*?# <<< AUTOPATH_L2_SUITE <<<\n+", re.DOTALL)
+TUPLE_CLEAN_RE = re.compile(r",\s*AutoPath(?:V2)?(?:Exp32|HRNet)")
+
 ANCHOR_PATTERN = re.compile(r"elif m in \(HRNetRepStarFast[^\n\)]*\):")
-NEW_TUPLE_SUFFIX = ", AutoPathExp32, AutoPathHRNet):"
+NEW_TUPLE_SUFFIX = ", AutoPathExp32, AutoPathHRNet, AutoPathV2Exp32, AutoPathV2HRNet):"
 
 
 def patch_tasks(src: str, undo: bool = False) -> str:
+    # First normalize by stripping any previous AutoPath registration cleanly
+    cleaned = OLD_IMPORT_RE.sub("", src)
+    cleaned = TUPLE_CLEAN_RE.sub("", cleaned)
+
     if undo:
-        out = src
-        if IMPORT_MARK in out:
-            out = out.replace(IMPORT_MARK, "", 1)
-        out = out.replace(NEW_TUPLE_SUFFIX, "):", 1)
-        ast.parse(out)
-        return out
+        ast.parse(cleaned)
+        return cleaned
 
-    if IMPORT_MARK in src and "AutoPathExp32" in src and "AutoPathHRNet" in src:
-        return src
-
-    match = ANCHOR_PATTERN.search(src)
+    match = ANCHOR_PATTERN.search(cleaned)
     if match is None:
         raise RuntimeError(
             "Could not find expected HRNetRepStarFast parser anchor in ultralytics/nn/tasks.py. "
             "No file was modified."
         )
     anchor = match.group(0)
-    if src.count("\ndef parse_model(") != 1:
+    if cleaned.count("\ndef parse_model(") != 1:
         raise RuntimeError("Unexpected parse_model layout in ultralytics/nn/tasks.py.")
 
     new_line = anchor[:-2] + NEW_TUPLE_SUFFIX
-    out = src.replace("\ndef parse_model(", "\n" + IMPORT_MARK + "def parse_model(", 1)
+    out = cleaned.replace("\ndef parse_model(", "\n" + IMPORT_MARK + "def parse_model(", 1)
     out = out.replace(anchor, new_line, 1)
     ast.parse(out)
     return out
@@ -89,7 +91,7 @@ def main():
             tmp = TASKS_PY.with_suffix(".autopath.tmp")
             tmp.write_text(out, encoding="utf-8")
             tmp.replace(TASKS_PY)
-        print("[OK] Registered AutoPathExp32 and AutoPathHRNet in ultralytics/nn/tasks.py.")
+        print("[OK] Registered AutoPathExp32, AutoPathHRNet, AutoPathV2Exp32, AutoPathV2HRNet.")
     else:
         print("Dry-run; add --apply to write.")
 

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Standard single-GPU evaluation & paired pure-FP16 CUDA-event benchmark for AutoPath-L2.
+"""Standard single-GPU evaluation & paired pure-FP16 CUDA-event benchmark for AutoPath-L2 (V1 + V2).
 
-Demonstrates zero-custom-deploy acceleration: loads `best.pt` directly with standard
-`RTDETR(weights)` -> `model.fuse()`, which automatically prunes inactive nodes & paths,
-fuses Conv+BN, evaluates `DUT-Anti-UAV test`, and benchmarks pure FP32 b1 / FP16 b1 / FP16 b16
-side-by-side against original `03_Imp1_Exp32_Backbone` and `02_Baseline_HRNet` (if present).
+Compares all completed models among:
+  - 03_Imp1_Exp32_Backbone (original Exp32 ref, if present)
+  - 02_Baseline_HRNet (original HRNet ref, if present)
+  - 01_AutoPathL2_Exp32 (V1)
+  - 02_AutoPathL2_HRNet (V1)
+  - 03_AutoPathL2V2_Exp32 (V2)
+  - 04_AutoPathL2V2_HRNet (V2)
 """
 import argparse
 import copy
@@ -29,7 +32,7 @@ if str(REPO_ROOT) not in sys.path:
 os.chdir(REPO_ROOT)
 
 import ultralytics.nn.tasks  # noqa: F401
-from AutoPath_L2_Suite.autopath_ops import collect_autopath_stats, register_autopath_backbones
+from AutoPath_L2_Suite import collect_autopath_stats, collect_autopath_v2_stats, register_autopath_backbones
 
 
 def parse_results_csv(run_dir: Path) -> dict:
@@ -94,7 +97,7 @@ def build_abs_eval_yaml(run_dir: Path, out_dir: Path, override_data: str = None)
 
 
 @torch.inference_mode()
-def time_cuda_events(nn_model, device, dtype, batch, imgsz=640, warmup=30, iters=100):
+def time_cuda_events(nn_model, device, dtype, batch, imgsz=640, warmup=30, iters=80):
     m = copy.deepcopy(nn_model).to(device, dtype=dtype).eval()
     x = torch.randn(batch, 3, imgsz, imgsz, device=device, dtype=dtype)
     for _ in range(warmup):
@@ -139,12 +142,12 @@ def print_delta(results: list, ref_name: str, tag: str):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--base-dir", type=str, default="Final_AutoPath_L2/DUT-Anti-UAV")
-    p.add_argument("--orig-dir", type=str, default="Final_Exp32_Original_Ablation/DUT-Anti-UAV", help="Optional original ablation dir for direct paired baseline comparison.")
+    p.add_argument("--orig-dir", type=str, default="Final_Exp32_Original_Ablation/DUT-Anti-UAV")
     p.add_argument("--data", type=str, default=None)
     p.add_argument("--split", type=str, default="test", choices=["test", "val"])
     p.add_argument("--imgsz", type=int, default=640)
     p.add_argument("--batch", type=int, default=8)
-    p.add_argument("--no-refs", action="store_true", help="Skip baseline reference models.")
+    p.add_argument("--no-refs", action="store_true")
     args = p.parse_args()
 
     register_autopath_backbones()
@@ -162,7 +165,7 @@ def main():
         for ref_name in ("03_Imp1_Exp32_Backbone", "02_Baseline_HRNet"):
             if (orig_dir / ref_name / "weights" / "best.pt").is_file():
                 targets.append((ref_name, orig_dir / ref_name))
-    for name in ("01_AutoPathL2_Exp32", "02_AutoPathL2_HRNet"):
+    for name in ("01_AutoPathL2_Exp32", "02_AutoPathL2_HRNet", "03_AutoPathL2V2_Exp32", "04_AutoPathL2V2_HRNet"):
         if (base_dir / name / "weights" / "best.pt").is_file():
             targets.append((name, base_dir / name))
 
@@ -177,9 +180,9 @@ def main():
         ey = build_abs_eval_yaml(run_dir, out_dir, args.data)
         print(f"\n[EVAL] {name} | {w}")
         model = RTDETR(str(w))
-        # Direct standard fuse() -> automatically prunes dead nodes & paths and fuses Conv+BN
         model.model.fuse().eval()
-        topo = collect_autopath_stats(model.model)
+        is_v2 = any(getattr(m, "autopath_v2", False) for m in model.model.modules())
+        topo = collect_autopath_v2_stats(model.model) if is_v2 else collect_autopath_stats(model.model)
         params_m = sum(x.numel() for x in model.model.parameters()) / 1e6
         layers = len(list(model.model.modules()))
         gflops = float(get_flops(copy.deepcopy(model.model).cpu().float(), imgsz=args.imgsz))
@@ -211,7 +214,6 @@ def main():
         if dev.type == "cuda":
             torch.cuda.empty_cache()
 
-    # Paired pure-FP16 & FP32 CUDA-event timing (alternating order, 3 repeats -> median)
     if dev.type == "cuda":
         for dtype, bs, key in ((torch.float32, 1, "fp32_b1"), (torch.float16, 1, "fp16_b1"), (torch.float16, 16, "fp16_b16")):
             meds = [[] for _ in fused_models]

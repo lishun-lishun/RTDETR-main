@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate YAML configs for AutoPath-L2 (Exp32 & HRNet) with 100% matched Neck/Head,
-and optionally run full --smoke verification (gradients + simulated physical pruning + fuse).
+"""Generate YAML configs for AutoPath-L2 V1 (01, 02) & V2 (03, 04) with 100% matched Neck/Head,
+and optionally run full --smoke verification (gradients + LUT + simulated pruning + fuse + roundtrip).
 """
 import argparse
 import copy
@@ -9,7 +9,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-import torch
 import yaml
 
 SUITE_DIR = Path(__file__).resolve().parent
@@ -20,36 +19,47 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 os.chdir(REPO_ROOT)
 
-import ultralytics.nn.tasks  # noqa: F401
-from AutoPath_L2_Suite.autopath_ops import (
-    AutoNodeBlock,
-    AutoPathHRModule,
-    collect_autopath_stats,
-    compute_autopath_loss,
-    register_autopath_backbones,
-)
+EXP32_SRCS = [
+    "Exp32_Original_8Exp_Suite/configs/03_Imp1_Exp32_Backbone.yaml",
+    "Exp32_Demand_Fusion/snapshots/slim_exp32.yaml",
+    "RTDETR_Exp31_32_Ablation/configs/04_imp1_exp32_hrnetrepstarfast.yaml",
+]
+HRNET_SRCS = [
+    "Exp32_Original_8Exp_Suite/configs/02_Baseline_HRNet.yaml",
+    "RTDETR_Exp31_32_Ablation/configs/02_baseline_hrnet.yaml",
+    "RTDETR_NewBackbone_Suite/configs/02_Baseline_HRNet.yaml",
+]
 
 SPECS = [
     {
         "name": "01_AutoPathL2_Exp32",
-        "src_candidates": [
-            "Exp32_Original_8Exp_Suite/configs/03_Imp1_Exp32_Backbone.yaml",
-            "Exp32_Demand_Fusion/snapshots/slim_exp32.yaml",
-            "RTDETR_Exp31_32_Ablation/configs/04_imp1_exp32_hrnetrepstarfast.yaml",
-        ],
+        "version": "v1",
+        "src_candidates": EXP32_SRCS,
         "backbone_cls": "AutoPathExp32",
         # [pretrained, target_cost_ratio, lambda_target, lambda_l1, init_logit]
         "backbone_args": [True, 0.68, 0.35, 0.015, 1.2],
     },
     {
         "name": "02_AutoPathL2_HRNet",
-        "src_candidates": [
-            "Exp32_Original_8Exp_Suite/configs/02_Baseline_HRNet.yaml",
-            "RTDETR_Exp31_32_Ablation/configs/02_baseline_hrnet.yaml",
-            "RTDETR_NewBackbone_Suite/configs/02_Baseline_HRNet.yaml",
-        ],
+        "version": "v1",
+        "src_candidates": HRNET_SRCS,
         "backbone_cls": "AutoPathHRNet",
         "backbone_args": [True, 0.58, 0.35, 0.015, 1.2],
+    },
+    {
+        "name": "03_AutoPathL2V2_Exp32",
+        "version": "v2",
+        "src_candidates": EXP32_SRCS,
+        "backbone_cls": "AutoPathV2Exp32",
+        # [pretrained, target_cost_ratio, lambda_target, lambda_l1, lambda_synergy, lambda_hf, hr_cost_scale, init_logit]
+        "backbone_args": [True, 0.65, 0.45, 0.02, 0.05, 0.02, 0.55, 1.0],
+    },
+    {
+        "name": "04_AutoPathL2V2_HRNet",
+        "version": "v2",
+        "src_candidates": HRNET_SRCS,
+        "backbone_cls": "AutoPathV2HRNet",
+        "backbone_args": [True, 0.55, 0.45, 0.02, 0.05, 0.02, 0.55, 1.0],
     },
 ]
 
@@ -63,16 +73,17 @@ def build_configs() -> list:
         if src_path is None:
             raise FileNotFoundError(f"Could not find base YAML for {spec['name']}: {spec['src_candidates']}")
         cfg = yaml.safe_load(src_path.read_text(encoding="utf-8"))
-        # Replace ONLY backbone[0] class & args; keep Neck, Head, scales, nc 100% untouched!
         cfg["backbone"][0] = [-1, 1, spec["backbone_cls"], list(spec["backbone_args"])]
         out_path = cfg_dir / f"{spec['name']}.yaml"
         out_path.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
         print(f"[CONFIG] {out_path.relative_to(REPO_ROOT)}  (from {src_path.relative_to(REPO_ROOT)})")
-        generated.append((spec["name"], out_path))
+        generated.append((spec["name"], spec["version"], out_path))
     return generated
 
 
 def _first_tensor(out):
+    import torch
+
     if isinstance(out, torch.Tensor):
         return out
     if isinstance(out, (list, tuple)):
@@ -83,26 +94,48 @@ def _first_tensor(out):
     return None
 
 
-def run_smoke(generated: list, device_str: str = "cpu", imgsz: int = 128) -> None:
-    register_autopath_backbones()
+def run_smoke(generated: list, device_str: str = "cuda:0", imgsz: int = 128) -> None:
+    import torch
+    import ultralytics.nn.tasks  # noqa: F401
+    from AutoPath_L2_Suite import (
+        AutoNodeBlock,
+        AutoNodeBlockV2,
+        AutoPathHRModule,
+        AutoPathHRModuleV2,
+        calibrate_deploy_latency_lut,
+        collect_autopath_stats,
+        collect_autopath_v2_stats,
+        compute_autopath_loss,
+        compute_autopath_v2_loss,
+        register_autopath_backbones,
+        sync_autopath_v2_to_ema,
+        update_autopath_v2_schedule,
+    )
     from ultralytics import RTDETR
     from ultralytics.nn.tasks import RTDETRDetectionModel
-    from ultralytics.utils.torch_utils import get_flops
+    from ultralytics.utils.torch_utils import ModelEMA, get_flops
 
+    register_autopath_backbones()
     dev = torch.device(device_str if (device_str == "cpu" or torch.cuda.is_available()) else "cpu")
     torch.backends.cudnn.allow_tf32 = False
-    print(f"\n[SMOKE] Running verification on {dev} (imgsz={imgsz}) ...")
+    print(f"\n[SMOKE] Running V1 + V2 verification on {dev} (imgsz={imgsz}) ...")
 
-    for name, cfg_path in generated:
-        print(f"\n--- Verifying {name} ---")
-        # Build without downloading pretrained if offline; use pretrained=True when weights exist
+    for name, ver, cfg_path in generated:
+        print(f"\n--- Verifying {name} ({ver.upper()}) ---")
         cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
         if not (REPO_ROOT / "weights" / "hrnetv2_w18-8cb57bb9.pth").is_file() and not os.environ.get("RTHRNET_PRETRAINED"):
             cfg["backbone"][0][3][0] = False
         model = RTDETRDetectionModel(cfg, nc=1, verbose=False).to(dev)
         model.train()
+        ema = ModelEMA(model)
 
-        # 1. Verify end-to-end gradients on BOTH node logits and edge logits via real RT-DETR loss
+        if ver == "v2":
+            lut = calibrate_deploy_latency_lut(model, dev, batch=2)
+            sync_autopath_v2_to_ema(model, ema.ema)
+            print(f"  [LUT OK] Calibrated {len(lut)} deploy-state node/edge archetypes on {dev}")
+            update_autopath_v2_schedule(model, epoch=25)
+            sync_autopath_v2_to_ema(model, ema.ema)
+
         x = torch.randn(2, 3, imgsz, imgsz, device=dev)
         batch = {
             "img": x,
@@ -111,36 +144,49 @@ def run_smoke(generated: list, device_str: str = "cpu", imgsz: int = 128) -> Non
             "bboxes": torch.tensor([[0.5, 0.5, 0.1, 0.1], [0.3, 0.4, 0.08, 0.08]], device=dev),
         }
         det_loss, _ = model.loss(batch)
-        cost_loss = compute_autopath_loss(model, epoch=30)
+        cost_loss = compute_autopath_v2_loss(model, epoch=25) if ver == "v2" else compute_autopath_loss(model, epoch=25)
         assert cost_loss is not None and cost_loss.requires_grad, "AutoPath cost loss missing grad!"
-        total_loss = det_loss.sum() + cost_loss
-        total_loss.backward()
+        (det_loss.sum() + cost_loss).backward()
+        ema.update(model)
 
-        node_grads = [m.logit.grad is not None and m.logit.grad.abs().item() > 0 for m in model.modules() if isinstance(m, AutoNodeBlock)]
+        node_cls = AutoNodeBlockV2 if ver == "v2" else AutoNodeBlock
+        mod_cls = AutoPathHRModuleV2 if ver == "v2" else AutoPathHRModule
+        node_grads = [
+            m.logit.grad is not None and m.logit.grad.abs().item() > 0
+            for m in model.modules()
+            if isinstance(m, node_cls) and m.logit is not None
+        ]
         edge_grads = [
             m.edge_logits.grad is not None and m.edge_logits.grad.abs().sum().item() > 0
             for m in model.modules()
-            if isinstance(m, AutoPathHRModule) and m.edge_logits is not None
+            if isinstance(m, mod_cls) and m.edge_logits is not None
         ]
-        assert len(node_grads) > 0 and all(node_grads), f"Missing node logit grads: {sum(node_grads)}/{len(node_grads)}"
-        assert len(edge_grads) > 0 and all(edge_grads), f"Missing edge logit grads: {sum(edge_grads)}/{len(edge_grads)}"
-        print(f"  [GRAD OK] nodes_with_grad={sum(node_grads)}/{len(node_grads)}, edge_modules_with_grad={sum(edge_grads)}/{len(edge_grads)}")
+        assert len(node_grads) > 0 and all(node_grads), f"Missing node grads: {sum(node_grads)}/{len(node_grads)}"
+        assert len(edge_grads) > 0 and all(edge_grads), f"Missing edge grads: {sum(edge_grads)}/{len(edge_grads)}"
+        print(f"  [GRAD OK] nodes={sum(node_grads)}/{len(node_grads)}, edge_modules={sum(edge_grads)}/{len(edge_grads)}")
 
-        # 2. Simulate learned pruning (~35% nodes + ~50% edges turned OFF) and test exact fuse equivalence
         model.eval()
         with torch.no_grad():
             n_idx = 0
             for m in model.modules():
-                if isinstance(m, AutoNodeBlock):
-                    if n_idx % 3 == 0:
-                        m.logit.fill_(-2.0)
+                if isinstance(m, node_cls) and m.logit is not None:
+                    if n_idx % 2 == 0:
+                        m.logit.fill_(-2.5)
                     n_idx += 1
-                elif isinstance(m, AutoPathHRModule) and m.edge_logits is not None:
+                elif isinstance(m, mod_cls) and m.edge_logits is not None:
                     for k in range(len(m.edge_logits)):
                         if k % 2 == 0:
-                            m.edge_logits[k] = -2.0
+                            m.edge_logits[k] = -2.5
 
-        stats_pre = collect_autopath_stats(model)
+        if ver == "v2":
+            update_autopath_v2_schedule(model, epoch=95)  # verify topology freeze phase
+            sync_autopath_v2_to_ema(model, ema.ema)
+            ema.update(model)  # verify int8 frozen_mask is immune to EMA decay
+            ema_stats = collect_autopath_v2_stats(ema.ema)
+            mod_stats = collect_autopath_v2_stats(model)
+            assert ema_stats["nodes_active"] == mod_stats["nodes_active"] and ema_stats["edges_active"] == mod_stats["edges_active"], "EMA topology diverged from frozen model!"
+
+        stats_pre = collect_autopath_v2_stats(model) if ver == "v2" else collect_autopath_stats(model)
         params_pre = sum(p.numel() for p in model.parameters()) / 1e6
         layers_pre = len(list(model.modules()))
 
@@ -174,7 +220,6 @@ def run_smoke(generated: list, device_str: str = "cpu", imgsz: int = 128) -> Non
             f"Modules: {layers_pre} -> {layers_post} | GFLOPs@640={flops_post:.2f} | max_err={max_err:.2e}"
         )
 
-        # 3. Verify standard Ultralytics checkpoint save -> RTDETR(ckpt) -> fuse() roundtrip
         with tempfile.TemporaryDirectory() as td:
             ckpt_p = Path(td) / f"{name}.pt"
             torch.save({"model": copy.deepcopy(model).cpu(), "ema": None, "epoch": 1}, ckpt_p)
@@ -187,8 +232,8 @@ def run_smoke(generated: list, device_str: str = "cpu", imgsz: int = 128) -> Non
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--smoke", action="store_true", help="Run full gradient + pruning + fuse + roundtrip verification.")
-    p.add_argument("--device", type=str, default="cuda:0", help="Device for smoke test (falls back to cpu).")
+    p.add_argument("--smoke", action="store_true", help="Run full V1+V2 gradient + LUT + pruning + fuse + roundtrip verification.")
+    p.add_argument("--device", type=str, default="cuda:0")
     p.add_argument("--imgsz", type=int, default=128)
     args = p.parse_args()
 

@@ -1,24 +1,29 @@
-# AutoPath-L2 Backbone Suite (`01_AutoPathL2_Exp32` & `02_AutoPathL2_HRNet`)
+# AutoPath-L2 Suite (V1 保留 + V2 五大核心升级)
 
-## 核心设计
-- **全程端到端自学习节点 + 路径选择**：取消固定 `budget`，为 Stage 1-4 的所有可跳过残差块（节点）与跨尺度融合边（路径）分配可学习拉伸 Sigmoid + STE 二值门控，联合硬件感知（计算量 + 高分辨率访存）稀疏目标全程自学习，100% 继承 `hrnetv2_w18` 预训练权重。
-- **双骨干对称对照（参数与 Neck 100% 与原版一致）**：
-  - `01_AutoPathL2_Exp32`：严格对齐 `03_Imp1_Exp32_Backbone`（`HRNetRepStarFast` + Slim Exp32 Neck）
-  - `02_AutoPathL2_HRNet`：严格对齐 `02_Baseline_HRNet`（`BaseHRNetV2W18` + Native RT-DETR Neck）
-- **零额外部署脚本、训练完直接加速**：所有门控均实现标准 `switch_to_deploy()`，任意标准测试代码调用 `RTDETR("best.pt")` + `model.fuse()`（或 `model.val()`）时自动物理删除失活节点与失活路径、解包保留节点并融合 Conv+BN，精度误差 `< 1e-4`，直接获得真实推理加速。
+## 四个对照实验（均严格锁定 `exp31_legacy` 超参，Neck/Head 100% 与原版一致）
+- **V1（保留原版）**：
+  - `01_AutoPathL2_Exp32`（基于 `03_Imp1_Exp32_Backbone`）
+  - `02_AutoPathL2_HRNet`（基于 `02_Baseline_HRNet`）
+- **V2（针对五大核心缺陷升级）**：
+  - `03_AutoPathL2V2_Exp32`（基于 `03_Imp1_Exp32_Backbone`）
+  - `04_AutoPathL2V2_HRNet`（基于 `02_Baseline_HRNet`）
+
+## V2 针对五大核心缺陷的改进
+1. **硬成本 STE + 无截断温度退火 Sigmoid + 10× 门控学习率**：直接对真实硬裁剪成本施加约束，消除软成本与硬裁剪脱节、截断梯度饱和与门控学不动的问题。
+2. **分支级节点-路径显式协同（Synergy Loss）+ 每支最小深度锚点保护**：源分支节点活力下降时联动惩罚对应出边，关键路径梯度反向拉住源分支节点，杜绝分支退化为纯 Identity。
+3. **高分辨率高频保真约束（Stage2-P2 → Stage4-P3 `HF-Fidelity`）+ P2/P3 成本保护**：训练期零显存增量保住微小无人机高频空间响应，推理期 `0.00 ms` 开销。
+4. **部署态实测 GPU 延迟 LUT**：训练启动前对融合部署态块与融合边在当前 GPU 上实测 FP16 毫秒延迟，彻底消除训练态（如 `RepStarFast` 多分支）与真实部署延迟的偏差。
+5. **三阶段课程调度（Warmup 0–10 → 退火联合搜索 10–95 → 拓扑冻结微调 95–150）**：第 95 轮永久冻结二值拓扑，留出 55 轮让卷积权重和 BN 在最终部署拓扑上充分收敛；训练完直接 `RTDETR("best.pt") -> model.fuse()` 即可物理加速。
 
 ## 运行步骤
 ```bash
-# 1. 解压并注册模块（幂等，支持 --uninstall 一键还原）
-unzip -o AutoPath_L2_Backbone_Package.zip -d .
+unzip -o AutoPath_L2_V1V2_Package.zip -d .
 python AutoPath_L2_Suite/install.py --apply
+python AutoPath_L2_Suite/prepare_configs.py --smoke --device cuda:0
 
-# 2. 生成两套配置文件并做全链路冒烟测试（梯度 + 物理剪枝 + fuse等价性 + ckpt直读）
-python AutoPath_L2_Suite/prepare_configs.py --smoke
+# 4 张空闲卡同时跑 V1 + V2（或用 --only v1 / --only v2 分批跑）
+python AutoPath_L2_Suite/train_queue.py --gpus 0,1,2,3 --only all --execute
 
-# 3. 启动两个实验训练（严格锁定 exp31_legacy 超参，非 DDP 一卡一进程）
-python AutoPath_L2_Suite/train_queue.py --gpus 0,1 --execute
-
-# 4. 空闲单卡统一评测与配对纯 FP16/FP32 测速
+# 空闲单卡统一评测 + 配对纯 FP16/FP32 测速
 CUDA_VISIBLE_DEVICES=0 python AutoPath_L2_Suite/eval_autopath.py
 ```
