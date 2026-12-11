@@ -1,0 +1,39 @@
+test_configs (__main__.TestOps.test_configs) ... ok
+test_nc (__main__.TestOps.test_nc) ... ok
+test_nd1 (__main__.TestOps.test_nd1) ... ok
+test_nd2_nd3 (__main__.TestOps.test_nd2_nd3) ... ok
+test_nl1_nl3 (__main__.TestOps.test_nl1_nl3) ... ok
+test_nl2 (__main__.TestOps.test_nl2) ... ok
+test_nr2 (__main__.TestOps.test_nr2) ... ok
+test_nr3 (__main__.TestOps.test_nr3) ... ok
+test_parser_patch (__main__.TestOps.test_parser_patch) ... ok
+test_plan (__main__.TestOps.test_plan) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.047s
+
+OK
+STUB PASS NR1
+STUB PASS NR2
+STUB PASS NR3
+STUB PASS NL1
+STUB PASS NL2
+STUB PASS NL3
+STUB PASS ND1
+STUB PASS ND2
+STUB PASS ND3
+STUB PASS NC1
+STUB PASS NC2
+STUB PASS NC3
+STUB PASS L2_NR1
+STUB PASS L2_NR2
+STUB PASS D3_NR1
+STUB PASS D3_NR2
+STUB PASS C3_NR1
+STUB PASS C3_NR2
+STUB PASS LF0
+STUB PASS NR3_noaux
+STUB PASS ND1_noprior
+STUB PASS NC1_noaux
+22 composition test-double variants PASS with exact upstream ops; NOT full-fork validation.
+Compileall PASS. CPU only; no full fork/GPU training.
