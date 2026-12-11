@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Single-experiment trainer for UAV_Q2_8Backbones_Suite under 100% locked exp31_legacy recipe."""
+"""Single-experiment trainer for UAV_Q2_8Backbones_Suite under 100% locked anti_detr_default protocol."""
 from __future__ import annotations
 
 import argparse
@@ -27,30 +27,63 @@ VALID_EXPS = (
     *tuple(Q2_EXP_SPECS.keys()),
 )
 
-# 100% Locked Project Recipe (exp31_legacy)
-LEGACY_RECIPE = dict(
+# 100% Locked High-Precision Protocol aligned with ultralytics/cfg/anti_detr_default.yaml
+# Note: non-Ultralytics keys in anti_detr_default.yaml (micro_batch, test_batch) are intentionally excluded
+# so RTDETRTrainer(overrides=...) never raises invalid-argument errors.
+ANTI_DETR_RECIPE = dict(
     epochs=150,
     patience=0,
     batch=8,
     imgsz=640,
+    cache=False,
+    workers=4,
+    pretrained=False,
     optimizer="AdamW",
+    seed=0,
+    deterministic=True,
+    cos_lr=False,
+    close_mosaic=0,
+    amp=False,
     lr0=0.0001,
-    lrf=0.1,
+    lrf=1.0,
     momentum=0.9,
     weight_decay=0.0001,
-    warmup_epochs=5.0,
-    cos_lr=True,
-    amp=True,
+    warmup_epochs=2000,
+    warmup_momentum=0.8,
+    warmup_bias_lr=0.0,
+    max_det=300,
     mosaic=0.0,
-    close_mosaic=0,
     mixup=0.0,
     copy_paste=0.0,
-    deterministic=False,
-    seed=0,
-    workers=8,
     plots=True,
-    pretrained=False,
 )
+
+FORBIDDEN_OVERRIDE_KEYS = ("micro_batch", "test_batch")
+
+
+def format_recipe_summary(recipe: dict) -> str:
+    keys = (
+        "epochs",
+        "batch",
+        "imgsz",
+        "workers",
+        "cache",
+        "optimizer",
+        "lr0",
+        "lrf",
+        "cos_lr",
+        "amp",
+        "warmup_epochs",
+        "warmup_momentum",
+        "warmup_bias_lr",
+        "deterministic",
+        "seed",
+        "max_det",
+        "mosaic",
+        "close_mosaic",
+        "pretrained",
+    )
+    return ", ".join(f"{k}={recipe[k]}" for k in keys if k in recipe)
 
 
 def resolve_effective_device(device_arg: str) -> str:
@@ -77,7 +110,8 @@ def main() -> None:
     ap.add_argument("--data", default="dataset/DUT-Anti-UAV.yaml")
     ap.add_argument("--project", default="Final_UAV_Q2_8Backbones/DUT-Anti-UAV")
     ap.add_argument("--device", default="0")
-    ap.add_argument("--smoke", action="store_true", help="Run 2-epoch quick training smoke")
+    ap.add_argument("--smoke", action="store_true", help="Run 1-epoch quick training smoke to verify trainer & args.yaml")
+    ap.add_argument("--smoke-epochs", type=int, default=1, help="Number of epochs when --smoke is enabled")
     ap.add_argument("--force-restart", action="store_true", help="Ignore existing checkpoints and train from Epoch 0")
     args = ap.parse_args()
 
@@ -91,7 +125,7 @@ def main() -> None:
     if not cfg_path.is_file():
         raise FileNotFoundError(f"Missing config {cfg_path}")
 
-    target_epochs = 2 if args.smoke else int(LEGACY_RECIPE["epochs"])
+    target_epochs = int(args.smoke_epochs) if args.smoke else int(ANTI_DETR_RECIPE["epochs"])
     proj_dir = Path(args.project if not args.smoke else f"{args.project}_smoke")
     save_dir = (REPO_ROOT / proj_dir / args.exp).resolve()
     save_dir.mkdir(parents=True, exist_ok=True)
@@ -116,7 +150,7 @@ def main() -> None:
     except Exception:
         pass
 
-    overrides = dict(LEGACY_RECIPE)
+    overrides = dict(ANTI_DETR_RECIPE)
     overrides.update(
         model=str(cfg_path),
         data=data_arg,
@@ -126,8 +160,13 @@ def main() -> None:
         device=resolve_effective_device(args.device),
     )
     if args.smoke:
-        overrides["epochs"] = 2
-        overrides["plots"] = False
+        overrides["epochs"] = target_epochs
+
+    for bad_k in FORBIDDEN_OVERRIDE_KEYS:
+        if bad_k in overrides:
+            raise RuntimeError(f"Forbidden non-Ultralytics key '{bad_k}' found in overrides!")
+
+    print(f"[RECIPE] anti_detr_default locked: {format_recipe_summary(overrides)}", flush=True)
 
     if not args.force_restart and last_pt.is_file() and 0 < done_ep < target_epochs:
         print(f"[RESUME] Resuming {args.exp} from {last_pt} (completed {done_ep}/{target_epochs} epochs)", flush=True)

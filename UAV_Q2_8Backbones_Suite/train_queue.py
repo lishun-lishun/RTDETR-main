@@ -12,7 +12,11 @@ from pathlib import Path
 
 SUITE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SUITE_DIR.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 TRAIN_SCRIPT = SUITE_DIR / "train_single_exp.py"
+
+from UAV_Q2_8Backbones_Suite.train_single_exp import ANTI_DETR_RECIPE, format_recipe_summary
 
 EIGHT_Q2 = [
     "01_Q1_SHFNet",
@@ -91,6 +95,7 @@ def main() -> None:
     print(f"[PLAN] GPUs    : {gpus} (1 physical GPU = 1 standalone process, non-DDP)")
     print(f"[PLAN] Data    : {args.data}")
     print(f"[PLAN] OutRoot : {out_root}")
+    print(f"[PLAN] Recipe  : anti_detr_default ({format_recipe_summary(ANTI_DETR_RECIPE)})")
     if not args.execute:
         print("[DRY-RUN] Add `--execute` to start the multi-GPU queue.")
         return

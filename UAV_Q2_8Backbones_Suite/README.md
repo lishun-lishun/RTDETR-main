@@ -26,14 +26,26 @@
 | Q7 | `07_Q7_SubGridCoordNet` | Analytical Sub-Grid Centroid Offset `(\mu_x, \mu_y)` & Second-Order Geometric Moment `(\mu_{xy}, \sigma)` Encoding | `[72, 112, 160]` |
 | Q8 | `08_Q8_AeroApexNet` | Flagship Unified Backbone: Pretrained De-Bloat + Fusable `RepDoG/RepHMSK` + Global Latent Hub + Moment-Clutter `P3` | `[64, 128, 192]` |
 
-## 3. Quick Start
+## 3. Locked High-Precision Training Protocol (`ultralytics/cfg/anti_detr_default.yaml`)
+
+All single-experiment and multi-GPU queue runs in `train_single_exp.py` and `train_queue.py` strictly lock the `anti_detr_default.yaml` pure-FP32 protocol:
+
+- `epochs=150`, `patience=0`, `batch=8`, `imgsz=640`, `cache=False`, `workers=4`, `max_det=300`
+- `amp=False` (pure FP32 training), `deterministic=True`, `seed=0`, `pretrained=False`
+- `optimizer="AdamW"`, `lr0=0.0001`, `lrf=1.0`, `cos_lr=False` (constant `1e-4` learning rate)
+- `momentum=0.9`, `weight_decay=0.0001`
+- `warmup_epochs=2000` (2000 warmup iterations in this codebase), `warmup_momentum=0.8`, `warmup_bias_lr=0.0`
+- `mosaic=0.0`, `close_mosaic=0`, `mixup=0.0`, `copy_paste=0.0`, `plots=True`
+- Non-Ultralytics keys (`micro_batch`, `test_batch`) are excluded from `RTDETRTrainer(overrides=...)`.
+
+## 4. Quick Start
 
 ```bash
 # 1. Register & run full GPU smoke + fuse equivalence + latency benchmark
 python UAV_Q2_8Backbones_Suite/install.py --apply
 python UAV_Q2_8Backbones_Suite/prepare_configs.py --smoke --device cuda:0
 
-# 2. Launch 8-GPU parallel non-DDP training (1 GPU = 1 standalone experiment, locked exp31_legacy recipe)
+# 2. Launch 8-GPU parallel non-DDP training (1 GPU = 1 standalone experiment, locked anti_detr_default recipe)
 mkdir -p Final_UAV_Q2_8Backbones/DUT-Anti-UAV/_logs
 nohup env OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 PYTHONUNBUFFERED=1 \
   python -u UAV_Q2_8Backbones_Suite/train_queue.py \
