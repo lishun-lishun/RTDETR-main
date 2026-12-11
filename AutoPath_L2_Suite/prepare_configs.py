@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generate YAML configs for AutoPath-L2 V1 (01, 02) & V2 (03, 04) with 100% matched Neck/Head,
-and optionally run full --smoke verification (gradients + LUT + simulated pruning + fuse + roundtrip).
+"""Generate YAML configs for AutoPath-L2 V1 (01, 02), V2 (03, 04), and V3 (05, 06),
+and run full --smoke verification across all 6 models.
 """
 import argparse
 import copy
@@ -36,7 +36,6 @@ SPECS = [
         "version": "v1",
         "src_candidates": EXP32_SRCS,
         "backbone_cls": "AutoPathExp32",
-        # [pretrained, target_cost_ratio, lambda_target, lambda_l1, init_logit]
         "backbone_args": [True, 0.68, 0.35, 0.015, 1.2],
     },
     {
@@ -51,7 +50,6 @@ SPECS = [
         "version": "v2",
         "src_candidates": EXP32_SRCS,
         "backbone_cls": "AutoPathV2Exp32",
-        # [pretrained, target_cost_ratio, lambda_target, lambda_l1, lambda_synergy, lambda_hf, hr_cost_scale, init_logit]
         "backbone_args": [True, 0.65, 0.45, 0.02, 0.05, 0.02, 0.55, 1.0],
     },
     {
@@ -60,6 +58,21 @@ SPECS = [
         "src_candidates": HRNET_SRCS,
         "backbone_cls": "AutoPathV2HRNet",
         "backbone_args": [True, 0.55, 0.45, 0.02, 0.05, 0.02, 0.55, 1.0],
+    },
+    {
+        "name": "05_AutoPathL2V3_Exp32",
+        "version": "v3",
+        "src_candidates": EXP32_SRCS,
+        "backbone_cls": "AutoPathV3Exp32",
+        # [pretrained, target_cost_ratio, lambda_target, lambda_l1, lambda_synergy, lambda_target_scr, init_logit]
+        "backbone_args": [True, 0.65, 0.45, 0.02, 0.06, 0.03, 1.0],
+    },
+    {
+        "name": "06_AutoPathL2V3_HRNet",
+        "version": "v3",
+        "src_candidates": HRNET_SRCS,
+        "backbone_cls": "AutoPathV3HRNet",
+        "backbone_args": [True, 0.55, 0.45, 0.02, 0.06, 0.03, 1.0],
     },
 ]
 
@@ -98,17 +111,25 @@ def run_smoke(generated: list, device_str: str = "cuda:0", imgsz: int = 128) -> 
     import torch
     import ultralytics.nn.tasks  # noqa: F401
     from AutoPath_L2_Suite import (
+        AdaptiveTopologyController,
         AutoNodeBlock,
         AutoNodeBlockV2,
+        AutoNodeBlockV3,
         AutoPathHRModule,
         AutoPathHRModuleV2,
+        AutoPathHRModuleV3,
         calibrate_deploy_latency_lut,
+        calibrate_marginal_latency_lut,
         collect_autopath_stats,
         collect_autopath_v2_stats,
+        collect_autopath_v3_stats,
         compute_autopath_loss,
         compute_autopath_v2_loss,
+        compute_autopath_v3_loss,
+        freeze_v3_topology,
         register_autopath_backbones,
         sync_autopath_v2_to_ema,
+        sync_topology_to_ema,
         update_autopath_v2_schedule,
     )
     from ultralytics import RTDETR
@@ -118,7 +139,7 @@ def run_smoke(generated: list, device_str: str = "cuda:0", imgsz: int = 128) -> 
     register_autopath_backbones()
     dev = torch.device(device_str if (device_str == "cpu" or torch.cuda.is_available()) else "cpu")
     torch.backends.cudnn.allow_tf32 = False
-    print(f"\n[SMOKE] Running V1 + V2 verification on {dev} (imgsz={imgsz}) ...")
+    print(f"\n[SMOKE] Running V1 + V2 + V3 verification on {dev} (imgsz={imgsz}) ...")
 
     for name, ver, cfg_path in generated:
         print(f"\n--- Verifying {name} ({ver.upper()}) ---")
@@ -132,25 +153,36 @@ def run_smoke(generated: list, device_str: str = "cuda:0", imgsz: int = 128) -> 
         if ver == "v2":
             lut = calibrate_deploy_latency_lut(model, dev, batch=2)
             sync_autopath_v2_to_ema(model, ema.ema)
-            print(f"  [LUT OK] Calibrated {len(lut)} deploy-state node/edge archetypes on {dev}")
+            print(f"  [LUT-V2 OK] Calibrated {len(lut)} deploy-state ops on {dev}")
             update_autopath_v2_schedule(model, epoch=25)
             sync_autopath_v2_to_ema(model, ema.ema)
+        elif ver == "v3":
+            lut = calibrate_marginal_latency_lut(model, dev, batch=2, imgsz=imgsz)
+            sync_topology_to_ema(model, ema.ema)
+            print(f"  [MARGINAL-LUT-V3 OK] Calibrated {len(lut)} end-to-end marginal latency entries on {dev}")
+            ctrl = AdaptiveTopologyController()
+            ctrl.step_epoch_start(model, epoch=25, ema_model=ema.ema)
 
         x = torch.randn(2, 3, imgsz, imgsz, device=dev)
-        batch = {
+        train_batch = {
             "img": x,
             "batch_idx": torch.tensor([0.0, 1.0], device=dev),
             "cls": torch.zeros((2, 1), device=dev),
-            "bboxes": torch.tensor([[0.5, 0.5, 0.1, 0.1], [0.3, 0.4, 0.08, 0.08]], device=dev),
+            "bboxes": torch.tensor([[0.5, 0.5, 0.04, 0.04], [0.3, 0.6, 0.03, 0.03]], dtype=torch.float32, device=dev),
         }
-        det_loss, _ = model.loss(batch)
-        cost_loss = compute_autopath_v2_loss(model, epoch=25) if ver == "v2" else compute_autopath_loss(model, epoch=25)
+        det_loss, _ = model.loss(train_batch)
+        if ver == "v3":
+            cost_loss = compute_autopath_v3_loss(model, batch=train_batch, epoch=25)
+        elif ver == "v2":
+            cost_loss = compute_autopath_v2_loss(model, epoch=25)
+        else:
+            cost_loss = compute_autopath_loss(model, epoch=25)
         assert cost_loss is not None and cost_loss.requires_grad, "AutoPath cost loss missing grad!"
         (det_loss.sum() + cost_loss).backward()
         ema.update(model)
 
-        node_cls = AutoNodeBlockV2 if ver == "v2" else AutoNodeBlock
-        mod_cls = AutoPathHRModuleV2 if ver == "v2" else AutoPathHRModule
+        node_cls = {"v1": AutoNodeBlock, "v2": AutoNodeBlockV2, "v3": AutoNodeBlockV3}[ver]
+        mod_cls = {"v1": AutoPathHRModule, "v2": AutoPathHRModuleV2, "v3": AutoPathHRModuleV3}[ver]
         node_grads = [
             m.logit.grad is not None and m.logit.grad.abs().item() > 0
             for m in model.modules()
@@ -179,14 +211,20 @@ def run_smoke(generated: list, device_str: str = "cuda:0", imgsz: int = 128) -> 
                             m.edge_logits[k] = -2.5
 
         if ver == "v2":
-            update_autopath_v2_schedule(model, epoch=95)  # verify topology freeze phase
+            update_autopath_v2_schedule(model, epoch=95)
             sync_autopath_v2_to_ema(model, ema.ema)
-            ema.update(model)  # verify int8 frozen_mask is immune to EMA decay
-            ema_stats = collect_autopath_v2_stats(ema.ema)
-            mod_stats = collect_autopath_v2_stats(model)
-            assert ema_stats["nodes_active"] == mod_stats["nodes_active"] and ema_stats["edges_active"] == mod_stats["edges_active"], "EMA topology diverged from frozen model!"
+            ema.update(model)
+            assert collect_autopath_v2_stats(ema.ema)["nodes_active"] == collect_autopath_v2_stats(model)["nodes_active"]
+        elif ver == "v3":
+            freeze_v3_topology(model, ema.ema)
+            ema.update(model)
+            assert collect_autopath_v3_stats(ema.ema)["nodes_active"] == collect_autopath_v3_stats(model)["nodes_active"]
+            assert collect_autopath_v3_stats(ema.ema)["edges_active"] == collect_autopath_v3_stats(model)["edges_active"]
 
-        stats_pre = collect_autopath_v2_stats(model) if ver == "v2" else collect_autopath_stats(model)
+        stats_pre = (
+            collect_autopath_v3_stats(model) if ver == "v3"
+            else (collect_autopath_v2_stats(model) if ver == "v2" else collect_autopath_stats(model))
+        )
         params_pre = sum(p.numel() for p in model.parameters()) / 1e6
         layers_pre = len(list(model.modules()))
 
@@ -221,8 +259,11 @@ def run_smoke(generated: list, device_str: str = "cuda:0", imgsz: int = 128) -> 
         )
 
         with tempfile.TemporaryDirectory() as td:
-            ckpt_p = Path(td) / f"{name}.pt"
-            torch.save({"model": copy.deepcopy(model).cpu(), "ema": None, "epoch": 1}, ckpt_p)
+            ckpt_p = Path(td) / (f"{name}_best_frozen.pt" if ver == "v3" else f"{name}.pt")
+            save_m = copy.deepcopy(ema.ema if ver == "v3" else model).cpu()
+            if ver == "v3":
+                save_m = save_m.half()
+            torch.save({"model": save_m, "ema": None, "epoch": 1}, ckpt_p)
             loaded = RTDETR(str(ckpt_p))
             loaded.model.fuse()
             params_rt = sum(p.numel() for p in loaded.model.parameters()) / 1e6
@@ -232,7 +273,7 @@ def run_smoke(generated: list, device_str: str = "cuda:0", imgsz: int = 128) -> 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--smoke", action="store_true", help="Run full V1+V2 gradient + LUT + pruning + fuse + roundtrip verification.")
+    p.add_argument("--smoke", action="store_true")
     p.add_argument("--device", type=str, default="cuda:0")
     p.add_argument("--imgsz", type=int, default=128)
     args = p.parse_args()

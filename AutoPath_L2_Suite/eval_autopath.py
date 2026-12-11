@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
-"""Standard single-GPU evaluation & paired pure-FP16 CUDA-event benchmark for AutoPath-L2 (V1 + V2).
+"""Standard single-GPU evaluation & paired pure-FP16 CUDA-event benchmark for AutoPath-L2 (V1 + V2 + V3).
 
-Compares all completed models among:
-  - 03_Imp1_Exp32_Backbone (original Exp32 ref, if present)
-  - 02_Baseline_HRNet (original HRNet ref, if present)
-  - 01_AutoPathL2_Exp32 (V1)
-  - 02_AutoPathL2_HRNet (V1)
-  - 03_AutoPathL2V2_Exp32 (V2)
-  - 04_AutoPathL2V2_HRNet (V2)
+Automatically prefers `weights/best_frozen.pt` for V3 (post-freeze optimal checkpoint) when present,
+falling back to `weights/best.pt`, and evaluates all completed models side-by-side with original
+`03_Imp1_Exp32_Backbone` and `02_Baseline_HRNet`.
 """
 import argparse
 import copy
@@ -32,7 +28,12 @@ if str(REPO_ROOT) not in sys.path:
 os.chdir(REPO_ROOT)
 
 import ultralytics.nn.tasks  # noqa: F401
-from AutoPath_L2_Suite import collect_autopath_stats, collect_autopath_v2_stats, register_autopath_backbones
+from AutoPath_L2_Suite import (
+    collect_autopath_stats,
+    collect_autopath_v2_stats,
+    collect_autopath_v3_stats,
+    register_autopath_backbones,
+)
 
 
 def parse_results_csv(run_dir: Path) -> dict:
@@ -163,26 +164,41 @@ def main():
     targets = []
     if not args.no_refs:
         for ref_name in ("03_Imp1_Exp32_Backbone", "02_Baseline_HRNet"):
-            if (orig_dir / ref_name / "weights" / "best.pt").is_file():
-                targets.append((ref_name, orig_dir / ref_name))
-    for name in ("01_AutoPathL2_Exp32", "02_AutoPathL2_HRNet", "03_AutoPathL2V2_Exp32", "04_AutoPathL2V2_HRNet"):
-        if (base_dir / name / "weights" / "best.pt").is_file():
-            targets.append((name, base_dir / name))
+            w = orig_dir / ref_name / "weights" / "best.pt"
+            if w.is_file():
+                targets.append((ref_name, orig_dir / ref_name, w))
+
+    for name in (
+        "01_AutoPathL2_Exp32",
+        "02_AutoPathL2_HRNet",
+        "03_AutoPathL2V2_Exp32",
+        "04_AutoPathL2V2_HRNet",
+        "05_AutoPathL2V3_Exp32",
+        "06_AutoPathL2V3_HRNet",
+    ):
+        run_dir = base_dir / name
+        w_frozen = run_dir / "weights" / "best_frozen.pt"
+        w_best = run_dir / "weights" / "best.pt"
+        w = w_frozen if w_frozen.is_file() else w_best
+        if w.is_file():
+            targets.append((name, run_dir, w))
 
     if not targets:
         raise SystemExit(f"[ERROR] No completed models found under {base_dir}")
 
-    results = []
-    fused_models = []
-    for name, run_dir in targets:
-        w = run_dir / "weights" / "best.pt"
+    results, fused_models = [], []
+    for name, run_dir, w in targets:
         ti = parse_results_csv(run_dir)
         ey = build_abs_eval_yaml(run_dir, out_dir, args.data)
         print(f"\n[EVAL] {name} | {w}")
         model = RTDETR(str(w))
         model.model.fuse().eval()
-        is_v2 = any(getattr(m, "autopath_v2", False) for m in model.model.modules())
-        topo = collect_autopath_v2_stats(model.model) if is_v2 else collect_autopath_stats(model.model)
+        if any(getattr(m, "autopath_v3", False) for m in model.model.modules()):
+            topo = collect_autopath_v3_stats(model.model)
+        elif any(getattr(m, "autopath_v2", False) for m in model.model.modules()):
+            topo = collect_autopath_v2_stats(model.model)
+        else:
+            topo = collect_autopath_stats(model.model)
         params_m = sum(x.numel() for x in model.model.parameters()) / 1e6
         layers = len(list(model.model.modules()))
         gflops = float(get_flops(copy.deepcopy(model.model).cpu().float(), imgsz=args.imgsz))
@@ -205,7 +221,7 @@ def main():
 
         fused_models.append(copy.deepcopy(model.model).cpu().eval())
         results.append(dict(
-            model=name, **ti, params_m=params_m, layers=layers, gflops=gflops,
+            model=name, ckpt=w.name, **ti, params_m=params_m, layers=layers, gflops=gflops,
             P=P, R=R, F1=F1, mAP50=float(v.box.map50), mAP75=float(v.box.map75), mAP50_95=float(v.box.map),
             ap_iou=ap_iou, topo=topo,
         ))
@@ -232,13 +248,13 @@ def main():
                 r[f"{key}_fps"] = 1000.0 / max(ms, 1e-9)
 
     print("\n### 0. 训练日志收敛与自学习裁剪摘要")
-    print("| 模型 | 总轮数 | 最佳Epoch | Val Best mAP50:95 | 保留节点 | 保留路径 | 部署模块数 |")
-    print("| --- | --- | --- | --- | --- | --- | --- |")
+    print("| 模型 | 权重 | 总轮数 | 最佳Epoch | Val Best mAP50:95 | 保留节点 | 保留路径 | 部署模块数 |")
+    print("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for r in results:
         t = r["topo"]
         n_str = f"{t['nodes_active']}/{t['nodes_total']}" if t["nodes_total"] else "-"
         e_str = f"{t['edges_active']}/{t['edges_total']}" if t["edges_total"] else "-"
-        print(f"| {r['model']} | {r['total_epochs']} | {r['best_epoch']} | {r['val_best_map50_95']:.4f} | {n_str} | {e_str} | {r['layers']} |")
+        print(f"| {r['model']} | {r['ckpt']} | {r['total_epochs']} | {r['best_epoch']} | {r['val_best_map50_95']:.4f} | {n_str} | {e_str} | {r['layers']} |")
 
     print(f"\n### 1. 标准 11 列测试集结果（DUT-Anti-UAV {args.split}，配对纯 FP16/FP32 中位数测速）")
     print("| 模型 | Params (M) | GFLOPs | P | R | F1 | mAP50 | mAP75 | mAP50:95 | FP16 b16 (ms / FPS) | FP32 b1 (ms / FPS) |")

@@ -1,29 +1,26 @@
-# AutoPath-L2 Suite (V1 保留 + V2 五大核心升级)
+# AutoPath-L2 Suite (V1 + V2 + V3 三代递进对照)
 
-## 四个对照实验（均严格锁定 `exp31_legacy` 超参，Neck/Head 100% 与原版一致）
-- **V1（保留原版）**：
-  - `01_AutoPathL2_Exp32`（基于 `03_Imp1_Exp32_Backbone`）
-  - `02_AutoPathL2_HRNet`（基于 `02_Baseline_HRNet`）
-- **V2（针对五大核心缺陷升级）**：
-  - `03_AutoPathL2V2_Exp32`（基于 `03_Imp1_Exp32_Backbone`）
-  - `04_AutoPathL2V2_HRNet`（基于 `02_Baseline_HRNet`）
+## 六组对照实验（均锁定 `exp31_legacy` 超参，Neck/Head 100% 与原版一致）
+- **V1（保留原版基线搜索）**：`01_AutoPathL2_Exp32`、`02_AutoPathL2_HRNet`
+- **V2（保留 5 大工程改进版）**：`03_AutoPathL2V2_Exp32`、`04_AutoPathL2V2_HRNet`
+- **V3（信息需求驱动自适应拓扑版）**：`05_AutoPathL2V3_Exp32`、`06_AutoPathL2V3_HRNet`
 
-## V2 针对五大核心缺陷的改进
-1. **硬成本 STE + 无截断温度退火 Sigmoid + 10× 门控学习率**：直接对真实硬裁剪成本施加约束，消除软成本与硬裁剪脱节、截断梯度饱和与门控学不动的问题。
-2. **分支级节点-路径显式协同（Synergy Loss）+ 每支最小深度锚点保护**：源分支节点活力下降时联动惩罚对应出边，关键路径梯度反向拉住源分支节点，杜绝分支退化为纯 Identity。
-3. **高分辨率高频保真约束（Stage2-P2 → Stage4-P3 `HF-Fidelity`）+ P2/P3 成本保护**：训练期零显存增量保住微小无人机高频空间响应，推理期 `0.00 ms` 开销。
-4. **部署态实测 GPU 延迟 LUT**：训练启动前对融合部署态块与融合边在当前 GPU 上实测 FP16 毫秒延迟，彻底消除训练态（如 `RepStarFast` 多分支）与真实部署延迟的偏差。
-5. **三阶段课程调度（Warmup 0–10 → 退火联合搜索 10–95 → 拓扑冻结微调 95–150）**：第 95 轮永久冻结二值拓扑，留出 55 轮让卷积权重和 BN 在最终部署拓扑上充分收敛；训练完直接 `RTDETR("best.pt") -> model.fuse()` 即可物理加速。
+## V3 四大核心升级（全部推理期 0.00 ms 开销）
+1. **信息价值驱动的节点-路径协同**：追踪训练期节点残差创新度 `info_ema = ||B(x)-x|| / ||x||` 与路径非冗余度 `novelty_ema = 1 - |cos(op(f_j), f_i)|`，按信息权重计算分支供给度 $I_j$，高价值浅层节点与非冗余跨尺度路径自动获得保护。
+2. **目标感知高分辨率细节保真（GT 框前景/背景 SCR）**：利用训练批次的真实无人机标注框构造 `P3 (80×80)` 膨胀前景掩码 $M_{\text{fg}}$ 与背景掩码 $M_{\text{bg}}$，定向保住微小无人机高频空间细节并抑制复杂背景无效高频杂波。
+3. **整网级边际真实延迟 LUT**：在融合后的完整 Backbone 内实测剔除各类节点/路径原型后的端到端 FP16 边际延迟 $\Delta T = T_{\text{full}} - T_{\text{without}}$，真实反映显存访问与整网执行效率。
+4. **自适应收敛冻结 + Train/EMA/Deploy 拓扑严格一致 + `best_frozen.pt` 择优**：基于滑动窗口门控翻转率（`≤2%`）、边际延迟达标和验证 mAP 稳定性自适应触发冻结，实时同步二值拓扑至 `trainer.ema.ema`，并从冻结后微调阶段单独择优保存 `weights/best_frozen.pt`。
 
 ## 运行步骤
 ```bash
-unzip -o AutoPath_L2_V1V2_Package.zip -d .
+unzip -o AutoPath_L2_V1V2V3_Package.zip -d .
 python AutoPath_L2_Suite/install.py --apply
 python AutoPath_L2_Suite/prepare_configs.py --smoke --device cuda:0
 
-# 4 张空闲卡同时跑 V1 + V2（或用 --only v1 / --only v2 分批跑）
+# 按需运行 V3 / V2 / V1 或全部六组（非 DDP 一卡一进程）
+python AutoPath_L2_Suite/train_queue.py --gpus 0,1 --only v3 --execute
 python AutoPath_L2_Suite/train_queue.py --gpus 0,1,2,3 --only all --execute
 
-# 空闲单卡统一评测 + 配对纯 FP16/FP32 测速
+# 空闲单卡统一评测 + 配对纯 FP16/FP32 测速（自动优先测 V3 的 best_frozen.pt）
 CUDA_VISIBLE_DEVICES=0 python AutoPath_L2_Suite/eval_autopath.py
 ```

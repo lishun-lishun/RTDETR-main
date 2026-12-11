@@ -709,7 +709,6 @@ def compute_autopath_v2_loss(
     if bb is None:
         return None
 
-    # Always pop _last_hf_loss so no autograd graph tensor stays attached across EMA/deepcopy/save
     hf = getattr(bb, "_last_hf_loss", None)
     bb._last_hf_loss = None
 
@@ -761,7 +760,7 @@ def compute_autopath_v2_loss(
     # 3. Node-Path Synergy loss
     loss_syn = torch.stack(synergy_terms).mean() * bb.autopath_lambda_synergy if synergy_terms else torch.zeros_like(loss_cost)
 
-    # 4. High-Res Feature Fidelity loss (popped at top of function)
+    # 4. High-Res Feature Fidelity loss
     loss_hf = (bb.autopath_lambda_hf * hf) if hf is not None else torch.zeros_like(loss_cost)
 
     return ramp * (loss_cost + loss_ent + loss_syn) + loss_hf
