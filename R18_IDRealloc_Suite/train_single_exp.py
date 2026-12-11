@@ -23,6 +23,7 @@ from ultralytics.utils.torch_utils import get_flops, get_num_params
 from R18_IDRealloc_Suite import register_id_realloc_r18
 
 VALID_EXPS = (
+    "00_Baseline_R18",
     "P1a_StemOnly",
     "P1b_S2TrimOnly",
     "P2a_S5_256_Only",
@@ -87,12 +88,14 @@ def verify_config(cfg_path: Path) -> None:
     m.eval()
     _ = m(x)
 
-    y_before = m.model[0](x)
+    y_before = m(x)
+    y_before = y_before[0] if isinstance(y_before, (list, tuple)) else y_before
     m_fused = copy.deepcopy(m).fuse(verbose=False).eval()
-    y_after = m_fused.model[0](x)
-    max_diff = max((a - b).abs().max().item() for a, b in zip(y_before, y_after))
+    y_after = m_fused(x)
+    y_after = y_after[0] if isinstance(y_after, (list, tuple)) else y_after
+    max_diff = (y_before - y_after).abs().max().item()
 
-    bb_p = get_num_params(m_fused.model[0]) / 1e6
+    bb_p = get_num_params(m_fused.model[0]) / 1e6 if cfg_path.stem != "00_Baseline_R18" else sum(get_num_params(m_fused.model[i]) for i in range(8)) / 1e6
     full_p = get_num_params(m_fused) / 1e6
     full_f = float(get_flops(copy.deepcopy(m_fused).cpu().float(), imgsz=640))
     if full_f <= 0.0:

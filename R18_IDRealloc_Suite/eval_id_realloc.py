@@ -122,10 +122,11 @@ def main() -> None:
         pass
 
     entries = []
-    base_pt = Path(args.baseline)
+    proj = Path(args.project)
+    local_base_pt = proj / "00_Baseline_R18" / "weights" / "best.pt"
+    base_pt = local_base_pt if local_base_pt.is_file() else Path(args.baseline)
     if base_pt.is_file():
         entries.append(("01_Baseline_R18", base_pt))
-    proj = Path(args.project)
     for name in EXP_NAMES:
         pt = proj / name / "weights" / "best.pt"
         if pt.is_file():

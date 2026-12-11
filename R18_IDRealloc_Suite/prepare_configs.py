@@ -49,6 +49,11 @@ def main() -> None:
     delta = 4 - len(base_cfg["backbone"])
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
+    # 00_Baseline_R18: 100% verbatim official RT-DETR-R18 baseline for same-batch control
+    base_out = OUT_DIR / "00_Baseline_R18.yaml"
+    base_out.write_text(yaml.safe_dump(base_cfg, sort_keys=False), encoding="utf-8")
+    print(f"[OK] Generated {base_out.relative_to(REPO_ROOT)} (verbatim 01_Baseline_R18 baseline)")
+
     for exp_name, flags in EXPERIMENTS:
         cfg = copy.deepcopy(base_cfg)
         cfg["backbone"] = [

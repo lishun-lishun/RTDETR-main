@@ -12,6 +12,8 @@ REPO_ROOT = SUITE_DIR.parent
 TRAIN_SCRIPT = SUITE_DIR / "train_single_exp.py"
 
 SHORT_MAP = {
+    "base": "00_Baseline_R18",
+    "r18": "00_Baseline_R18",
     "p1a": "P1a_StemOnly",
     "p1b": "P1b_S2TrimOnly",
     "p2a": "P2a_S5_256_Only",
@@ -31,6 +33,7 @@ SHORT_MAP = {
 }
 PRESETS = {
     "priority": [
+        "00_Baseline_R18",
         "P1a_StemOnly",
         "P1b_S2TrimOnly",
         "P2a_S5_256_Only",
@@ -39,17 +42,31 @@ PRESETS = {
         "P3b_PolyP23_Only",
         "P5_IsoCSLC_Only",
     ],
+    "priority_combo": [
+        "00_Baseline_R18",
+        "P1a_StemOnly",
+        "P1b_S2TrimOnly",
+        "P2a_S5_256_Only",
+        "P2b_S5_384_Only",
+        "P3a_S3Deep3_Only",
+        "P3b_PolyP23_Only",
+        "P5_IsoCSLC_Only",
+        "C1_IDRealloc_IsoCSLC_256",
+        "C2_IDRealloc_IsoCSLC_384",
+    ],
     "combo": [
+        "00_Baseline_R18",
         "C1_IDRealloc_IsoCSLC_256",
         "C2_IDRealloc_IsoCSLC_384",
     ],
     "core": [
+        "00_Baseline_R18",
         "01_H1_CompactStemS2",
         "02_H2a_S5_256",
         "04_H3a_P3Deep3_PolyDown",
         "06_H4a_Full_RF_S5_256",
     ],
-    "all": list(SHORT_MAP.values()),
+    "all": list(dict.fromkeys(SHORT_MAP.values())),
 }
 
 
