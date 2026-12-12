@@ -66,6 +66,17 @@ from ultralytics.nn.modules.neck_innovations import (
 from ultralytics.nn.modules.exp33_anticollapse import FCGHaarDownsample, AntiCollapseRTDETRDecoder
 # <<< [EXP33_ANTICOLLAPSE_END] <<<
 # >>> [EXP28_PLUS_BEGIN] >>>
+# Geometry K01-K08
+from UAV_Geometry_8Backbones_Suite.backbones import (
+    K01_LatePyramidNet,
+    K02_MeanConsistentNet,
+    K03_BipolarNet,
+    K04_RevStageNet,
+    K05_CovarianceNet,
+    K06_ScaleCommutatorNet,
+    K07_MomentAlignedNet,
+    K08_TransportNet,
+)
 from ultralytics.nn.modules.exp28_plus import HRNetRepStarFast
 from ultralytics.nn.modules.band_native import BandRepStarFast, NativeResidualFusion
 # <<< [EXP28_PLUS_END] <<<
@@ -1141,6 +1152,17 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             # which assigns a class instead of constructing a module.
             c2 = ((36, 72, 144) if m in {HRNetV2W18, RBHRNetA}
                   else (36, 64, 112))
+        elif m in (
+            K01_LatePyramidNet,
+            K02_MeanConsistentNet,
+            K03_BipolarNet,
+            K04_RevStageNet,
+            K05_CovarianceNet,
+            K06_ScaleCommutatorNet,
+            K07_MomentAlignedNet,
+            K08_TransportNet,
+        ):
+            c2 = tuple(m.out_channels)
         elif m is HRNetFeature:
             c2 = ch[f][args[0]]
         elif m is DynamicUpsample:
