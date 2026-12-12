@@ -1163,6 +1163,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             K08_TransportNet,
         ):
             c2 = tuple(m.out_channels)
+        elif t == "B4_FullStage1_S3":
+            from UAV_10Backbones_Suite.backbones import B4_FullStage1_S3 as m
+            c2 = (80, 160, 224)
         elif m is HRNetFeature:
             c2 = ch[f][args[0]]
         elif m is DynamicUpsample:
@@ -1852,6 +1855,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
                 ch.insert(0, 0)
         else:
             ch.append(c2)
+    if "b4_neck" in d:
+        from UAV_B4_Neck_Suite.necks import adapt_b4_neck
+        adapt_b4_neck(layers, save, d["b4_neck"])
     return nn.Sequential(*layers), sorted(save)
 
 
