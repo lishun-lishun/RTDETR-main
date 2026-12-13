@@ -1,0 +1,9 @@
+name	epochs	train_images	val_images	seed	batch	amp	tf32	pretrained	optimizer	momentum	warmup_epochs	last_train_giou_loss	last_train_cls_loss	last_train_l1_loss	best_bytes	last_bytes	best_reloaded	initial_head_sha256
+A1_EarlyBranch	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7054	71.396	2.6958	80663743	80663743	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+A2_DetailRelay	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7135	74.719	2.946	80663743	80663743	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+A3_SemanticRelay	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.6675	78.472	2.72	80663743	80663743	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+A4_BidirectionalExchange	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.6575	79.918	2.6879	80663807	80663807	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+A5_PhaseSelective	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.6963	67.888	2.7821	80663359	80663359	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+A6_CenterAligned	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7325	72.862	2.7939	80663743	80663743	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+A7_PolarityPreserving	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.716	74.63	2.939	80645119	80645119	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+A8_DirectionalRep	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7618	71.663	2.8374	80664122	80664122	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd

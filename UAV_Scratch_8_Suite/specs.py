@@ -34,13 +34,17 @@ def select(value):
     return items
 
 
-def spec(name):
+def valid_budget(name, params, gf, reference):
+    return name == R18 or (9e6 <= params <= 13e6 and gf <= 48)
+
+
+def pyramid_spec(variant, module):
     cfg = yaml.safe_load(R18_YAML.read_text(encoding="utf-8"))
     cfg["nc"] = 1
-    variant = EXPERIMENTS[name]
     if variant is not None:
-        assert len(cfg["backbone"]) == 8
-        cfg["backbone"] = [[-1, 1, "ScratchPyramid", [variant]]]
+        if len(cfg["backbone"]) != 8:
+            raise ValueError("Unexpected R18 backbone layout")
+        cfg["backbone"] = [[-1, 1, module, [variant]]]
         cfg["backbone"].extend([0, 1, "FeatureSelect", [i]] for i in range(3))
         for layer in cfg["head"]:
             def remap(index):
@@ -52,6 +56,10 @@ def spec(name):
     return cfg
 
 
+def spec(name):
+    return pyramid_spec(EXPERIMENTS[name], "ScratchPyramid")
+
+
 def model_file(name):
     path = SUITE / "configs" / (name + ".yaml")
     if yaml.safe_load(path.read_text(encoding="utf-8")) != spec(name):
@@ -59,11 +67,10 @@ def model_file(name):
     return path
 
 
-if __name__ == "__main__":
-    folder = SUITE / "configs"
+def write_configs(folder, names, make_spec):
     folder.mkdir(exist_ok=True)
-    for name in EXPERIMENTS:
-        cfg = spec(name)
+    for name in names:
+        cfg = make_spec(name)
         lines = [f"# {name} | Random initialization, native R18 neck and decoder",
                  "nc: 1", "scales:", "  l: [1.0, 1.0, 1024]"]
         for group in ("backbone", "head"):
@@ -71,3 +78,7 @@ if __name__ == "__main__":
             lines.extend("  - " + yaml.safe_dump(row, default_flow_style=True, width=200).strip()
                          for row in cfg[group])
         (folder / (name + ".yaml")).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    write_configs(SUITE / "configs", EXPERIMENTS, spec)

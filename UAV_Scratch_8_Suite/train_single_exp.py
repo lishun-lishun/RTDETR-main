@@ -14,7 +14,8 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from UAV_Geometry_8Backbones_Suite.runtime import DATASETS, bind_gpu, cuda_fp32, dataset_config, write_data
 from UAV_Geometry_8Backbones_Suite.train_single_exp import run_lock, run_parent
-from UAV_Scratch_8_Suite.specs import EXPERIMENTS, PROJECT, ROOT, canonical, model_file
+from UAV_Scratch_8_Suite import specs
+from UAV_Scratch_8_Suite.specs import ROOT
 
 RECIPE_FILE = ROOT / "ultralytics/cfg/anti_detr_default.yaml"
 ANTI_DETR_RECIPE = dict(
@@ -61,9 +62,9 @@ def verify_results(run, smoke):
     return args
 
 
-def prepare(parent, name, force):
+def prepare(parent, name, force, experiments=specs.EXPERIMENTS):
     run = parent / name
-    if (name not in EXPERIMENTS or run.resolve() != run or run.is_symlink()
+    if (name not in experiments or run.resolve() != run or run.is_symlink()
             or run == ROOT or run in ROOT.parents):
         raise ValueError(f"Unsafe run directory: {run}")
     if run.exists() and any(run.iterdir()):
@@ -80,9 +81,9 @@ def prepare(parent, name, force):
     return run
 
 
-def train(args):
+def train(args, suite=specs):
     name = args.exp
-    cfg = model_file(name)
+    cfg = suite.model_file(name)
     parent = run_parent(args.project, args.dataset, args.smoke)
     locked = recipe(args.smoke)
     data = dataset_config(args.dataset, args.data)
@@ -98,7 +99,7 @@ def train(args):
 
     cuda_fp32()
     with run_lock(parent, name):
-        run = prepare(parent, name, args.force_restart)
+        run = prepare(parent, name, args.force_restart, suite.EXPERIMENTS)
         resolved = write_data(data, run / "_data", args.smoke)
 
         class ScratchTrainer(RTDETRTrainer):
@@ -106,8 +107,8 @@ def train(args):
                 # Do not enter the generic .pt / resume path, even if an old checkpoint exists.
                 if self.args.pretrained or self.args.resume or self.resume or Path(self.model).resolve() != cfg:
                     raise RuntimeError("Only a new model built from this experiment's YAML is allowed")
-                self.model = build(name)
-                self.head_hash = digest(validate_graph(self.model, name))
+                self.model = build(name, suite)
+                self.head_hash = digest(validate_graph(self.model, name, suite))
                 return None
 
             def build_dataset(self, img_path, mode="val", batch=None):
@@ -147,17 +148,17 @@ def train(args):
         print(f"[VERIFIED] {run}", flush=True)
 
 
-def main():
+def main(suite=specs):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    p.add_argument("--exp", required=True, type=canonical)
+    p.add_argument("--exp", required=True, type=suite.canonical)
     p.add_argument("--device", default="0")
-    p.add_argument("--project", type=Path, default=PROJECT)
+    p.add_argument("--project", type=Path, default=suite.PROJECT)
     p.add_argument("--dataset", choices=DATASETS, default=DATASETS[0])
     p.add_argument("--data", type=Path)
     p.add_argument("--smoke", action="store_true")
     p.add_argument("--force-restart", action="store_true", help="Archive only this run, then start clean")
     p.add_argument("--execute", action="store_true")
-    train(p.parse_args())
+    train(p.parse_args(), suite)
 
 
 if __name__ == "__main__":

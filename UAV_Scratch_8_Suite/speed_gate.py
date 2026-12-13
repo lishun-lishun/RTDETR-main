@@ -11,15 +11,16 @@ from UAV_Geometry_8Backbones_Suite.runtime import bind_gpu, cuda_fp32
 from UAV_Geometry_8Backbones_Suite.speed_gate import (
     capture, count_flops, prediction_error, timing_args, timing_options, timing_pair,
 )
-from UAV_Scratch_8_Suite.specs import PROJECT, R18, select
+from UAV_Scratch_8_Suite import specs
+from UAV_Scratch_8_Suite.specs import R18
 
 
-def inspect(name):
+def inspect(name, suite=specs, reference=None):
     import torch
     from UAV_Scratch_8_Suite.model import build, digest, validate_graph
 
-    model = build(name).eval()
-    row = dict(name=name, initial_head_sha256=digest(validate_graph(model, name)),
+    model = build(name, suite).eval()
+    row = dict(name=name, initial_head_sha256=digest(validate_graph(model, name, suite)),
                train_params=sum(p.numel() for p in model.parameters()))
     with torch.no_grad():
         # Same disposable BN calibration as the repository reference timing harness.
@@ -76,16 +77,16 @@ def inspect(name):
         torch.testing.assert_close(after, model(x)[0], atol=1e-6, rtol=1e-5)
         gf, counter = count_flops(model, x)
     params = sum(p.numel() for p in model.parameters())
-    if not math.isfinite(gf) or gf <= 0 or (name != R18 and not (9e6 <= params <= 13e6 and gf <= 48)):
+    if not math.isfinite(gf) or gf <= 0 or not suite.valid_budget(name, params, gf, reference):
         raise RuntimeError(f"{name} outside cost budget: {params}, {gf}")
     row.update(fused_params=params, gflops=gf, counter=counter, feature_rel_error=error,
                aligned_prediction_error=pred_error)
     return model, row
 
 
-def main():
+def main(suite=specs):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    p.add_argument("--out", type=Path, default=PROJECT / "_gate")
+    p.add_argument("--out", type=Path, default=suite.PROJECT / "_gate")
     p.add_argument("--only", default="all")
     p.add_argument("--structure-only", action="store_true")
     p.add_argument("--require-speed", action="store_true", help="Fail if either main latency exceeds paired R18")
@@ -104,8 +105,8 @@ def main():
     meta = dict(device="CPU" if args.structure_only else torch.cuda.get_device_name(0),
                 torch=str(torch.__version__), imgsz=640, synthetic=True, fused=True,
                 warmup_iters_rounds=None if args.structure_only else timing_args(args), models=rows)
-    for name in dict.fromkeys([R18, *select(args.only)]):
-        model, row = inspect(name)
+    for name in dict.fromkeys([R18, *suite.select(args.only)]):
+        model, row = inspect(name, suite, rows[0] if rows else None)
         if name == R18:
             ref = model
         elif row["initial_head_sha256"] != rows[0]["initial_head_sha256"]:

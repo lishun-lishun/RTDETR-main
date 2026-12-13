@@ -1166,6 +1166,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         elif t == "ScratchPyramid":
             from UAV_Scratch_8_Suite.backbones import ScratchPyramid as m
             c2 = m.out_channels
+        elif t == "R18APyramid":
+            from UAV_R18_A_Suite.backbones import R18APyramid as m
+            c2 = m.out_channels
         elif t == "B4_FullStage1_S3":
             from UAV_10Backbones_Suite.backbones import B4_FullStage1_S3 as m
             c2 = (80, 160, 224)

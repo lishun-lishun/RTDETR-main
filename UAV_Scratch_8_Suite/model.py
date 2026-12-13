@@ -4,18 +4,18 @@ import hashlib
 import torch
 from torch import nn
 
-from .backbones import ScratchPyramid
-from .specs import EXPERIMENTS, R18, model_file, spec
+from . import specs
+from .specs import R18
 
 
-def validate_graph(model, name):
-    cfg = spec(name)
+def validate_graph(model, name, suite=specs):
+    cfg = suite.spec(name)
     if any(model.yaml.get(k) != v for k, v in cfg.items()):
         raise RuntimeError(f"Model changed after YAML parsing: {name}")
     first = len(cfg["backbone"])
     if name != R18:
         body = model.model[0]
-        if not isinstance(body, ScratchPyramid) or body.variant != EXPERIMENTS[name]:
+        if type(body).__name__ != cfg["backbone"][0][2] or body.variant != suite.EXPERIMENTS[name]:
             raise RuntimeError(f"Incorrect scratch model: {name}")
     tail = list(model.model)[first:]
     if len(tail) != len(cfg["head"]):
@@ -37,25 +37,25 @@ def digest(module):
     return fingerprint.hexdigest()
 
 
-def build(name):
+def build(name, suite=specs):
     from ultralytics.nn.tasks import RTDETRDetectionModel
 
     # A different backbone consumes a different number of random draws. Construct the
     # native reference once, entirely in RAM, and preserve its RNG stream for training.
     torch.random.default_generator.manual_seed(0)
-    reference = RTDETRDetectionModel(str(model_file(R18)), nc=1, verbose=False)
+    reference = RTDETRDetectionModel(str(suite.model_file(R18)), nc=1, verbose=False)
     if name == R18:
-        validate_graph(reference, name)
+        validate_graph(reference, name, suite)
         return reference
     with torch.random.fork_rng(devices=[]):
         torch.random.default_generator.manual_seed(0)
-        model = RTDETRDetectionModel(str(model_file(name)), nc=1, verbose=False)
-    native = validate_graph(reference, R18)
-    target = validate_graph(model, name)
+        model = RTDETRDetectionModel(str(suite.model_file(name)), nc=1, verbose=False)
+    native = validate_graph(reference, R18, suite)
+    target = validate_graph(model, name, suite)
     # These are untrained modules from this call, never checkpoint weights. Keep
     # all native operations and update only their absolute routing indices.
     for old, new in zip(native, target):
         old.i, old.f = new.i, new.f
         model.model[new.i] = old
-    validate_graph(model, name)
+    validate_graph(model, name, suite)
     return model
