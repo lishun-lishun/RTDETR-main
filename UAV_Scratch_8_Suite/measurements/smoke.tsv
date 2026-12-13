@@ -1,0 +1,9 @@
+name	epochs	train_images	val_images	seed	batch	amp	tf32	pretrained	optimizer	momentum	warmup_epochs	last_train_giou_loss	last_train_cls_loss	last_train_l1_loss	best_bytes	last_bytes	best_reloaded	initial_head_sha256
+00_Baseline_R18	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7618	71.663	2.8374	80662847	80662847	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+01_CompactResNet_Scratch	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7154	78.21	2.9878	50896183	50896183	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+02_Z1_DetailBridgeNet	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7801	82.817	2.8672	51449113	51449113	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+03_Z2_IsoFoldNet	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7957	78.941	2.7951	51670680	51670680	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+04_Z3_NullSpaceNet	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7788	76.589	2.9113	50896119	50896119	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+05_Z4_ScaleShareNet	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.6396	79.668	2.7908	46547127	46547127	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+06_Z5_DualDepthNet	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.6513	95.265	3.1212	47907225	47907225	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
+07_Z1_UnconstrainedBridge	2	24	2	0	8	False	False	False	AdamW	0.9	2000	1.7166	84.351	2.9975	51449113	51449113	True	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd
