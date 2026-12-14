@@ -1,6 +1,6 @@
 # UAV_R18_DualStream_Suite: 面向微小无人机检测的 RT-DETR 2x2x2 全因子消融套件
 
-本套件围绕 `DUT-Anti-UAV`（可扩展至 `Det-Fly`、`NPS-Drones`、`TIB-Net`）上的 **100% 纯从零训练（无任何预训练权重、外部数据或外部教师）** 路线，在不修改原生 RT-DETR Neck（`AIFI 1024 + 4x RepC3(n=3)`）、原生三尺度 `RTDETRDecoder`（`3` 层、`300` 查询）以及锁死训练协议 `ultralytics/cfg/anti_detr_default.yaml` 的前提下，采用 **相位对齐（`P`）、非对称无人机双流骨干（`D`）、训练期 `P2` 浅层辅助监督（`A`）** 三个正交二值开关构建完整的 **`2 x 2 x 2 = 8` 组严格因果消融实验**。
+本套件围绕 `DUT-Anti-UAV`（可扩展至 `Det-Fly`、`NPS-Drones`、`TIB-Net`）上的 **100% 纯从零训练（无任何预训练权重、外部数据或外部教师）** 路线，在不修改原生 RT-DETR Neck（`AIFI 1024 + 4x RepC3(n=3)`）、原生三尺度 `RTDETRDecoder`（`3` 层、`300` 查询）以及严格锁定 `ultralytics/cfg/anti_detr_default.yaml` 优化与数据增强参数（统一跑满 `200 Epochs, patience=0`）的前提下，采用 **相位对齐（`P`）、非对称无人机双流骨干（`D`）、训练期 `P2` 浅层辅助监督（`A`）** 三个正交二值开关构建完整的 **`2 x 2 x 2 = 8` 组严格因果消融实验**。
 
 ---
 
@@ -92,11 +92,11 @@ python -u UAV_R18_DualStream_Suite/train_queue.py --gpus 0 --only all --data dat
 python -u UAV_R18_DualStream_Suite/evaluate.py --smoke --device 0 --warmup 2 --iters 3 --rounds 2
 ```
 
-### 2. 服务器 8 卡非 DDP 一键后台训练（150 Epochs，严格锁定 `anti_detr_default.yaml`）
+### 2. 服务器 8 卡非 DDP 一键后台训练（200 Epochs，严格锁定 `anti_detr_default.yaml`）
 ```bash
 GPUS=0,1,2,3,4,5,6,7 DATA=dataset/DUT-Anti-UAV.yaml bash UAV_R18_DualStream_Suite/launch_8.sh
 ```
-（若需指定部分空闲卡自动排队，例如 `GPUS=0,2,3,4,5,6,7`，直接修改 `GPUS=` 即可；如需归档旧目录重跑，末尾追加 `--force-restart`。）
+（默认 `EPOCHS=200`；若需指定部分空闲卡自动排队，例如 `GPUS=0,2,3,4,5,6,7`，直接修改 `GPUS=` 即可；如需归档旧目录重跑，末尾追加 `--force-restart`。）
 
 ### 3. 验证集筛选、因子主效应/交互效应分解与独立测试集报告
 严格先在 `val` 上完成模型与因子评估（输出标准 11 列表、逐档 `AP50..AP95` 及 `2x2x2` Yates 主效应/交互效应表），选定方案后再在 `test` 及跨数据集上做最终泛化验证：

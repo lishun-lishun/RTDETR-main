@@ -26,10 +26,28 @@ from UAV_Geometry_8Backbones_Suite.runtime import DATASETS, bind_gpu, cuda_fp32,
 from UAV_Geometry_8Backbones_Suite.speed_gate import count_flops, timing_args, timing_options, timing_pair
 from UAV_Geometry_8Backbones_Suite.train_single_exp import run_parent
 from UAV_R18_DualStream_Suite import specs
-from UAV_Scratch_8_Suite.evaluate import verify_runs
+from UAV_R18_DualStream_Suite.train_single_exp import DEFAULT_EPOCHS, verify_results
 
 R18 = specs.R18
 METRICS = ("mAP50_95", "AP75", "AP85", "mAP50")
+
+
+def verify_runs(parent: Path, names: list[str], smoke: bool, epochs: int = DEFAULT_EPOCHS) -> dict:
+    audit = {}
+    for name in names:
+        run = parent / name
+        locked = verify_results(run, smoke, epochs=epochs)
+        info = json.loads((run / "recipe_check.json").read_text(encoding="utf-8"))
+        if (info["source"] != "random" or info["start_epoch"] != 0 or info["smoke"] != smoke
+                or info["experiment"] != name or not info["completed"] or info["recipe"] != locked
+                or info["tf32"] or info["amp"] or info["accumulation"] != 1):
+            raise ValueError(f"Invalid training audit in {run}")
+        if audit and (info["initial_head_sha256"] != audit[names[0]]["initial_head_sha256"]
+                      or info["dataset"] != audit[names[0]]["dataset"]):
+            raise ValueError(f"Unmatched initialization or training dataset for {name}")
+        audit[name] = info
+        print(f"[VERIFIED] {name} epochs={locked['epochs']} head={info['initial_head_sha256'][:12]}", flush=True)
+    return audit
 
 
 def save_clean_tables(out: Path, rows: list[dict], meta: dict):
@@ -117,6 +135,7 @@ def factorial_effects(rows: list[dict]):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--only", default="all")
+    p.add_argument("--epochs", type=int, default=DEFAULT_EPOCHS)
     p.add_argument("--project", type=Path, default=specs.PROJECT)
     p.add_argument("--dataset", choices=DATASETS, default=DATASETS[0])
     p.add_argument("--data", type=Path)
@@ -128,7 +147,7 @@ def main():
 
     names = list(dict.fromkeys([R18, *specs.select(args.only)]))
     parent = run_parent(args.project, args.dataset, args.smoke)
-    audit = verify_runs(parent, names, args.smoke)
+    audit = verify_runs(parent, names, args.smoke, epochs=args.epochs)
     if args.audit_only:
         return
     split = "val" if args.smoke else args.split

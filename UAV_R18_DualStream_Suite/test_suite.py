@@ -72,6 +72,19 @@ class TestInterfaceAndEquivalence(unittest.TestCase):
         for name, code in specs.EXPERIMENTS.items():
             self.assertEqual(specs.FACTORS[name], VARIANTS[code])
 
+    def test_default_recipe_locks_200_epochs(self):
+        from UAV_R18_DualStream_Suite.train_single_exp import DEFAULT_EPOCHS, recipe
+
+        self.assertEqual(DEFAULT_EPOCHS, 200)
+        full = recipe(smoke=False)
+        smoke = recipe(smoke=True)
+        self.assertEqual(full["epochs"], 200)
+        self.assertEqual(full["patience"], 0)
+        self.assertFalse(full["amp"])
+        self.assertFalse(full["cos_lr"])
+        self.assertEqual(full["lrf"], 1.0)
+        self.assertEqual(smoke["epochs"], 2)
+
     def test_f000_matches_native_r18_bit_for_bit(self):
         """F000_Baseline_R18 must match native 00_Baseline_R18.yaml bit-for-bit in forward and params."""
         torch.random.default_generator.manual_seed(0)

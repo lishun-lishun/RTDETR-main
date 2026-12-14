@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 GPUS="${GPUS:-0,1,2,3,4,5,6,7}"
+EPOCHS="${EPOCHS:-200}"
 DATASET="${DATASET:-DUT-Anti-UAV}"
 ONLY="${ONLY:-all}"
 PROJECT="${PROJECT:-$ROOT/Final_UAV_R18_DualStream}"
@@ -30,6 +31,7 @@ python -u UAV_R18_DualStream_Suite/train_queue.py \
   --dataset "$DATASET" \
   --project "$PROJECT" \
   --gpus "$GPUS" \
+  --epochs "$EPOCHS" \
   --only "$ONLY" \
   "${DATA_ARGS[@]}" \
   "${EXTRA_ARGS[@]}"
@@ -43,6 +45,7 @@ nohup python -u UAV_R18_DualStream_Suite/train_queue.py \
   --dataset "$DATASET" \
   --project "$PROJECT" \
   --gpus "$GPUS" \
+  --epochs "$EPOCHS" \
   --only "$ONLY" \
   "${DATA_ARGS[@]}" \
   "${EXTRA_ARGS[@]}" \
