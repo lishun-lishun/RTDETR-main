@@ -36,7 +36,7 @@ def verify_runs(parent, names, smoke):
     return audit
 
 
-def main(suite=specs):
+def main(suite=specs, *, val_validator=None):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--only", default="all")
     p.add_argument("--project", type=Path, default=suite.PROJECT)
@@ -80,7 +80,8 @@ def main(suite=specs):
         pt = run / "weights/best.pt"
         detector = RTDETR(str(pt))
         validate_graph(detector.model, name, suite)
-        metrics = detector.val(data=str(data), split=split, device="", imgsz=640, batch=8, workers=4,
+        metrics = detector.val(validator=val_validator if split == "val" else None,
+                               data=str(data), split=split, device="", imgsz=640, batch=8, workers=4,
                                half=False, plots=False, max_det=300, verbose=False, save_json=False,
                                project=str(out), name=name, exist_ok=True)
         model = detector.model.cpu().float().eval().fuse(verbose=False)

@@ -84,12 +84,12 @@ def inspect(name, suite=specs, reference=None):
     return model, row
 
 
-def main(suite=specs):
+def main(suite=specs, *, max_ratio=1.0):
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--out", type=Path, default=suite.PROJECT / "_gate")
     p.add_argument("--only", default="all")
     p.add_argument("--structure-only", action="store_true")
-    p.add_argument("--require-speed", action="store_true", help="Fail if either main latency exceeds paired R18")
+    p.add_argument("--require-speed", action="store_true", help=f"Fail if either main latency exceeds {max_ratio:g} x paired R18")
     timing_options(p)
     args = p.parse_args()
     if args.require_speed and args.structure_only:
@@ -103,7 +103,7 @@ def main(suite=specs):
     args.out.mkdir(parents=True, exist_ok=True)
     rows = []
     meta = dict(device="CPU" if args.structure_only else torch.cuda.get_device_name(0),
-                torch=str(torch.__version__), imgsz=640, synthetic=True, fused=True,
+                torch=str(torch.__version__), imgsz=640, synthetic=True, fused=True, max_latency_ratio=max_ratio,
                 warmup_iters_rounds=None if args.structure_only else timing_args(args), models=rows)
     for name in dict.fromkeys([R18, *suite.select(args.only)]):
         model, row = inspect(name, suite, rows[0] if rows else None)
@@ -114,7 +114,7 @@ def main(suite=specs):
         if not args.structure_only:
             for mode, stats in timing_pair(ref, model, *timing_args(args)).items():
                 row.update({f"{mode}_{k}": v for k, v in stats.items()})
-            row["speed_ok"] = all(row[k + "_ratio"] <= 1.0 for k in ("fp16_b16", "fp32_b1"))
+            row["speed_ok"] = all(row[k + "_ratio"] <= max_ratio for k in ("fp16_b16", "fp32_b1"))
         rows.append(row)
         print(f"[OK] {name} {row['fused_params']/1e6:.3f}M {row['gflops']:.3f}G",
               {k: round(v, 4) for k, v in row.items() if k.endswith("_ratio")}, flush=True)
@@ -124,7 +124,8 @@ def main(suite=specs):
         writer.writeheader()
         writer.writerows(rows)
     slower = [r["name"] for r in rows if r.get("speed_ok") is False]
-    print(f"[SAVED] {args.out} | slower than paired R18 on at least one main metric: {slower}")
+    status = "structure only" if args.structure_only else f"exceeded {max_ratio:g} x paired R18: {slower}"
+    print(f"[SAVED] {args.out} | {status}")
     if slower and args.require_speed:
         sys.exit(2)
 
