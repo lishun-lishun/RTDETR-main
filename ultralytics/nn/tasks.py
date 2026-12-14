@@ -1169,6 +1169,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         elif t == "R18APyramid":
             from UAV_R18_A_Suite.backbones import R18APyramid as m
             c2 = m.out_channels
+        elif t == "R18DSPyramid":
+            from UAV_R18_DualStream_Suite.backbones import R18DSPyramid as m
+            c2 = m.out_channels
         elif t == "R18TPyramid":
             from UAV_R18_T_Suite.backbones import R18TPyramid as m
             c2 = m.out_channels
