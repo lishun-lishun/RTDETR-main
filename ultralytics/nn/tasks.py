@@ -650,6 +650,12 @@ class RTDETRDetectionModel(DetectionModel):
                 use_svfl=False, use_emasvfl=False, use_mal=False,
                 settings=self.yaml['dut_sparse_v3'])
             return criterion
+        # >>> SGP_DETR_SUITE_CRIT_BEGIN >>>
+        sgp_udbr_cfg = self.yaml.get('sgp_udbr')
+        if isinstance(sgp_udbr_cfg, dict) and sgp_udbr_cfg.get('enabled', False):
+            from SGP_DETR_Suite.criterion import build_udbr_criterion
+            return build_udbr_criterion(nc=self.nc, cfg=sgp_udbr_cfg)
+        # <<< SGP_DETR_SUITE_CRIT_END <<<
         return RTDETRDetectionLoss(nc=self.nc, use_vfl=True, use_sl=False, use_emasl=False, use_svfl=False, use_emasvfl=False, use_mal=False)
 
     @sure_loss_wrapper
@@ -1556,6 +1562,30 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         elif m is NRFeature:
             c2 = ch[f][int(args[0])]
         # <<< NECK_REBUILD_END <<<
+        # >>> SGP_DETR_SUITE_PARSE_BEGIN >>>
+        elif t == "HRPCBackbone":
+            from SGP_DETR_Suite.backbone import HRPCBackbone as m
+            m_ = m(*args)
+            c2 = tuple(m_.out_channels)
+            t = str(m)[8:-2].replace("__main__.", "")
+            m_.np = sum(x.numel() for x in m_.parameters())
+            m_.i, m_.f, m_.type = i, f, t
+            save.extend(x % i for x in ([f] if isinstance(f, int) else f) if x != -1)
+            layers.append(m_)
+            if i == 0:
+                ch = []
+            ch.append(c2)
+            continue
+        elif t == "DPADNeck":
+            from SGP_DETR_Suite.neck import DPADNeck as m
+            assert isinstance(f, list) and len(f) == 3 and n == 1
+            out_c = int(args[0]) if len(args) > 0 else 256
+            c2 = (out_c, out_c, out_c)
+            args = [[ch[x] for x in f], *args]
+        elif t == "BSDDecoder":
+            from SGP_DETR_Suite.decoder import BSDDecoder as m
+            args.insert(1, [ch[x] for x in f])
+        # <<< SGP_DETR_SUITE_PARSE_END <<<
         elif m in (RTDETRDecoder, UAVResearchDecoder, TinyUAVDecoder):  # special case, channels arg must be passed in index 1
             args.insert(1, [ch[x] for x in f])
         elif isinstance(m, str):
