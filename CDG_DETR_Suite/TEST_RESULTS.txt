@@ -1,0 +1,15 @@
+test_configs (test_configs.Config.test_configs) ... ok
+test_patch (test_configs.Config.test_patch) ... ok
+test_affine (test_core.Core.test_affine) ... ok
+test_cdpc (test_core.Core.test_cdpc) ... ok
+test_empty (test_core.Core.test_empty) ... ok
+test_labels (test_core.Core.test_labels) ... ok
+test_phase (test_core.Core.test_phase) ... ok
+test_protected (test_core.Core.test_protected) ... ok
+test_symmetric_line_limit (test_core.Core.test_symmetric_line_limit) ... ok
+test_wrapper (test_core.Core.test_wrapper) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.106s
+
+OK
