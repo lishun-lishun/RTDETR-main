@@ -16,6 +16,12 @@ SPECS = {
     "E5_Scale_HNP": ("dynamic", True, False),
     "E6_Utility_HNP": ("dynamic", False, True),
     "E7_SURE_HNP": ("dynamic", True, True),
+    "E8_Marginal_Dynamic": ("marginal", False, False),
+    "E9_Marginal_Scale": ("marginal", True, False),
+    "E10_Marginal_Utility": ("marginal", False, True),
+    "E11_Marginal_SURE": ("marginal", True, True),
+    "E12_GateConfidence_Utility": ("marginal", False, True),
+    "E13_GateConfidence_SURE": ("marginal", True, True),
 }
 SETTINGS = dict(
     probe_weight=0.1,
@@ -72,6 +78,8 @@ def generate(base):
         cfg["backbone"] = new[:9]
         cfg["head"] = new[9:]
         cfg["sure_hnp"] = copy.deepcopy(SETTINGS)
+        if name.startswith(("E12_", "E13_")):
+            cfg["sure_hnp"]["mug_confidence"] = "per_gate"
         result[name] = cfg
     return result
 
@@ -106,7 +114,7 @@ def main():
     p.add_argument("--check", action="store_true")
     args = p.parse_args()
     materialize(args.base, args.out, args.check)
-    print("Checked" if args.check else "Generated", "8 SURE YAMLs:", args.out)
+    print("Checked" if args.check else "Generated", f"{len(SPECS)} SURE YAMLs:", args.out)
 
 
 if __name__ == "__main__":

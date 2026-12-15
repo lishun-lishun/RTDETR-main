@@ -15,7 +15,7 @@ export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}" MKL_NUM_THREADS="${MKL_NUM_THREAD
 extra=()
 if [[ "${SMOKE:-0}" == 1 ]]; then extra+=(--smoke); fi
 [[ $# -eq 0 ]] || { echo 'Use ONLY, GPUS, DATA, PROJECT, SEED, EPOCHS or SMOKE environment variables'; exit 2; }
-[[ "$GPUS" =~ ^(0|[1-9][0-9]*)(,(0|[1-9][0-9]*))*$ && "$ONLY" =~ ^E[0-7](,E[0-7])*$ ]] || { echo 'Invalid GPU or experiment list'; exit 2; }
+[[ "$GPUS" =~ ^(0|[1-9][0-9]*)(,(0|[1-9][0-9]*))*$ && "$ONLY" =~ ^E([0-9]|1[0-3])(,E([0-9]|1[0-3]))*$ ]] || { echo 'Invalid GPU or experiment list'; exit 2; }
 IFS=, read -ra gpu <<< "$GPUS"
 IFS=, read -ra exp <<< "$ONLY"
 [[ ${#gpu[@]} -ge ${#exp[@]} ]] || { echo 'Need one GPU per selected experiment'; exit 2; }

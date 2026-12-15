@@ -70,7 +70,14 @@ class EpochMetrics:
             if key in counts or key == "route_by_size" or val is None:
                 continue
             n = metrics["images"]
-            if key in ("utility_gap", "utility_q_mean", "utility_entropy", "confidence", "active_frac", "kl"):
+            if key.startswith("mug_") or key in (
+                "utility_gap",
+                "utility_q_mean",
+                "utility_entropy",
+                "confidence",
+                "active_frac",
+                "kl",
+            ):
                 n = metrics["n_pos"] + metrics["n_neg"]
             elif key == "route_positive":
                 n = metrics["n_pos"]
@@ -107,6 +114,9 @@ class EpochMetrics:
                 p = result.get("route_" + group)
                 if p is not None:
                     result["gates_" + group] = dict(near=p[1] + p[3], far=p[2] + p[3])
+        if "gate_mean" in result:
+            second = result.pop("gate_image_second")
+            result["gate_image_var"] = [max(0.0, s - m * m) for s, m in zip(second, result["gate_mean"])]
         if result.get("native"):
             result["aux_over_native"] = result["auxiliary"] / result["native"]
         return result

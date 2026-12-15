@@ -1,4 +1,4 @@
-"""SURE-HNP V1: post-P3 residual ring aggregation and train-only utility probe.
+"""SURE-HNP: post-P3 ring aggregation with joint (V1) or marginal (V2) routing.
 Pure PyTorch, no external weights. GT is used only by the training loss and offline diagnostics.
 """
 
@@ -8,6 +8,14 @@ import math
 import torch
 import torch.nn.functional as F
 from torch import nn
+
+# SURE_MUG_V2
+from .mug_math import (
+    effective_gates,
+    marginal_kl,
+    marginal_targets,
+    route_probabilities,
+)
 
 MODES = ("00", "10", "01", "11")
 
@@ -90,9 +98,10 @@ class SureHNP(SureTap):
         self, c, width=16, mode="dynamic", use_scale=False, use_utility=False, alpha=0.1, probe_width=32
     ):
         super().__init__(c, probe_width)
-        if mode not in ("fixed", "static", "dynamic"):
+        marginal = mode == "marginal"
+        if mode not in ("fixed", "static", "dynamic", "marginal"):
             raise ValueError(mode)
-        if (use_scale or use_utility) and mode != "dynamic":
+        if (use_scale or use_utility) and mode not in ("dynamic", "marginal"):
             raise ValueError("scale/utility require dynamic route")
         self.mode = mode
         self.use_scale = bool(use_scale)
@@ -105,19 +114,19 @@ class SureHNP(SureTap):
         self.out = nn.Conv2d(width, c, 1, bias=False)
         if mode == "static":
             self.route_logits = nn.Parameter(torch.zeros(4))
-        if mode == "dynamic":
+        if mode in ("dynamic", "marginal"):
             self.descriptor = nn.Sequential(nn.Conv2d(6 * width, 32, 1), nn.SiLU())
             if self.use_scale:
                 self.scale_head = nn.Conv2d(32, 1, 1)
                 nn.init.constant_(self.scale_head.bias, -4.0)
-            self.route_head = nn.Conv2d(32 + int(self.use_scale), 4, 1)
+            self.route_head = nn.Conv2d(32 + int(self.use_scale), 2 if marginal else 4, 1)
             nn.init.zeros_(self.route_head.weight)
             nn.init.zeros_(self.route_head.bias)
         self.override = None
         self.record = False
         self.last_stats = None
 
-    def _weights(self, z):
+    def _weights(self, z, *, diagnostic=True):
         b, _, h, w = z.shape
         scale = None
         if self.mode == "fixed":
@@ -133,14 +142,18 @@ class SureHNP(SureTap):
                 scale = self.scale_head(d)
                 d = torch.cat((d, ((scale + 4.0) / 4.0).clamp(-3, 3)), 1)
             logits = self.route_head(d)
-        p = logits.float().softmax(1).to(z.dtype)
+        if self.mode == "marginal":
+            # Keep the 4-channel diagnostic representation off the normal inference path.
+            p = route_probabilities(logits) if diagnostic else None
+        else:
+            p = logits.float().softmax(1).to(z.dtype)
         return p, scale, logits
 
     def forward(self, x):
         z = self.norm(self.project(x))
         r1 = self.near(z)
         r2 = self.far(z)
-        p, scale, logits = self._weights(z)
+        p, scale, logits = self._weights(z, diagnostic=self.record or self.override is not None)
         if self.override is not None:
             if self.training:
                 raise RuntimeError("Route interventions are eval-only")
@@ -155,19 +168,30 @@ class SureHNP(SureTap):
                 p = p.reshape(b, k, -1)[:, :, idx].reshape(b, k, h, w)
             else:
                 raise ValueError(self.override)
-        g1 = p[:, 1:2] + p[:, 3:4]
-        g2 = p[:, 2:3] + p[:, 3:4]
+        if self.mode == "marginal":
+            # Direct execution uses two actual gates; p is only a diagnostic view.
+            gates = logits.float().sigmoid() if self.override is None else effective_gates(p)
+            g1, g2 = gates.to(r1.dtype).split(1, dim=1)
+        else:
+            g1 = p[:, 1:2] + p[:, 3:4]
+            g2 = p[:, 2:3] + p[:, 3:4]
         y = x + self.alpha * self.out(g1 * r1 + g2 * r2)
         if self.capture and self.training:
             self.cache = (x, r1, r2, scale, logits)
         if self.record:
             with torch.no_grad():
+                actual = torch.cat((g1, g2), 1).float()
+                spatial = actual.var((2, 3), unbiased=False)
+                means = actual.mean((2, 3)).double()
                 self.last_stats = {
                     "intervention": self.override or "learned",
                     "mode_mean": p.float().mean((0, 2, 3)).cpu().tolist(),
                     "spatial_std": p.float().std((2, 3), unbiased=False).mean(0).cpu().tolist(),
-                    "near_mean": float(g1.float().mean()),
-                    "far_mean": float(g2.float().mean()),
+                    "near_mean": float(means[:, 0].mean()),
+                    "far_mean": float(means[:, 1].mean()),
+                    "gate_spatial_std": spatial.sqrt().mean(0).tolist(),
+                    "gate_spatial_var": spatial.mean(0).tolist(),
+                    "gate_image_second": means.square().mean(0).tolist(),
                 }
         return y
 
@@ -295,7 +319,7 @@ def probe_errors(tap, x, r1, r2, batch, settings):
     return b, y, p, obj, geo, target, cls, box
 
 
-def auxiliary_loss(tap, batch, settings):
+def auxiliary_loss(tap, batch, settings, *, return_terms=False):
     if tap.cache is None or tap.probe is None:
         raise RuntimeError("SURE capture missing (external preds or stripped checkpoint?)")
     x, r1, r2, scale, logits = tap.cache
@@ -313,24 +337,33 @@ def auxiliary_loss(tap, batch, settings):
         pred_s = scale[b, 0, y, p].float()
         scale_loss = F.smooth_l1_loss(pred_s[geo], t[geo], beta=0.5) if geo.any() else pred_s.sum() * 0
     if tap.use_utility:
-        with torch.no_grad():
-            ell = cls.detach() + box.detach() * geo[:, None]
-            q, gap, conf = utility_targets(
-                ell, float(settings.get("temperature", 0.3)), float(settings.get("min_gap", 0.05))
+        ell = cls.detach() + box.detach() * geo[:, None]
+        if logits.shape[1] == 2:
+            q, target_g, gain_g, gap, conf_g = marginal_targets(
+                ell,
+                float(settings.get("temperature", 0.3)),
+                float(settings.get("min_gap", 0.05)),
+                settings.get("mug_confidence", "shared"),
             )
-
-        logp = logits[b, :, y, p].float().log_softmax(1)
-        per = F.kl_div(logp, q, reduction="none").sum(1)
-        # Do not renormalize by confidence: low-gap samples must remain weak.
-        route = balanced_mean(per * conf, obj)
+            per_g = marginal_kl(logits[b, :, y, p], target_g)
+            per = per_g.sum(1)
+            conf = conf_g.mean(1)  # legacy aggregate metric only
+            route = balanced_mean((per_g * conf_g).sum(1), obj)
+        else:
+            with torch.no_grad():
+                q, gap, conf = utility_targets(
+                    ell, float(settings.get("temperature", 0.3)), float(settings.get("min_gap", 0.05))
+                )
+            logp = logits[b, :, y, p].float().log_softmax(1)
+            per = F.kl_div(logp, q, reduction="none").sum(1)
+            route = balanced_mean(per * conf, obj)
     warm = int(settings.get("warmup_epochs", 10))
     ramp = max(1, int(settings.get("ramp_epochs", 10)))
     strength = min(1.0, max(0.0, (tap.epoch - warm + 1) / ramp)) if tap.use_utility else 0.0
-    loss = (
-        float(settings.get("probe_weight", 0.1)) * probe
-        + float(settings.get("scale_weight", 0.1)) * scale_loss
-        + strength * float(settings.get("utility_weight", 0.1)) * route
-    )
+    weighted_probe = float(settings.get("probe_weight", 0.1)) * probe
+    weighted_scale = float(settings.get("scale_weight", 0.1)) * scale_loss
+    weighted_route = strength * float(settings.get("utility_weight", 0.1)) * route
+    loss = weighted_probe + weighted_scale + weighted_route
     with torch.no_grad():
         metrics = {
             "images": len(x),
@@ -354,11 +387,25 @@ def auxiliary_loss(tap, batch, settings):
                 kl=float(per.mean()),
                 route_weighted=float(route) * strength * float(settings.get("utility_weight", 0.1)),
             )
+        if q is not None and len(q) and logits.shape[1] == 2:
+            metrics.update(
+                mug_target=target_g.mean(0).tolist(),
+                mug_abs_gain=gain_g.abs().mean(0).tolist(),
+                mug_confidence=conf_g.mean(0).tolist(),
+                mug_active=(conf_g > 0).float().mean(0).tolist(),
+                mug_kl=per_g.mean(0).tolist(),
+            )
         if logits is not None:
-            dense = logits.detach().float().softmax(1)
+            dense = route_probabilities(logits.detach())
             pp = dense[b, :, y, p]
             means = dense.mean((2, 3))
-            gates = torch.stack((dense[:, 1] + dense[:, 3], dense[:, 2] + dense[:, 3]), 1)
+            gates = logits.detach().float().sigmoid() if logits.shape[1] == 2 else effective_gates(dense)
+            gate_means = gates.mean((2, 3)).double()
+            metrics.update(
+                gate_mean=gate_means.mean(0).tolist(),
+                gate_image_second=gate_means.square().mean(0).tolist(),
+                gate_spatial_var=gates.var((2, 3), unbiased=False).mean(0).tolist(),
+            )
             metrics.update(
                 p_mean=means.mean(0).tolist(),
                 p_image_second=means.square().mean(0).tolist(),
@@ -382,6 +429,8 @@ def auxiliary_loss(tap, batch, settings):
                     }
             if scale is not None and geo.any():
                 metrics["scale_mae_log2"] = float((pred_s[geo] - t[geo]).abs().mean())
+    if return_terms:
+        return loss, metrics, dict(probe=weighted_probe, scale=weighted_scale, utility=weighted_route)
     return loss, metrics
 
 

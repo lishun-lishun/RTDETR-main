@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from SURE_HNP_Suite.tools.generate import SPECS
 from SURE_HNP_Suite.training import config_path, paired_model
 from UAV_Geometry_8Backbones_Suite.runtime import bind_gpu, cuda_fp32
 from UAV_Geometry_8Backbones_Suite.speed_gate import (
@@ -97,7 +98,7 @@ def prepare(name):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--device", default="0")
-    p.add_argument("--only", default="E0,E1,E2,E3,E4,E5,E6,E7")
+    p.add_argument("--only", default=",".join(e.split("_")[0] for e in SPECS))
     p.add_argument("--structure-only", action="store_true")
     p.add_argument("--warmup", type=int, default=30)
     p.add_argument("--iters", type=int, default=100)

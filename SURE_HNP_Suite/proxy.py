@@ -7,6 +7,7 @@ from itertools import zip_longest
 import numpy as np
 import torch
 
+from .modules.mug_math import marginal_targets
 from .modules.sure_core import MODES, probe_errors, utility_targets
 
 
@@ -17,7 +18,16 @@ def probe_rows(tap, x, batch, settings):
         raise ValueError("Proxy diagnostics need an unstripped validation checkpoint")
     z = tap.norm(tap.project(x))
     b, y, col, obj, geo, _, cls, box = probe_errors(tap, x, tap.near(z), tap.far(z), batch, settings)
-    q, gap, conf = utility_targets(cls + box * geo[:, None], settings["temperature"], settings["min_gap"])
+    ell = cls + box * geo[:, None]
+    marginal = tap.mode == "marginal"
+    if marginal:
+        policy = settings.get("mug_confidence", "shared")
+        q, target, gain, gap, weights = marginal_targets(
+            ell, settings["temperature"], settings["min_gap"], policy
+        )
+        conf = weights.mean(1)
+    else:
+        q, gap, conf = utility_targets(ell, settings["temperature"], settings["min_gap"])
     h, w = x.shape[-2:]
     rows = [dict(grid_hw=[h, w], targets=[], negative_yx=[]) for _ in x]
     indices = batch["batch_idx"].flatten().cpu()
@@ -37,9 +47,15 @@ def probe_rows(tap, x, batch, settings):
             idx = lookup[(i, cy, cx)]
             if idx is None:
                 raise RuntimeError("Ambiguous cell received a geometry target")
-            rows[i]["targets"].append(
-                dict(gt_index=idx, q=q[j].tolist(), gap=gap[j].item(), confidence=conf[j].item())
-            )
+            record = dict(gt_index=idx, q=q[j].tolist(), gap=gap[j].item(), confidence=conf[j].item())
+            if marginal:
+                record.update(
+                    mug_target=target[j].tolist(),
+                    mug_gain=gain[j].tolist(),
+                    mug_confidence=weights[j].tolist(),
+                    confidence_policy=policy,
+                )
+            rows[i]["targets"].append(record)
     return rows
 
 
@@ -58,6 +74,8 @@ def compare_proxy(project):
     """Center the two measurements per GT to exclude between-object difficulty."""
     images = instances = usable = active = untied = agree = 0
     negatives = border = 0
+    active_gates = np.zeros(2, dtype=int)
+    gate_points = 0
     qq = ii = qi = 0.0
     with ExitStack() as stack:
         files = [
@@ -82,6 +100,9 @@ def compare_proxy(project):
                 ov = np.array([best_overlap(gt, r["pred_xyxy_score"]) for r in modes])
                 usable += 1
                 active += int(t["confidence"] > 0)
+                if "mug_confidence" in t:
+                    active_gates += np.asarray(t["mug_confidence"]) > 0
+                    gate_points += 1
                 if (q == q.max()).sum() == 1 and (ov == ov.max()).sum() == 1:
                     untied += 1
                     agree += int(q.argmax() == ov.argmax())
@@ -99,6 +120,7 @@ def compare_proxy(project):
         border_fraction=border / negatives if negatives else None,
         unambiguous=usable,
         active=active,
+        active_gate_counts=active_gates.tolist() if gate_points else None,
         within_gt_pearson_q_vs_best_iou_top10=float(qi / np.sqrt(qq * ii))
         if qq > 0 and ii > 0 and usable > 1
         else None,

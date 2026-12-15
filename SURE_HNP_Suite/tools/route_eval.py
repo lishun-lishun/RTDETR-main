@@ -31,9 +31,13 @@ def evaluate(weights, data, folder, mode, seed, batch, workers, save_predictions
             self.calls = self.visited = 0
             self.modes = [0.0] * 4
             self.spatial = [0.0] * 4
+            self.gate_means = [0.0] * 2
+            self.gate_spatial = [0.0] * 2
+            self.gate_spatial_var = [0.0] * 2
+            self.gate_image_second = [0.0] * 2
             self.hook = None
             if proxy and (not taps or taps[0].probe is None or not settings):
-                raise ValueError("--proxy requires an unstripped E2–E7 checkpoint with a probe")
+                raise ValueError("--proxy requires an unstripped E2–E13 checkpoint with a probe")
             if taps:
                 # Work on the actual, fused AutoBackend and exclude its warmup forward.
                 set_route(model, None if mode == "learned" else mode, record=True)
@@ -51,6 +55,11 @@ def evaluate(weights, data, folder, mode, seed, batch, workers, save_predictions
                     for i in range(4):
                         self.modes[i] += n * stats["mode_mean"][i]
                         self.spatial[i] += n * stats["spatial_std"][i]
+                    for i, key in enumerate(("near_mean", "far_mean")):
+                        self.gate_means[i] += n * stats[key]
+                        self.gate_spatial[i] += n * stats["gate_spatial_std"][i]
+                        self.gate_spatial_var[i] += n * stats["gate_spatial_var"][i]
+                        self.gate_image_second[i] += n * stats["gate_image_second"][i]
 
                 self.hook = taps[0].register_forward_hook(observe)
 
@@ -113,6 +122,15 @@ def evaluate(weights, data, folder, mode, seed, batch, workers, save_predictions
             raise RuntimeError("Validator bypassed the selected route")
         result["mode_mean"] = [x / val.visited for x in val.modes]
         result["mean_spatial_std"] = [x / val.visited for x in val.spatial]
+        result["gate_mean"] = [x / val.visited for x in val.gate_means]
+        result["gate_spatial_std"] = [x / val.visited for x in val.gate_spatial]
+        result["gate_spatial_var"] = [x / val.visited for x in val.gate_spatial_var]
+        result["gate_image_var"] = [
+            max(0.0, moment / val.visited - mean**2)
+            for moment, mean in zip(val.gate_image_second, result["gate_mean"])
+        ]
+        if mode in MODES and result["gate_mean"] != [float(bit) for bit in mode]:
+            raise RuntimeError(f"Expected fixed gates {mode}, got {result['gate_mean']}")
         if mode in MODES and result["mode_mean"][MODES.index(mode)] != 1.0:
             raise RuntimeError(f"Fixed intervention failed {mode}")
         if mode == "mean" and max(result["mean_spatial_std"]) > 1e-6:
@@ -136,7 +154,7 @@ def main():
     p.add_argument(
         "--proxy",
         action="store_true",
-        help="Compare val probe q with four fixed modes. Requires an unstripped E2–E7 model.",
+        help="Compare val probe q with four fixed modes. Requires an unstripped E2–E13 model.",
     )
     p.add_argument(
         "--save-all",

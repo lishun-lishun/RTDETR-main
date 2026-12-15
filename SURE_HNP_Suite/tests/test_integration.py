@@ -27,7 +27,7 @@ class Integration(unittest.TestCase):
         torch.manual_seed(11)
 
     def test_host_layout_and_patch(self):
-        self.assertEqual(len(materialize(check=True)), 8)
+        self.assertEqual(len(materialize(check=True)), 14)
         self.assertEqual(BASE.read_text(encoding="utf8"), config_path("E0").read_text(encoding="utf8"))
         src = (Path(__file__).resolve().parents[2] / "ultralytics/nn/tasks.py").read_text(encoding="utf-8")
         self.assertEqual(patch(src), src)

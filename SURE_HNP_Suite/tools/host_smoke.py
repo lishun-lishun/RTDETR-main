@@ -16,6 +16,7 @@ os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 import torch
 
 from SURE_HNP_Suite.modules.sure_core import SureTap, strip_aux
+from SURE_HNP_Suite.tools.generate import SPECS
 from SURE_HNP_Suite.training import config_path, paired_model
 
 
@@ -127,7 +128,7 @@ def main():
     p.add_argument("--repo", type=Path, default=ROOT)
     p.add_argument("--device", default="cpu")
     p.add_argument("--size", type=int, choices=(128, 640), default=128)
-    p.add_argument("--only", default="E0,E1,E2,E3,E4,E5,E6,E7")
+    p.add_argument("--only", default=",".join(e.split("_")[0] for e in SPECS))
     p.add_argument("--backward", action="store_true")
     p.add_argument("--amp", action="store_true", help="Additional diagnostic only, training stays FP32")
     p.add_argument("--out", type=Path)

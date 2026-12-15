@@ -28,7 +28,7 @@ def arguments():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--repo", type=Path, default=ROOT)
     exp = p.add_mutually_exclusive_group(required=True)
-    exp.add_argument("--exp", help="E0 to E7 or full experiment name")
+    exp.add_argument("--exp", help="E0 to E13 or full experiment name")
     exp.add_argument("--model", type=Path, help="Audited generated YAML only")
     p.add_argument("--data", type=Path, default=ROOT / "dataset/DUT-Anti-UAV.yaml")
     p.add_argument("--project", type=Path, default=ROOT / "runs/SURE_HNP")
