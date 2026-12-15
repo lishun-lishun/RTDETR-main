@@ -569,6 +569,10 @@ class ClassificationModel(BaseModel):
         return v8ClassificationLoss()
 
 
+# >>> SURE_HNP_SUITE >>>
+from SURE_HNP_Suite.modules.sure_core import SureHNP, SureTap, sure_loss_wrapper
+# <<< SURE_HNP_SUITE <<<
+
 class RTDETRDetectionModel(DetectionModel):
     """
     RTDETR (Real-time DEtection and Tracking using Transformers) Detection Model class.
@@ -648,6 +652,7 @@ class RTDETRDetectionModel(DetectionModel):
             return criterion
         return RTDETRDetectionLoss(nc=self.nc, use_vfl=True, use_sl=False, use_emasl=False, use_svfl=False, use_emasvfl=False, use_mal=False)
 
+    @sure_loss_wrapper
     def loss(self, batch, preds=None):
         """
         Compute the loss for the given batch of data.
@@ -1013,7 +1018,11 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
                         args[j] = a
 
         n = n_ = max(round(n * depth), 1) if n > 1 else n  # depth gain
-        if m in (Classify, Conv, ConvTranspose, GhostConv, Bottleneck, GhostBottleneck, SPP, SPPF, DWConv, DSConv, Focus,
+        if m in (SureTap, SureHNP):
+            if i != 6 or f != -1 or n != 1 or ch[f] != 128 or args[0] != ch[f]:
+                raise ValueError("SURE requires a single 128-channel post-P3 R18 tap at layer 6")
+            c2 = ch[f]
+        elif m in (Classify, Conv, ConvTranspose, GhostConv, Bottleneck, GhostBottleneck, SPP, SPPF, DWConv, DSConv, Focus,
                  BottleneckCSP, C1, C2, C2f, C3, C3TR, C3Ghost, nn.Conv2d, nn.ConvTranspose2d, DWConvTranspose2d, C3x, RepC3,
                  ConvNormLayer, StemConvDown, AAStemPool, DWRC3, C3_DWR, C2f_DWR, C3_DCNv2_Dynamic, C2f_DCNv2_Dynamic, BasicBlock_DCNv2_Dynamic, BottleNeck_DCNv2_Dynamic,
                  C3_DCNv2, C2f_DCNv2, BasicBlock_DCNv2, BottleNeck_DCNv2, C3_DCNv3, C2f_DCNv3, BasicBlock_DCNv3, BottleNeck_DCNv3,

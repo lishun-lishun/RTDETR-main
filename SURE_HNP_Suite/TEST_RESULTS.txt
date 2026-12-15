@@ -1,0 +1,23 @@
+test_drift (test_configs.Tests.test_drift) ... ok
+test_graph (test_configs.Tests.test_graph) ... ok
+test_patch (test_configs.Tests.test_patch) ... ok
+test_all_variants_grad (test_core.Tests.test_all_variants_grad) ... ok
+test_candidate_sample_equivalence (test_core.Tests.test_candidate_sample_equivalence) ... ok
+test_cpu_autocast (test_core.Tests.test_cpu_autocast) ... ok
+test_ignore_neg (test_core.Tests.test_ignore_neg) ... ok
+test_interventions (test_core.Tests.test_interventions) ... ok
+test_ring_mean_constant (test_core.Tests.test_ring_mean_constant) ... ok
+test_ring_support (test_core.Tests.test_ring_support) ... ok
+test_route_equal_initial (test_core.Tests.test_route_equal_initial) ... ok
+test_scale_target (test_core.Tests.test_scale_target) ... ok
+test_strip (test_core.Tests.test_strip) ... ok
+test_utility_gradient_is_router_not_probe (test_core.Tests.test_utility_gradient_is_router_not_probe) ... ok
+test_wrapper_cleanup_and_loss_shape (test_core.Tests.test_wrapper_cleanup_and_loss_shape) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.259s
+
+OK
+
+Environment: Python + PyTorch 2.10.0+cpu; CUDA unavailable; full Ultralytics fork not installed.
+Notes: original AMP test exposed no-grad autocast caching of probe parameter casts; disabled autocast for mining pass and retested successfully. YAML generator retains explicit decoder source indices [20,23,26] after inspecting host predict; graph save coverage tested. Installer idempotency tested on synthetic host fixture; not applied to user's actual repo. No real model training, CUDA performance, AP, or deployment exporter verified.
