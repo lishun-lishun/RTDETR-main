@@ -279,6 +279,8 @@ def format_md_section(title: str, headers: list[str], rows: list[list]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--suite", choices=("original", "hrnet_factorial"), default="original")
+    parser.add_argument("--seed", type=int, default=0, help="Training seed directory for hrnet_factorial")
     parser.add_argument("--dataset", type=str, default="DUT-Anti-UAV")
     parser.add_argument("--data", type=str, default="dataset/DUT-Anti-UAV.yaml")
     parser.add_argument("--split", choices=("test", "val"), default="test")
@@ -291,6 +293,13 @@ def main() -> None:
 
     base_dir = (REPO_ROOT / "Final_Last_Model" / args.dataset).resolve()
     out_dir = base_dir / "_eval_summary"
+    names = EXP_NAMES
+    if args.suite == "hrnet_factorial":
+        from Final_Last_Model_Suite.hrnet_factorial import FACTORS, comparison_rows, output_dir
+
+        names = list(FACTORS)
+        base_dir = output_dir(args.dataset, args.seed)
+        out_dir = base_dir / f"_eval_{args.split}"
     val_cache_dir = out_dir / "_val_runs"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -299,14 +308,17 @@ def main() -> None:
         custom = ""
     data_yaml = resolve_abs_dataset_yaml(args.dataset, custom_data=custom, out_root=out_dir)
 
-    train_rows = [read_train_summary(n, base_dir / n) for n in EXP_NAMES]
+    train_rows = [read_train_summary(n, base_dir / n) for n in names]
     results = []
-    for name in EXP_NAMES:
+    for name in names:
         cache = out_dir / f"{name}.json"
-        if cache.exists() and not args.force:
+        if args.suite == "original" and cache.exists() and not args.force:
             results.append(json.loads(cache.read_text(encoding="utf-8")))
             continue
         ckpt = base_dir / name / "weights" / "best.pt"
+        if not ckpt.exists() and args.suite == "hrnet_factorial":
+            print(f"[SKIP] Missing best.pt for {name}", flush=True)
+            continue
         if not ckpt.exists():
             alt = base_dir / name / "weights" / "last.pt"
             ckpt = alt if alt.exists() else None
@@ -381,7 +393,8 @@ def main() -> None:
     ]
     md_blocks.append(format_md_section(f"1. 标准 11 列测试集结果（{args.dataset} {args.split}）", h11, rows11))
 
-    base = next((r for r in results if r["model"] == "01_Baseline_R18"), results[0])
+    reference = "02_Baseline_HRNet" if args.suite == "hrnet_factorial" else "01_Baseline_R18"
+    base = next((r for r in results if r["model"] == reference), results[0])
     hd = [
         "模型",
         "ΔParams (M)",
@@ -444,6 +457,12 @@ def main() -> None:
         ]
         md_blocks.append(format_md_section("3. 按 mAP50:95 排名与 IoU 0.50 -> 0.95 逐档 AP 细分", h_iou, rows_iou))
 
+    if args.suite == "hrnet_factorial":
+        md_blocks.append(format_md_section(
+            "4. 相对每项指标最强对照的差值（百分点）",
+            ["模型", "比较对象", "ΔAP50", "ΔAP75", "ΔAP50:95", "结论"],
+            comparison_rows(results, train_rows),
+        ))
     md_report = "\n\n".join(md_blocks) + "\n"
     print("\n" + md_report, flush=True)
 
@@ -454,7 +473,8 @@ def main() -> None:
 
     (out_dir / "summary_report.md").write_text(md_report, encoding="utf-8")
     (out_dir / "summary.json").write_text(
-        json.dumps({"train": train_rows, "test": results}, ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps({"train": train_rows, (args.split if args.suite == "hrnet_factorial" else "test"): results},
+                   ensure_ascii=False, indent=2), encoding="utf-8"
     )
     with open(out_dir / "summary_11cols.tsv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter="\t")

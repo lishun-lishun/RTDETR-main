@@ -75,6 +75,7 @@ def resolve_dut_yaml(dataset: str, raw_data: str, out_root: Path) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--suite", choices=("original", "hrnet_factorial"), default="original")
     parser.add_argument("--dataset", type=str, default="DUT-Anti-UAV")
     parser.add_argument("--data", type=str, default="dataset/DUT-Anti-UAV.yaml")
     parser.add_argument("--gpus", type=str, default="0,1,2,3")
@@ -87,13 +88,21 @@ def main() -> None:
     parser.add_argument("--execute", action="store_true", help="Actually launch training (default is dry-run)")
     args = parser.parse_args()
 
-    # Auto-generate configs if missing
-    if any(not (CFG_DIR / f"{n}.yaml").is_file() for n in EXP_NAMES):
-        from Final_Last_Model_Suite.prepare_configs import build_all_configs
+    if args.suite == "hrnet_factorial":
+        from Final_Last_Model_Suite.hrnet_factorial import FACTORS, output_dir, prepare_configs
 
-        build_all_configs()
+        names = list(FACTORS)
+        out_root = output_dir(args.dataset, args.seed)
+        cfg_dir = out_root / "_configs"
+        prepare_configs(cfg_dir)
+    else:
+        names = EXP_NAMES
+        out_root = (REPO_ROOT / "Final_Last_Model" / args.dataset).resolve()
+        cfg_dir = CFG_DIR
+        if any(not (cfg_dir / f"{n}.yaml").is_file() for n in names):
+            from Final_Last_Model_Suite.prepare_configs import build_all_configs
 
-    out_root = (REPO_ROOT / "Final_Last_Model" / args.dataset).resolve()
+            build_all_configs()
     log_dir = out_root / "_logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     data_yaml = resolve_dut_yaml(args.dataset, args.data, out_root=out_root)
@@ -101,17 +110,17 @@ def main() -> None:
     if not gpus:
         parser.error("--gpus must specify at least one GPU ID")
 
-    selected = list(EXP_NAMES)
+    selected = list(names)
     if args.only:
         want = {x.strip() for x in args.only.split(",") if x.strip()}
-        unknown = want - set(EXP_NAMES)
+        unknown = want - set(names)
         if unknown:
             parser.error(f"Unknown experiment name(s): {sorted(unknown)}")
-        selected = [n for n in EXP_NAMES if n in want]
+        selected = [n for n in names if n in want]
 
     queue = []
     for name in selected:
-        yml = CFG_DIR / f"{name}.yaml"
+        yml = cfg_dir / f"{name}.yaml"
         if not yml.is_file():
             raise FileNotFoundError(f"Missing config {yml}. Run prepare_configs.py first.")
         if is_exp_completed(out_root / name, args.epochs):
