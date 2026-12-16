@@ -1,0 +1,5 @@
+model	epochs	batch	imgsz	pretrained	amp	seed	cos_lr	lrf	warmup_epochs	deterministic	completed	source	train_images	val_images	tf32	start_epoch	initial_head_sha256	best_bytes	last_bytes
+00_Baseline_R18	2	8	640	False	False	0	False	1.0	2000	True	True	random	24	2	False	0	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd	80662783	80662783
+C1_SignedCarry	2	8	640	False	False	0	False	1.0	2000	True	True	random	24	2	False	0	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd	80662847	80662847
+C2_LateStride	2	8	640	False	False	0	False	1.0	2000	True	True	random	24	2	False	0	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd	78447615	78447615
+C3_ContextLattice	2	8	640	False	False	0	False	1.0	2000	True	True	random	24	2	False	0	81008cf51a3d32d801e65fe36769262d0b1de007499c370b20653d1bc3f29efd	80662911	80662911

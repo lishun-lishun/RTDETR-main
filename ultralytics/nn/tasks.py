@@ -79,7 +79,12 @@ from UAV_Geometry_8Backbones_Suite.backbones import (
 )
 from ultralytics.nn.modules.exp28_plus import HRNetRepStarFast
 from ultralytics.nn.modules.band_native import BandRepStarFast, NativeResidualFusion
+from ultralytics.nn.modules.hrnet_detail import DetailReadoutHRNet, GuidedCellUpsample
 # <<< [EXP28_PLUS_END] <<<
+# >>> [ID_REALLOC_R18_BEGIN] >>>
+from R18_IDRealloc_Suite.id_realloc_r18 import IDReallocResNet18
+# <<< [ID_REALLOC_R18_END] <<<
+
 # >>> [EXP6_SPEED_BEGIN] >>>
 from ultralytics.nn.modules.exp6_speed import HRNetStarFast
 # <<< [EXP6_SPEED_END] <<<
@@ -569,6 +574,10 @@ class ClassificationModel(BaseModel):
         return v8ClassificationLoss()
 
 
+# >>> CDG_SUITE_BEGIN >>>
+from ultralytics.nn.modules.cdg_host import CDGStage, CDGProtectedFuse, GeometryBridge, AuxTap, cdg_loss_wrapper
+# <<< CDG_SUITE_END <<<
+
 # >>> SURE_HNP_SUITE >>>
 from SURE_HNP_Suite.modules.sure_core import SureHNP, SureTap, sure_loss_wrapper
 # <<< SURE_HNP_SUITE <<<
@@ -659,6 +668,7 @@ class RTDETRDetectionModel(DetectionModel):
         return RTDETRDetectionLoss(nc=self.nc, use_vfl=True, use_sl=False, use_emasl=False, use_svfl=False, use_emasvfl=False, use_mal=False)
 
     @sure_loss_wrapper
+    @cdg_loss_wrapper
     def loss(self, batch, preds=None):
         """
         Compute the loss for the given batch of data.
@@ -979,6 +989,14 @@ from RTDETR_Neck_Rebuild.modules import (NRFeature, NativePreservingFusion, Conf
 from ultralytics.nn.modules.exp32_demand import HRNetDemandExp32
 # <<< EXP32_DEMAND_FUSION <<<
 
+# >>> EXP32_COOPERATIVE_NECK >>>
+from Exp32_Cooperative_Neck.model import CooperativeBackboneNeck, FrozenL2Backbone
+# <<< EXP32_COOPERATIVE_NECK <<<
+
+# >>> AUTOPATH_L2_SUITE >>>
+from ultralytics.nn.modules.autopath_l2 import AutoPathExp32, AutoPathHRNet, AutoPathV2Exp32, AutoPathV2HRNet, AutoPathV3Exp32, AutoPathV3HRNet
+# <<< AUTOPATH_L2_SUITE <<<
+
 def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, input_channels(3)
     """Parse a YOLO model.yaml dictionary into a PyTorch model."""
     import ast
@@ -1187,6 +1205,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         elif t == "R18DSPyramid":
             from UAV_R18_DualStream_Suite.backbones import R18DSPyramid as m
             c2 = m.out_channels
+        elif t == "FrontierR18Pyramid":
+            from UAV_Frontier_R18_Suite.backbones import FrontierR18Pyramid as m
+            c2 = m.out_channels
         elif t == "R18TPyramid":
             from UAV_R18_T_Suite.backbones import R18TPyramid as m
             c2 = m.out_channels
@@ -1195,6 +1216,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = m.out_channels
         elif t == "R18LiftPyramid":
             from UAV_R18_Lift_Suite.backbones import R18LiftPyramid as m
+            c2 = m.out_channels
+        elif t == "R18CPyramid":
+            from UAV_R18_C_Suite.backbones import R18CPyramid as m
             c2 = m.out_channels
         elif t == "B4_FullStage1_S3":
             from UAV_10Backbones_Suite.backbones import B4_FullStage1_S3 as m
@@ -1281,7 +1305,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
         # <<< [UAV_PAPER_INNOVATIONS_END] <<<
         # >>> [RTHRNET_W18_BEGIN] >>>
         # >>> [EXP28_PLUS_BEGIN] >>>
-        elif m in (HRNetRepStarFast, BandRepStarFast, HRNetDemandExp32):
+        elif m in (HRNetRepStarFast, BandRepStarFast, HRNetDemandExp32, CooperativeBackboneNeck, FrozenL2Backbone, AutoPathExp32, AutoPathHRNet, AutoPathV2Exp32, AutoPathV2HRNet, AutoPathV3Exp32, AutoPathV3HRNet, IDReallocResNet18):
             m_ = m(*args)
             c2 = list(m_.out_channels)
             t = str(m)[8:-2].replace("__main__.", "")
@@ -1344,7 +1368,7 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             args = [c1, *args]
         # <<< [SFGD_NECK_END] <<<
         # >>> [HRNET_LITE_SUITE_BEGIN] >>>
-        elif m in (BaseHRNetV2W18, HRNetPruneS4, HRNetPConvRep, HRNetStarRep, FastHRNetBackbone, StarHRFastBackbone, StarHRBalancedBackbone, StarHRTurboBackbone):
+        elif m in (BaseHRNetV2W18, DetailReadoutHRNet, HRNetPruneS4, HRNetPConvRep, HRNetStarRep, FastHRNetBackbone, StarHRFastBackbone, StarHRBalancedBackbone, StarHRTurboBackbone):
             m_ = m(*args)
             c2 = list(m_.out_channels)
             t = str(m)[8:-2].replace("__main__.", "")
@@ -1400,6 +1424,14 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             c2 = ch[f[0]]
             args = [ch[f[1]], *args]
         # <<< [NECK_INNOVATIONS_END] <<<
+        # >>> [CDG_SUITE_PARSER] >>>
+        elif m in (CDGStage, AuxTap):
+            c1, c2 = ch[f], args[0]
+            args = [c1, c2, *args[1:]]
+        elif m in (GeometryBridge, CDGProtectedFuse):
+            c2 = args[0]
+            args = [[ch[x] for x in f], c2, *args[1:]]
+        # <<< [CDG_SUITE_PARSER] <<<
         # >>> [NECK_V2_BEGIN] >>>
         elif m in (
             ConvBNAct,
@@ -1548,6 +1580,9 @@ def parse_model(d, ch, verbose=True, warehouse_manager=None):  # model_dict, inp
             args.insert(1, [ch[x] for x in f])
         # <<< [IMP3_INNOVATIONS_END] <<<
         # >>> NECK_REBUILD_BEGIN >>>
+        elif m is GuidedCellUpsample:
+            c2 = ch[f[0]]
+            args = [c2, ch[f[1]], *args]
         elif m in (NativePreservingFusion, NativeResidualFusion, PredictiveResidualFusion):
             assert isinstance(f, list) and len(f) == 2 and n == 1
             c2 = int(args[0])

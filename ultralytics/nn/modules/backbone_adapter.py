@@ -28,6 +28,7 @@ class BackboneSpec:
 
 BACKBONE_SPECS = {
     "hgnetv2_b2": BackboneSpec("hgnetv2_b2", "timm", ("hgnetv2_b2",), "timm"),
+    "hgnetv2_b2_sgf": BackboneSpec("hgnetv2_b2_sgf", "timm", ("hgnetv2_b2",), "timm"),
     "convnextv2_pico": BackboneSpec("convnextv2_pico", "timm", ("convnextv2_pico",), "timm"),
     "fasternet_t1": BackboneSpec("fasternet_t1", "timm", ("fasternet_t1",), "timm"),
     "repvit_m1_1": BackboneSpec("repvit_m1_1", "timm", ("repvit_m1_1",), "timm"),
@@ -37,6 +38,11 @@ BACKBONE_SPECS = {
     "lsknet_t": BackboneSpec("lsknet_t", "local", (), "official LSKNet repository adapter"),
     "pkinetv2_t": BackboneSpec("pkinetv2_t", "local", (), "official PKINet repository adapter"),
 }
+from SGF_RepNet_Suite import SGF_VARIANTS
+
+for variant in SGF_VARIANTS:
+    name = f"sgf_{variant}"
+    BACKBONE_SPECS[name] = BackboneSpec(name, "sgf", (), "sgf")
 
 
 def resolve_timm_model_name(name: str) -> tuple[str, tuple[str, ...]]:
@@ -100,6 +106,13 @@ class BackboneAdapter(nn.Module):
         self.registry_models = ()
         self.timm_version = None
 
+        if self.source == "sgf":
+            from SGF_RepNet_Suite.backbone import SGFBackbone
+            self.encoder = SGFBackbone(model_name[4:], pretrained)
+            self._source_outputs = (0, 1, 2)
+            self.source_channels = self.encoder.output_channels
+            self.projections = nn.ModuleList(nn.Identity() for _ in self.source_channels)
+            return
         if self.source == "timm":
             resolved, registry = resolve_timm_model_name(model_name)
             import timm
@@ -116,6 +129,9 @@ class BackboneAdapter(nn.Module):
             channels = tuple(int(value) for value in self.encoder.feature_info.channels())
             self._source_outputs = self._select_indices(reductions, model_name)
             source_channels = tuple(channels[index] for index in self._source_outputs)
+            if model_name == "hgnetv2_b2_sgf":
+                from SGF_RepNet_Suite.backbone import HGDetailReturn
+                self.encoder = HGDetailReturn(self.encoder, channels, reductions)
         elif model_name == "lsknet_t":
             from .lsknet_backbone import create_lsknet_t
             self.encoder = create_lsknet_t()
