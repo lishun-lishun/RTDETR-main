@@ -10,11 +10,16 @@ HERE = Path(__file__).resolve().parent
 PARENTS = {
     "exp31": "RTDETR_Exp31_32_Ablation/configs/03_imp1_exp31_hrnetstarfast.yaml",
     "exp32": "RTDETR_Exp31_32_Ablation/configs/04_imp1_exp32_hrnetrepstarfast.yaml",
+    "r18": "ultralytics/cfg/models/rt-detr/rtdetr-r18.yaml",
 }
 VARIANTS = (
     "n51", "n51_96", "n51_control", "n52", "n52_control", "n53", "n53_control",
     "n54", "n55", "n56", "n57",
 )
+
+
+def variants_for(backbone):
+    return tuple("n51_160" if v == "n51_96" else v for v in VARIANTS) if backbone == "r18" else VARIANTS
 
 
 def with_remapped_inputs(rows, positions):
@@ -31,7 +36,7 @@ def make(parent, variant):
     cfg = deepcopy(parent)
     head = cfg["head"]
     b = len(cfg["backbone"])
-    if b != 4 or len(head) != 19 or head[-1][:3] != [[b + 11, b + 14, b + 17], 1, "RTDETRDecoder"]:
+    if b not in (4, 8) or len(head) != 19 or head[-1][:3] != [[b + 11, b + 14, b + 17], 1, "RTDETRDecoder"]:
         raise ValueError("Expected the native RT-DETR P3/P4/P5 head")
     p3, p4, p5 = head[9][0], head[4][0], head[0][0] % b
     y4 = b + 7
@@ -39,7 +44,10 @@ def make(parent, variant):
     pair = {}
     if variant.startswith(("n51", "n53")):
         if variant.startswith("n51"):
-            evidence = 96 if variant == "n51_96" else 64
+            if b == 8:
+                evidence = 160 if variant == "n51_160" else 128
+            else:
+                evidence = 96 if variant == "n51_96" else 64
             row = [[p3, y4], 1, "NativePreservingFusion", [256, evidence, 64, repeats, variant.endswith("_control")]]
         else:
             row = [[p3, y4], 1, "PredictiveResidualFusion", [256, 64, repeats, 0.05, not variant.endswith("_control")]]
@@ -80,7 +88,7 @@ def make(parent, variant):
 def generate(root=HERE.parent, backbones=tuple(PARENTS)):
     for name in backbones:
         parent = yaml.safe_load((root / PARENTS[name]).read_text(encoding="utf-8"))
-        for variant in VARIANTS:
+        for variant in variants_for(name):
             cfg = make(parent, variant)
             cfg.update(nr_parent=name, nr_variant=variant)
             path = HERE / "configs" / f"{name}_{variant}.yaml"

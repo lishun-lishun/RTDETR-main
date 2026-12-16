@@ -1,0 +1,10 @@
+MODE: isolated test doubles; NOT actual Ultralytics integration
+N51 exact native slice + backward: PASS
+N52 conflict projection: PASS
+N53 separated predictor gradients: PASS
+NativeMessagePyramid shape/backward: PASS
+LatentContextPyramid shape/backward: PASS
+DetailSemanticPyramid shape/backward: PASS
+LiftingPyramid shape/backward: PASS
+N57 latent lifting reconstruction: PASS
+ALL core contract tests passed

@@ -14,7 +14,7 @@ except ImportError:
 
 ROOT = bootstrap_env()
 
-from RTDETR_Neck_Rebuild.generate_configs import PARENTS, VARIANTS
+from RTDETR_Neck_Rebuild.generate_configs import PARENTS, VARIANTS, variants_for
 
 LEGACY_RECIPE = {"warmup_epochs": 5.0, "mosaic": 0.0, "close_mosaic": 0, "deterministic": False}
 LEGACY_SAVE_ROOT = "runs/neck_rebuild_exp31_legacy"
@@ -23,7 +23,7 @@ LEGACY_SAVE_ROOT = "runs/neck_rebuild_exp31_legacy"
 def main():
     p = argparse.ArgumentParser(description="RTDETR_Neck_Rebuild single-GPU trainer")
     p.add_argument("--backbone", choices=PARENTS, required=True)
-    p.add_argument("--variant", choices=VARIANTS, required=True)
+    p.add_argument("--variant", choices=(*VARIANTS, "n51_160"), required=True)
     p.add_argument("--dataset", default="DUT-Anti-UAV", choices=["DUT-Anti-UAV", "Det-Fly", "TIB-Net", "NPS-Drones"])
     p.add_argument("--data", default="", help="Dataset YAML path (default: auto-resolve via train_final_suite)")
     p.add_argument("--save-root", help="Top-level output directory (Exp31/Exp32 default: runs/neck_rebuild_exp31_legacy)")
@@ -47,8 +47,16 @@ def main():
     p.add_argument("--resume", action="store_true", help="Resume from <save_root>/<dataset>/<run_name>/weights/last.pt")
     p.add_argument("--execute", action="store_true", help="Required flag to launch actual training")
     a = p.parse_args()
-    a.save_root = a.save_root or LEGACY_SAVE_ROOT
-    for key, default in LEGACY_RECIPE.items():
+    if a.variant not in variants_for(a.backbone):
+        p.error(f"--backbone {a.backbone} supports {', '.join(variants_for(a.backbone))}")
+    if a.backbone == "r18":
+        recipe = {"warmup_epochs": 3.0, "mosaic": 1.0, "close_mosaic": 15, "deterministic": True}
+        default_save_root = "runs/neck_rebuild"
+    else:
+        recipe = LEGACY_RECIPE
+        default_save_root = LEGACY_SAVE_ROOT
+    a.save_root = a.save_root or default_save_root
+    for key, default in recipe.items():
         if getattr(a, key) is None:
             setattr(a, key, default)
 
@@ -146,7 +154,7 @@ def main():
         saved_args = model.ckpt.get("train_args") or {}
         mismatches = [
             f"{key}: checkpoint={saved_args.get(key)!r}, requested={kwargs[key]!r}"
-            for key in LEGACY_RECIPE if saved_args.get(key) != kwargs[key]
+            for key in recipe if saved_args.get(key) != kwargs[key]
         ]
         if mismatches:
             raise SystemExit(

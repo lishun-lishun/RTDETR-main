@@ -28,7 +28,7 @@ import torch
 import torch.nn as nn
 import yaml
 
-from RTDETR_Neck_Rebuild.generate_configs import PARENTS, VARIANTS
+from RTDETR_Neck_Rebuild.generate_configs import PARENTS, VARIANTS, variants_for
 from RTDETR_Neck_Rebuild.modules import ConflictAwarePAN, LiftingPyramid, PredictiveResidualFusion
 from RTDETR_Neck_Rebuild.trainer import build_paired
 from ultralytics.nn.tasks import RTDETRDetectionModel
@@ -354,7 +354,7 @@ def run_smoke_e2e(device: str = "0") -> None:
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--backbone", choices=(*PARENTS, "all"), default="all")
-    p.add_argument("--variant", choices=(*VARIANTS, "all"), default="all")
+    p.add_argument("--variant", choices=(*VARIANTS, "n51_160", "all"), default="all")
     p.add_argument("--device", default="cuda:0" if torch.cuda.is_available() else "cpu")
     p.add_argument("--imgsz", type=int, default=640)
     p.add_argument("--check-onnx", action="store_true")
@@ -366,7 +366,12 @@ def main():
 
     results = []
     for b in PARENTS if a.backbone == "all" else (a.backbone,):
-        for v in VARIANTS if a.variant == "all" else (a.variant,):
+        variants = variants_for(b)
+        for v in variants if a.variant == "all" else (a.variant,):
+            if v not in variants:
+                if a.backbone == "all":
+                    continue
+                p.error(f"--variant {v} is unavailable for {b}")
             row = verify_one(b, v, torch.device(a.device), a.imgsz, check_onnx=a.check_onnx)
             results.append(row)
             print(json.dumps(row), flush=True)
