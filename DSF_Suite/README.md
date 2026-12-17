@@ -66,8 +66,8 @@ python DSF_Suite/tools/generate.py --check
 python DSF_Suite/tools/train_one.py --exp D5                  # 只做检查并打印计划
 python DSF_Suite/tools/train_one.py --exp D5 --smoke --execute  # 冒烟训练
 APPROVE_RUN=1 bash DSF_Suite/launch_8.sh                      # D0..D7 分别在 GPU 0..7 上
-python DSF_Suite/tools/probe.py runs/DSF/D5_U2_Gate_seed0_e200/weights/best_e150.pt --seen val_nn_train.npy
+python DSF_Suite/tools/probe.py runs/DSF/D5_U2_Gate_seed0_e200/weights/best_e150.pt --seen DSF_Suite/data/val_nn_train.npy
 python DSF_Suite/tools/speed.py --graph --extra 'D5replace={"use": "gate", "gate_form": "replace"}'
 ```
 
-`--seen` 用的是 `reports/bottleneck_diag_20261217/scene_overlap.py` 产出的每张 val 图到 train 的最近距离（< 0.05 视为已见场景）。本机现有的那份文件在临时目录里，服务器上需要重新生成。
+`--seen` 用的是 `DSF_Suite/data/val_nn_train.npy`：每张 val 图（按文件名排序，共 2600 张）到 train 的最近缩略图距离（< 0.05 视为已见场景，占 84%），由 `scene_overlap.py` 只用 val/train 图像算出，不含任何标签。
