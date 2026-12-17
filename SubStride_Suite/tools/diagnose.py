@@ -6,6 +6,10 @@ the encoder proposal and the three decoder layers and reports, per GT-size bin:
     improving tiny boxes after layer 0?
   - where the last layer samples: median point spread around the box centre in strides of each level
     (native P3/P4/P5 and, when present, the stride-4 fine level), and the attention mass per level
+  - actual point coverage per level (SubStride_Suite/coverage.py): radius, extent, nearest-neighbour gap,
+    distinct and effective grid cells, and the learnable offset magnitude with the footprint divided out.
+    The C-floor bounds only the footprint scale; these show whether training shrank the offsets instead.
+    Images without GT are kept (their detections are false positives in the AP and oracle numbers).
   - fine-level gate and the norm of the fine output relative to the native cross-attention output
   - Spearman correlation between score and IoU, and size-only / centre-only oracles on the matched boxes
   python SubStride_Suite/tools/diagnose.py --weights <run>/weights/best_e150.pt --split val --out <run>/_diag_val.json
@@ -59,7 +63,7 @@ def main():
     import cv2
     import torch
 
-    from SubStride_Suite import metrics
+    from SubStride_Suite import coverage, metrics
     from SubStride_Suite.core import trace_mode
 
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -68,6 +72,7 @@ def main():
     ck = torch.load(a.weights, map_location="cpu", weights_only=False)
     model = (ck.get("ema") or ck["model"]).float().eval().cuda()
     head = trace_mode(model, 640)
+    cfg, n_native = head.ssg_cfg, head.decoder.layers[-1].cross_attn.n_points
     ims, labels = load_split(data[a.split], a.limit)
     recs, per_gt = [], []
     with torch.no_grad():
@@ -111,17 +116,25 @@ def main():
                                      float(np.hypot((bq[0] - gk[0]) / gk[2], (bq[1] - gk[1]) / gk[3])),
                                      float(metrics.iou(gk[None], bq[None])[0, 0])))
                     centre = boxes[-2][i, q, :2]  # reference of the last layer = the box it samples around
+                    ref_wh = boxes[-2][i, q, 2:]
                     off = np.abs(loc[i, q] - centre[None, None, None]) * 640  # nh, nl, np, 2 in px
                     spread = [float(np.median(off[:, lv] / (640 / shapes[lv][1]))) for lv in range(3)]
                     mass = (aw[i, q].sum((0, 2)) / aw.shape[2]).tolist()
+                    cov = [coverage.point_coverage(
+                        loc[i, q][:, lv].reshape(-1, 2), centre, aw[i, q][:, lv].reshape(-1), shapes[lv],
+                        coverage.floored_scale(ref_wh, shapes[lv], cfg["floor"], cfg["kappa"]), n_native)
+                        for lv in range(3)]
                     r = dict(gsz=float(np.sqrt(gk[2] * gk[3]) * 640), img=len(recs) - 1, q=q, traj=traj,
-                             spread=spread, mass=mass, score=float(ys[i, q]), gt=gk.tolist())
+                             spread=spread, mass=mass, cov=cov, score=float(ys[i, q]), gt=gk.tolist())
                     if fine is not None:
                         fl = fine["loc"][i, q].cpu().numpy()  # nh, np, 2
                         fh, fw = fine["shape"]
                         r["fine_spread"] = float(np.median(np.abs(fl - centre[None, None]) * 640 / (640 / fw)))
                         r["gate"] = float(fine["gate"][i, q].mean())
                         r["fine_ratio"] = float(fine["ratio"][i, q])
+                        r["fine_cov"] = coverage.point_coverage(
+                            fl.reshape(-1, 2), centre, fine["aw"][i, q].cpu().numpy().reshape(-1), (fh, fw),
+                            coverage.floored_scale(ref_wh, (fh, fw), cfg["floor"], cfg["kappa"]), cfg["fine_points"])
                     per_gt.append(r)
             if s % (a.batch * 50) == 0:
                 print(f"{a.split} {s}/{len(ims)}", flush=True)
@@ -145,6 +158,12 @@ def main():
             row.update(fine_spread_in_stride=float(np.median([r["fine_spread"] for r in R])),
                        fine_gate=float(np.mean([r["gate"] for r in R])),
                        fine_ratio=float(np.median([r["fine_ratio"] for r in R])))
+        levels = [("P3", [r["cov"][0] for r in R]), ("P4", [r["cov"][1] for r in R]), ("P5", [r["cov"][2] for r in R])]
+        if "fine_cov" in R[0]:
+            levels.append(("fine", [r["fine_cov"] for r in R]))
+        row["coverage"] = {name: dict({k: float(np.median([c[k] for c in cs])) for k in coverage.KEYS},
+                                      frac_eff_cells_below_2=float(np.mean([c["eff_cells"] < 2 for c in cs])))
+                           for name, cs in levels}
         out["bins"][bin_name(lo, hi)] = row
 
     base = metrics.evaluate(recs)

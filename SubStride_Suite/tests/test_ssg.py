@@ -1,5 +1,6 @@
-"""CPU tests: configs, paired init, exact native equivalence at init, footprint floor, band-pass, gradients,
-EMA copy and checkpoint round trip.
+"""Configs, paired init (CPU and, when a GPU is present, CUDA RNG isolation), exact native equivalence at init,
+what the footprint floor does and does not guarantee, point-coverage statistics, band-pass, metrics with
+background images, gradients, deploy fusion, EMA copy and checkpoint round trip.
 
 python -m unittest SubStride_Suite.tests.test_ssg -v
 """
@@ -106,6 +107,52 @@ class Init(unittest.TestCase):
             extra = set(sd) - set(rsd)
             self.assertTrue(all(".ssg_" in k for k in extra), extra)
 
+    @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA")
+    def test_attach_leaves_cuda_rng_untouched(self):
+        # CUDA already initialised (in-process): CPU and every CUDA generator are exactly as before attach().
+        torch.cuda.init()
+        for cfg in CFGS + [dict(floor=True), dict(fine="pixel", band=True, floor=True)]:
+            torch.manual_seed(0)  # CPU + all CUDA generators, like init_seeds()
+            m = RTDETRDetectionModel(str(BASE), nc=1, verbose=False)
+            cpu, cuda = torch.random.get_rng_state(), torch.cuda.get_rng_state_all()
+            core.attach(m, cfg, 0, imgsz=IMG)
+            self.assertTrue(torch.equal(torch.random.get_rng_state(), cpu), cfg)
+            after = torch.cuda.get_rng_state_all()
+            self.assertTrue(len(after) == len(cuda) and all(torch.equal(a, b) for a, b in zip(after, cuda)), cfg)
+
+    @unittest.skipUnless(torch.cuda.is_available(), "needs CUDA")
+    def test_training_entry_keeps_one_noise_stream(self):
+        # The trainer's order in a fresh process: init_seeds(), then the model is built (paired_model). Native
+        # and SSG experiments must leave CPU and CUDA in the same state, so the GPU denoising noise is the same
+        # sequence in every arm. (Importing ultralytics already initialises CUDA, so the c672a8f code reseeded
+        # the live CUDA generator directly; isolated_rng also never touches a not-yet-initialised CUDA.)
+        import os
+        import subprocess
+
+        child = (
+            "import hashlib, sys, warnings\n"
+            "warnings.filterwarnings('ignore')\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "from pathlib import Path\n"
+            "import torch, yaml\n"
+            "from ultralytics.utils.torch_utils import init_seeds\n"
+            "from SubStride_Suite.tools.train_one import paired_model\n"
+            "cfg = Path(sys.argv[2])\n"
+            "init_seeds(1)\n"
+            "paired_model(cfg, yaml.safe_load(cfg.read_text(encoding='utf-8')).get('ssg'), 0)\n"
+            "h = lambda t: hashlib.sha256(t.cpu().numpy().tobytes()).hexdigest()\n"
+            "print('RNG', h(torch.random.get_rng_state()), h(torch.cuda.get_rng_state()),"
+            " h(torch.rand(64, device='cuda')), h(torch.randint_like(torch.zeros(64, device='cuda'), 0, 2)))\n")
+        out = {}
+        for name in ("S0_R18_Baseline", "S1_Floor_Only", "S2_SSG_Full"):
+            r = subprocess.run([sys.executable, "-c", child, str(ROOT), str(GENERATED / f"{name}.yaml")],
+                               capture_output=True, text=True, env=dict(os.environ), timeout=600)
+            line = [s for s in r.stdout.splitlines() if s.startswith("RNG ")]
+            self.assertTrue(line, r.stderr[-2000:])
+            out[name] = line[-1].split()[1:]
+        self.assertEqual(out["S1_Floor_Only"], out["S0_R18_Baseline"])
+        self.assertEqual(out["S2_SSG_Full"], out["S0_R18_Baseline"])
+
     def test_new_modules_depend_on_seed_only(self):
         a, b, c = ssg(0, fine="pixel", band=True), ssg(0, fine="pixel", band=True), ssg(1, fine="pixel", band=True)
         ka = {k: v for k, v in a.state_dict().items() if ".ssg_" in k}
@@ -148,25 +195,100 @@ class Equivalence(unittest.TestCase):
         self.assertFalse(torch.equal(y, y0))
 
 
+SHAPES = [(IMG // s, IMG // s) for s in (8, 16, 32)]
+
+
+def cross_points(floor, wh=1e-6, offsets=None, nq=6):
+    """Run the last decoder layer's cross-attention on synthetic queries whose reference boxes have size `wh`
+    (normalized) and return (loc bs,nq,nh,nl,np,2, aw, refer). `offsets` = "zero" or "same" overrides the
+    learnable offsets: all zero, or one shared non-zero offset for every point."""
+    m = ssg(0, floor=True) if floor else native(0)
+    head = core.trace_mode(m, IMG) if not floor else m.model[-1]
+    attn = head.decoder.layers[-1].cross_attn
+    with torch.no_grad():
+        if offsets == "zero":
+            attn.sampling_offsets.weight.zero_()
+            attn.sampling_offsets.bias.zero_()
+        elif offsets == "same":
+            attn.sampling_offsets.weight.zero_()
+            attn.sampling_offsets.bias.copy_(torch.tensor([0.7, -0.4]).repeat(attn.sampling_offsets.bias.numel() // 2))
+    g = torch.Generator().manual_seed(5)
+    query = torch.randn(1, nq, 256, generator=g)
+    centre = torch.rand(1, nq, 2, generator=g) * 0.6 + 0.2
+    refer = torch.cat([centre, torch.full((1, nq, 2), float(wh))], -1)
+    value = torch.randn(1, sum(h * w for h, w in SHAPES), 256, generator=g)
+    head.ssg_trace = []
+    with torch.no_grad():
+        head._cross(attn, query, refer, value, SHAPES, last=True)
+    t = [t for t in head.ssg_trace if t["layer"] == "sampling"][0]
+    del head.ssg_trace
+    return t["loc"], t["aw"], refer, attn.n_points
+
+
 class Mechanisms(unittest.TestCase):
-    def test_floor_never_lets_points_collapse_below_one_cell(self):
-        m = ssg(0, floor=True).eval()
-        head = m.model[-1]
-        head.ssg_trace = []
-        with torch.no_grad():
-            m(batch()["img"])
-        loc = [t for t in head.ssg_trace if t["layer"] == "sampling"][0]["loc"]  # bs, nq, nh, nl, np, 2
-        boxes = [t for t in head.ssg_trace if t["layer"] == head.decoder.eval_idx - 1 or t["layer"] == -1]
-        refer = boxes[-1]["box"]  # reference boxes of the last layer
-        shapes = [(IMG // s, IMG // s) for s in (8, 16, 32)]
-        offs = head.decoder.layers[-1].cross_attn
-        for lvl, (h, w) in enumerate(shapes):
-            spread = (loc[:, :, :, lvl] - refer[:, :, None, None, :2]).abs().amax(dim=(2, 3))  # bs, nq, 2
-            raw = (refer[..., 2:] * 0.5).clamp_min(1e-9)
-            eff = torch.sqrt(refer[..., 2:] ** 2 + torch.tensor([1 / w, 1 / h]) ** 2) * 0.5
-            self.assertTrue(torch.all(spread <= eff * offs.sampling_offsets.bias.abs().max() / offs.n_points + 1e-6))
-            self.assertTrue(torch.all(eff >= raw))
-        del head.ssg_trace
+    def test_floor_lower_bounds_the_footprint_scale(self):
+        # What the floor guarantees: for a FIXED offset pattern (here the native grid initialisation, |dp|_inf = k
+        # for point k) the pattern is never shrunk below kappa * stride. At init the outermost point of each axis
+        # is exactly half the floored footprint from the centre, for every box size.
+        for wh in (1e-6, 0.01, 0.3):
+            loc, _, refer, n = cross_points(True, wh)
+            for lvl, (h, w) in enumerate(SHAPES):
+                reach = (loc[:, :, :, lvl] - refer[:, :, None, None, :2]).abs().amax(dim=(2, 3))  # bs, nq, 2
+                eff = torch.sqrt(refer[..., 2:] ** 2 + torch.tensor([1 / w, 1 / h]) ** 2) * 0.5
+                self.assertTrue(torch.allclose(reach, eff, atol=1e-6), (wh, lvl))
+                self.assertTrue(torch.all(eff >= torch.tensor([0.5 / w, 0.5 / h]) - 1e-9))  # >= kappa * stride / 2
+        # without the floor a tiny box puts every point inside one cell on every level
+        loc, _, refer, _ = cross_points(False, 1e-6)
+        self.assertLess(float((loc - refer[:, :, None, None, None, :2]).abs().max()), 1e-5)
+
+    def test_floor_bounds_the_scale_not_the_points(self):
+        # What the floor does NOT guarantee: p = c + dp / N * b / 2, so dp -> 0 collapses every point onto the
+        # centre (and a shared dp onto one point) however large b is. Spread needs a bound on dp itself.
+        from SubStride_Suite import coverage
+
+        for mode in ("zero", "same"):
+            loc, aw, refer, n = cross_points(True, 1e-6, offsets=mode)
+            for lvl, shape in enumerate(SHAPES):
+                for q in range(loc.shape[1]):
+                    pts = loc[0, q, :, lvl].reshape(-1, 2).numpy()
+                    c = refer[0, q, :2].numpy()
+                    cov = coverage.point_coverage(pts, c, aw[0, q, :, lvl].reshape(-1).numpy(), shape)
+                    self.assertEqual(cov["extent"], 0.0, (mode, lvl))
+                    self.assertEqual(cov["min_gap"], 0.0, (mode, lvl))
+                    self.assertLessEqual(cov["cells"], 4)  # one bilinear kernel
+                    if mode == "zero":
+                        self.assertEqual(cov["radius"], 0.0)
+
+    def test_coverage_statistics_on_known_patterns(self):
+        import numpy as np
+
+        from SubStride_Suite import coverage
+
+        H = W = 20
+        cc = lambda i, j: np.array([(j + 0.5) / W, (i + 0.5) / H])  # centre of cell (row i, col j)
+        lattice = np.array([cc(i, j) for i in range(5, 8) for j in range(5, 8)])  # 3x3 cells, one stride apart
+        cov = coverage.point_coverage(lattice, cc(6, 6), np.full(9, 1 / 9), (H, W))
+        self.assertEqual(cov["cells"], 9)
+        self.assertAlmostEqual(cov["eff_cells"], 9.0, places=6)
+        self.assertAlmostEqual(cov["nn_gap"], 1.0, places=6)
+        self.assertAlmostEqual(cov["min_gap"], 1.0, places=6)
+        self.assertAlmostEqual(cov["extent"], 2.0, places=6)
+        self.assertAlmostEqual(cov["radius"], 1.0, places=6)
+        same = coverage.point_coverage(np.repeat(cc(3, 4)[None], 8, 0), cc(3, 4), np.full(8, 0.125), (H, W))
+        self.assertEqual((same["cells"], same["extent"], same["min_gap"], same["radius"]), (1, 0.0, 0.0, 0.0))
+        self.assertAlmostEqual(same["eff_cells"], 1.0, places=6)
+        corner = coverage.point_coverage(np.array([[0.5, 0.5]]), np.array([0.5, 0.5]), np.ones(1), (H, W))
+        self.assertEqual(corner["cells"], 4)
+        self.assertAlmostEqual(corner["eff_cells"], 4.0, places=6)
+        outside = coverage.point_coverage(np.array([[-0.2, 0.5], [0.5, 0.5]]), np.array([0.5, 0.5]), np.ones(2), (H, W))
+        self.assertEqual(outside["cells"], 4)  # zero padding reaches no cell
+        # the learnable part is recovered with the footprint divided out
+        c, scale, n = np.array([0.4, 0.6]), np.array([0.05, 0.02]), 4
+        dp = np.array([[1.0, 0.0], [0.0, -2.0], [3.0, 3.0], [-4.0, 0.5]])
+        got = coverage.point_coverage(c + dp / n * scale * 0.5, c, np.full(4, 0.25), (H, W), scale, n)
+        self.assertAlmostEqual(got["offset"], float(np.median(np.abs(dp).max(-1))), places=6)
+        np.testing.assert_allclose(coverage.floored_scale([0.0, 0.0], (H, W), True, 1.0), [1 / W, 1 / H])
+        np.testing.assert_allclose(coverage.floored_scale([0.3, 0.1], (H, W), False, 1.0), [0.3, 0.1])
 
     def test_band_is_orthogonal_to_the_stride8_grid(self):
         band = core.LaplacianFineLevel(8, 16).eval()
@@ -232,6 +354,42 @@ class Metrics(unittest.TestCase):
         self.assertEqual(rows["[0,8)"]["ap5095"], 0.0)  # its GT has no detection in range
         self.assertGreater(rows["[64,inf)"]["ap50"], 0.99)
         self.assertEqual(metrics.evaluate([dict(gt=gt, box=np.zeros((0, 4)), score=np.zeros(0))]).max(), 0.0)
+
+    def test_background_images_count_as_false_positives(self):
+        # Images without GT but with detections used to raise IndexError (gm empty, gm[np.maximum(mt, 0)]).
+        # They must neither crash nor be skipped: their detections are false positives, as in the validator.
+        import numpy as np
+
+        from SubStride_Suite import metrics
+        from ultralytics.utils.metrics import ap_per_class
+
+        rng = np.random.default_rng(0)
+        recs = []
+        for i in range(60):
+            ng = 0 if i % 4 == 0 else int(rng.integers(1, 4))  # every 4th image is background
+            g = np.c_[rng.uniform(0.1, 0.9, (ng, 2)), rng.uniform(0.005, 0.2, (ng, 2))]
+            b = g + rng.normal(0, 0.004, g.shape)
+            nf = int(rng.integers(0, 4)) if i % 7 else 0  # some images have no detection at all
+            b = np.r_[b, np.c_[rng.uniform(0.1, 0.9, (nf, 2)), rng.uniform(0.005, 0.2, (nf, 2))]]
+            recs.append(dict(gt=g, box=b, score=rng.uniform(0.01, 1, len(b))))
+        self.assertTrue(any(not len(r["gt"]) and len(r["box"]) for r in recs))
+        ours = metrics.evaluate(recs)
+        with_det = [r for r in recs if len(r["box"])]
+        tp = np.concatenate([metrics.match(metrics.iou(r["gt"], r["box"])) >= 0 if len(r["gt"])
+                             else np.zeros((len(r["box"]), len(metrics.TH)), bool) for r in with_det])
+        conf = np.concatenate([r["score"] for r in with_det])
+        ref = ap_per_class(tp, conf, np.zeros(len(conf)), np.zeros(sum(len(r["gt"]) for r in recs)),
+                           names={0: "UAV"})[5]
+        np.testing.assert_allclose(ours, np.asarray(ref).reshape(-1), atol=1e-9)  # same as Ultralytics
+        self.assertLess(ours.mean(), metrics.evaluate([r for r in recs if len(r["gt"])]).mean())  # FPs counted
+        metrics.scale_table(recs), metrics.size_bias(recs), metrics.fit_calibration(recs)  # no crash anywhere
+        # per bin, a background detection counts only when its own size is inside the bin
+        gt = dict(gt=np.array([[0.5, 0.5, 0.01, 0.01]]), box=np.array([[0.5, 0.5, 0.01, 0.01]]), score=np.array([0.5]))
+        fp = lambda s: dict(gt=np.zeros((0, 4)), box=np.array([[0.2, 0.2, s, s]]), score=np.array([0.9]))
+        self.assertAlmostEqual(metrics.evaluate([gt, fp(0.2)], 0, 8)[0], metrics.evaluate([gt], 0, 8)[0])
+        self.assertLess(metrics.evaluate([gt, fp(0.01)], 0, 8)[0], metrics.evaluate([gt], 0, 8)[0])
+        empty = dict(gt=np.zeros((0, 4)), box=np.zeros((0, 4)), score=np.zeros(0))
+        np.testing.assert_allclose(metrics.evaluate([gt, empty]), metrics.evaluate([gt]))
 
 
 class Training(unittest.TestCase):

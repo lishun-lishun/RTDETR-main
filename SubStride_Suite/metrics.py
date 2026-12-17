@@ -2,7 +2,8 @@
 
 Records are dicts with `box` (D,4) normalized xywh, `score` (D,) and `gt` (G,4) normalized xywh, in the
 stretched 640 input frame (IoU is invariant to the anisotropic stretch). On full sets the overall numbers
-reproduce the validator (E0 val: 0.9414 / 0.6539 here vs 0.942 / 0.657 from Ultralytics).
+reproduce the validator (E0 val: 0.9414 / 0.6539 here vs 0.942 / 0.657 from Ultralytics). Images without any
+GT (background images) are kept: their detections count as false positives, as in the validator.
 """
 
 import numpy as np
@@ -77,7 +78,11 @@ def evaluate(recs, lo=None, hi=None, imgsz=640):
             mt = m[:, t]
             hit = mt >= 0
             tp[hit, t] = gm[mt[hit]]
-            keep[hit & ~gm[np.maximum(mt, 0)], t] = False
+            # matched to a GT outside the bin -> ignored (COCO area range); background images have no GT and
+            # nothing matches, so every detection there stays a false positive (or follows its own size below)
+            in_bin = np.zeros(len(mt), bool)
+            in_bin[hit] = gm[mt[hit]]
+            keep[hit & ~in_bin, t] = False
             if din is not None:
                 keep[~hit, t] = din[~hit]
         tps.append(tp), confs.append(s), keeps.append(keep)

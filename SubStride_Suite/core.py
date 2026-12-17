@@ -16,8 +16,11 @@ B  neck      LaplacianFineLevel. The detail band of G: G minus its orthogonal pr
              subspace, so the fine level stays orthogonal to anything representable at stride 8.
              Off: the decoder reads G as it is.
 C  decoder   Stride-aware sampling in every decoder layer.
-             floor: the sampling footprint of level l is sqrt(wh^2 + (kappa * stride_l)^2) instead of wh, so the
-                    points of a query never collapse below one cell of the level they read.
+             floor: the sampling footprint of level l is sqrt(wh^2 + (kappa * stride_l)^2) instead of wh. This
+                    is a lower bound on the footprint SCALE only: the points are c + dp / N * footprint / 2, so
+                    a fixed offset pattern (e.g. the native grid init) is never shrunk below kappa * stride, but
+                    learned offsets dp -> 0 still collapse the points onto the centre. Actual coverage is
+                    measured on trained weights by tools/diagnose.py (coverage.py).
              fine:  a fine-level branch next to the native cross-attention that samples the stride-4 map with
                     its own offsets and point weights, a per-head gate conditioned on the query, and a
                     zero-initialised output projection.
@@ -26,6 +29,7 @@ Equivalence: native parameters are bit-identical to E0 for the same seed; new mo
 generator. With floor off, outputs and loss equal native R18 at initialization exactly (zero output projection).
 """
 
+import contextlib
 import math
 
 import torch
@@ -320,6 +324,24 @@ def trace_mode(model, imgsz=640):
     return head
 
 
+@contextlib.contextmanager
+def isolated_rng(seed):
+    """Build new modules from a private CPU stream and leave every global generator exactly as found.
+
+    torch.manual_seed() also reseeds CUDA (or, before CUDA is initialised, replaces the CUDA seed that
+    init_seeds() queued), and fork_rng(devices=[]) restores only the CPU. The denoising groups draw their box and
+    label noise on the GPU, so that combination gave the SSG runs a different noise stream from S0/S7 (the
+    S0-S7 runs of c672a8f). Here only the CPU default generator is seeded (all modules are built on the CPU);
+    CUDA generators are saved and restored when CUDA is already initialised and are never touched otherwise.
+    The CPU draws, and therefore the new-module initial values, are the same as before the fix.
+    """
+    cuda = torch.cuda.is_available() and torch.cuda.is_initialized()
+    devices = list(range(torch.cuda.device_count())) if cuda else []
+    with torch.random.fork_rng(devices=devices):
+        torch.random.default_generator.manual_seed(int(seed))
+        yield
+
+
 def attach(model, cfg, seed=0, imgsz=640):
     """Turn a native RT-DETR-R18 into SSG-DETR in place. Native parameters stay untouched."""
     cfg = settings(cfg)
@@ -329,8 +351,7 @@ def attach(model, cfg, seed=0, imgsz=640):
     if list(head.f) != [19, 22, 25] or head.nl != 3:
         raise ValueError(f"Expected the native R18 head wiring, got {head.f}")
     native = {k: v.clone() for k, v in model.state_dict().items()}
-    with torch.random.fork_rng(devices=[]):
-        torch.manual_seed(20_000 + int(seed))
+    with isolated_rng(20_000 + int(seed)):
         new = {}
         if cfg["fine"] == "pixel":
             new["ssg_tap"] = PixelPolyphaseTap(cfg["fine_ch"])

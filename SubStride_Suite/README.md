@@ -26,7 +26,8 @@ E0 在 val 上的情况：
 **等价性**：
 - floor 关闭时，SSG 的推理输出和训练损失与原生 R18 逐位相同；
 - 原生参数与同 seed 的 E0 哈希一致；
-- 新模块使用独立的随机数生成器初始化。
+- 新模块使用独立的随机数生成器初始化（`core.isolated_rng`），CPU 和所有 GPU 的全局 RNG 状态保持不变。
+  c672a8f 及更早的版本只恢复 CPU 状态，SSG 各组训练时 GPU 上的去噪噪声序列与 S0/S7 不同；S0/S7 不受影响。
 
 **约束**：
 - 只用 640 输入，不读原始帧，从零训练，配方与 Base_R18 相同；
@@ -39,16 +40,17 @@ E0 在 val 上的情况：
 |---|---|
 | [core.py](core.py) | `PixelPolyphaseTap`（A）、`LaplacianFineLevel`（B）、`FineBranch` 与 `SSGDecoder`（C）、`SSGModel`、`attach`、`trace_mode`、统计 |
 | [validator.py](validator.py) | `SSGValidator`：在官方验证器基础上收集预测，用于分尺度指标 |
-| [metrics.py](metrics.py) | 与验证器一致的分尺度 AP（AP50/75/80/90、AP50:95）、尺寸偏差、事后尺寸校准对照 |
+| [metrics.py](metrics.py) | 与验证器一致的分尺度 AP（AP50/75/80/90、AP50:95）、尺寸偏差、事后尺寸校准对照；无 GT 的背景图计为误检 |
+| [coverage.py](coverage.py) | 采样点实际覆盖：跨度、最近邻间距、触及 / 有效格子数、去掉尺度后的 \|Δp\| |
 | [specs.py](specs.py) | S0–S7 |
 | [tools/generate.py](tools/generate.py) | 生成并校验 YAML。S0、S7 与原生 R18 逐字节一致 |
 | [tools/train_one.py](tools/train_one.py) | 单实验入口：配对初始化、运行时审计、`ssg_metrics.jsonl`、第 150 轮快照 `best_e150.pt` |
 | [launch_8.sh](launch_8.sh) | 8 卡启动器，默认 S0–S7 依次对应 GPU 0–7 |
 | [tools/evaluate.py](tools/evaluate.py) | 官方指标 + 分尺度 AP + 尺寸偏差 + 细层门值；`--calibrate` 跑校准对照 |
-| [tools/diagnose.py](tools/diagnose.py) | 机制诊断：逐层面积比 / IoU、采样范围（以 stride 为单位）、注意力质量、细层门值、score–IoU 相关、oracle |
+| [tools/diagnose.py](tools/diagnose.py) | 机制诊断：逐层面积比 / IoU、采样范围（以 stride 为单位）、采样点覆盖（`coverage`）、注意力质量、细层门值、score–IoU 相关、oracle |
 | [tools/speed.py](tools/speed.py) | 配对测速：batch 1 / 16，FP32 / FP16，参数量，FLOPs |
 | [tools/summarize.py](tools/summarize.py) | 汇总 150 轮内和 200 轮内的最佳结果及相对基线的差值 |
-| [tests/test_ssg.py](tests/test_ssg.py) | 20 项单元测试 |
+| [tests/test_ssg.py](tests/test_ssg.py) | 25 项单元测试（其中 2 项需要 GPU） |
 
 ## 实验
 
@@ -77,8 +79,8 @@ E0 在 val 上的情况：
 
 | 检查项 | 结果 |
 |---|---|
-| 单元测试 20 项 | 全部通过 |
-| 初始化等价 | 原生参数与 E0 一致，全局随机数状态不受影响；floor 关闭时 eval 输出和 train 损失与原生逐位相同 |
+| 单元测试 25 项 | 全部通过（含 2 项 GPU 随机数一致性测试） |
+| 初始化等价 | 原生参数与 E0 一致，CPU 和 CUDA 的全局随机数状态都不受影响（S0/S1/S2 的去噪噪声序列相同）；floor 关闭时 eval 输出和 train 损失与原生逐位相同 |
 | 带通性质、多相分解无损 | 2×2 块常数输入经带通后为 0；输出每个 2×2 块均值为 0，与 PG 正交；`pixel_shuffle(pixel_unshuffle(x)) == x` |
 | 部署融合 | `model.fuse()` 把 A、B 中的 BN 全部折叠进卷积，输出与融合前一致（误差 <1e-4） |
 | 梯度 | 所有新增参数都有有限、非零的梯度；零初始化的输出投影第一步就有梯度 |
