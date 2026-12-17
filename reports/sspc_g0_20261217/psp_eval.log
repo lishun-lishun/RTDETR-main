@@ -1,0 +1,87 @@
+
+=== PSP scale grid: octave (design, 5 scales)
+
+-- axis x / width: train-fitted log offset c = +2.516 (sigma* = 0.081 x size)
+   split bin        n    PSP bias  PSP rstd | enc rstd  L2 rstd | corr(PSP err, enc err) Pearson/Spearman
+   train [  3,    8)   554  +0.515    0.425  |  0.110    0.109 | +0.05 / +0.14
+   train [  8,   16)  2516  +0.000    0.645  |  0.071    0.067 | +0.11 / +0.14
+   train [ 16,   24)   850  -0.693    0.285  |  0.060    0.053 | +0.01 / +0.06
+   train [ 24,   32)   297  -1.059    0.220  |  0.053    0.040 | +0.00 / +0.04
+   train [ 32,   64)   398  -1.198    0.793  |  0.053    0.030 | +0.04 / +0.08
+   train [ 64,1000000000.0)   629  -0.912    1.324  |  0.085    0.029 | +0.23 / +0.23
+   train slope of log PSP size on log GT size, 8-24 px: OLS -0.011, binned-median -0.553
+   val   [  3,    8)   301  +0.550    0.427  |  0.106    0.104 | +0.19 / +0.17
+   val   [  8,   16)  1261  +0.088    0.692  |  0.084    0.078 | +0.10 / +0.15
+   val   [ 16,   24)   386  -0.674    0.313  |  0.059    0.056 | +0.03 / +0.07
+   val   [ 24,   32)   145  -1.032    0.285  |  0.055    0.044 | +0.00 / +0.03
+   val   [ 32,   64)   208  -1.132    0.872  |  0.061    0.036 | +0.07 / +0.04
+   val   [ 64,1000000000.0)   319  -1.004    1.222  |  0.110    0.041 | +0.23 / +0.25
+   val   slope of log PSP size on log GT size, 8-24 px: OLS -0.108, binned-median -0.760
+
+-- axis y / height: train-fitted log offset c = +2.214 (sigma* = 0.109 x size)
+   split bin        n    PSP bias  PSP rstd | enc rstd  L2 rstd | corr(PSP err, enc err) Pearson/Spearman
+   train [  3,    8)   689  +0.301    0.472  |  0.126    0.119 | +0.08 / +0.16
+   train [  8,   16)  2527  -0.009    0.567  |  0.079    0.075 | +0.09 / +0.11
+   train [ 16,   24)   801  -0.299    0.861  |  0.056    0.050 | +0.11 / +0.07
+   train [ 24,   32)   241  -0.201    0.793  |  0.054    0.038 | +0.23 / +0.21
+   train [ 32,   64)   377  -0.282    0.912  |  0.059    0.038 | +0.01 / +0.03
+   train [ 64,1000000000.0)   605  -1.018    1.180  |  0.064    0.025 | +0.16 / +0.15
+   train slope of log PSP size on log GT size, 8-24 px: OLS 0.395, binned-median 0.453
+   val   [  3,    8)   381  +0.286    0.450  |  0.146    0.147 | +0.13 / +0.14
+   val   [  8,   16)  1220  -0.001    0.579  |  0.092    0.086 | +0.03 / +0.10
+   val   [ 16,   24)   396  -0.251    0.827  |  0.064    0.059 | +0.16 / +0.20
+   val   [ 24,   32)   124  -0.477    1.165  |  0.057    0.046 | +0.19 / +0.24
+   val   [ 32,   64)   198  -0.283    1.079  |  0.071    0.045 | +0.19 / +0.18
+   val   [ 64,1000000000.0)   297  -0.958    1.102  |  0.092    0.037 | +0.16 / +0.14
+   val   slope of log PSP size on log GT size, 8-24 px: OLS 0.372, binned-median 0.436
+
+=== PSP scale grid: half-octave (9 scales, sensitivity)
+
+-- axis x / width: train-fitted log offset c = +2.436 (sigma* = 0.088 x size)
+   split bin        n    PSP bias  PSP rstd | enc rstd  L2 rstd | corr(PSP err, enc err) Pearson/Spearman
+   train [  3,    8)   554  +0.539    0.497  |  0.110    0.109 | +0.06 / +0.13
+   train [  8,   16)  2516  +0.015    0.736  |  0.071    0.067 | +0.12 / +0.14
+   train [ 16,   24)   850  -0.754    0.337  |  0.060    0.053 | +0.04 / +0.07
+   train [ 24,   32)   297  -1.139    0.254  |  0.053    0.040 | -0.01 / +0.05
+   train [ 32,   64)   398  -1.176    0.886  |  0.053    0.030 | +0.05 / +0.10
+   train [ 64,1000000000.0)   629  -0.997    1.320  |  0.085    0.029 | +0.23 / +0.22
+   train slope of log PSP size on log GT size, 8-24 px: OLS -0.042, binned-median -0.859
+   val   [  3,    8)   301  +0.539    0.456  |  0.106    0.104 | +0.17 / +0.15
+   val   [  8,   16)  1261  +0.213    0.742  |  0.084    0.078 | +0.10 / +0.15
+   val   [ 16,   24)   386  -0.754    0.337  |  0.059    0.056 | +0.03 / +0.08
+   val   [ 24,   32)   145  -1.112    0.294  |  0.055    0.044 | -0.01 / +0.01
+   val   [ 32,   64)   208  -1.053    0.966  |  0.061    0.036 | +0.09 / +0.05
+   val   [ 64,1000000000.0)   319  -1.096    1.254  |  0.110    0.041 | +0.24 / +0.26
+   val   slope of log PSP size on log GT size, 8-24 px: OLS -0.122, binned-median -0.949
+
+-- axis y / height: train-fitted log offset c = +2.136 (sigma* = 0.118 x size)
+   split bin        n    PSP bias  PSP rstd | enc rstd  L2 rstd | corr(PSP err, enc err) Pearson/Spearman
+   train [  3,    8)   689  +0.238    0.495  |  0.126    0.119 | +0.08 / +0.16
+   train [  8,   16)  2527  +0.012    0.587  |  0.079    0.075 | +0.09 / +0.11
+   train [ 16,   24)   801  -0.287    0.773  |  0.056    0.050 | +0.11 / +0.09
+   train [ 24,   32)   241  -0.246    0.807  |  0.054    0.038 | +0.23 / +0.20
+   train [ 32,   64)   377  -0.355    0.833  |  0.059    0.038 | -0.00 / +0.03
+   train [ 64,1000000000.0)   605  -1.114    1.168  |  0.064    0.025 | +0.16 / +0.13
+   train slope of log PSP size on log GT size, 8-24 px: OLS 0.379, binned-median 0.448
+   val   [  3,    8)   381  +0.241    0.498  |  0.146    0.147 | +0.11 / +0.10
+   val   [  8,   16)  1220  +0.019    0.569  |  0.092    0.086 | +0.03 / +0.08
+   val   [ 16,   24)   396  -0.209    0.720  |  0.064    0.059 | +0.13 / +0.17
+   val   [ 24,   32)   124  -0.499    0.961  |  0.057    0.046 | +0.20 / +0.22
+   val   [ 32,   64)   198  -0.289    1.004  |  0.071    0.045 | +0.20 / +0.21
+   val   [ 64,1000000000.0)   297  -1.063    1.018  |  0.092    0.037 | +0.14 / +0.11
+   val   slope of log PSP size on log GT size, 8-24 px: OLS 0.345, binned-median 0.446
+
+=== Pre-registered gate (val, design grid)
+  x / width: slope -0.108 | bias 8-16 +0.088, 16-24 -0.674 | corr 8-16 +0.10, 16-24 +0.03 -> FAIL
+  y / height: slope 0.372 | bias 8-16 -0.001, 16-24 -0.251 | corr 8-16 +0.03, 16-24 +0.16 -> FAIL
+  overall: FAIL
+
+=== Supplementary: does PSP add information to the encoder proposal? (train-fitted linear combination, val)
+  width [3,8) n=290: enc alone (affine) bias +0.081 rstd 0.105 | enc+PSP bias +0.081 rstd 0.105 | final L2 bias +0.131 rstd 0.104
+  width [8,16) n=1248: enc alone (affine) bias -0.007 rstd 0.085 | enc+PSP bias -0.007 rstd 0.085 | final L2 bias +0.039 rstd 0.078
+  width [16,32) n=528: enc alone (affine) bias -0.027 rstd 0.064 | enc+PSP bias -0.027 rstd 0.064 | final L2 bias +0.004 rstd 0.053
+  width weights: enc alone [-0.195  1.056], enc+PSP [-1.950e-01  1.056e+00 -1.000e-03]
+  height [3,8) n=366: enc alone (affine) bias +0.091 rstd 0.151 | enc+PSP bias +0.093 rstd 0.148 | final L2 bias +0.134 rstd 0.147
+  height [8,16) n=1211: enc alone (affine) bias -0.013 rstd 0.093 | enc+PSP bias -0.013 rstd 0.092 | final L2 bias +0.028 rstd 0.086
+  height [16,32) n=519: enc alone (affine) bias -0.019 rstd 0.066 | enc+PSP bias -0.019 rstd 0.068 | final L2 bias -0.003 rstd 0.054
+  height weights: enc alone [-0.22   1.065], enc+PSP [-0.217  1.063  0.004]

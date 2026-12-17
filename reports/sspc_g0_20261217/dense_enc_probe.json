@@ -1,0 +1,167 @@
+{
+  "all 0-1e+09px": {
+    "n": 2620,
+    "gt_rank0": 0.6885496183206107,
+    "gt_rank_le5": 0.8083969465648855,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.7802499532699585,
+    "far_above_mean": 31.194274809160305,
+    "far_above_any": 0.19809160305343512,
+    "far_share_of_top300": 0.8767073791348601,
+    "far_above_near_final_hn": 0.296823486665282
+  },
+  "all 3-8px": {
+    "n": 298,
+    "gt_rank0": 0.7214765100671141,
+    "gt_rank_le5": 0.8523489932885906,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.6964200139045715,
+    "far_above_mean": 46.060402684563755,
+    "far_above_any": 0.2080536912751678,
+    "far_share_of_top300": 0.9796532438478746,
+    "far_above_near_final_hn": 0.6953789212233116
+  },
+  "all 8-16px": {
+    "n": 1299,
+    "gt_rank0": 0.8098537336412626,
+    "gt_rank_le5": 0.9276366435719784,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.811051607131958,
+    "far_above_mean": 28.128560431100848,
+    "far_above_any": 0.10854503464203233,
+    "far_share_of_top300": 0.9595612009237874,
+    "far_above_near_final_hn": 0.5356777631200809
+  },
+  "all 16-32px": {
+    "n": 512,
+    "gt_rank0": 0.8125,
+    "gt_rank_le5": 0.921875,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.8563373386859894,
+    "far_above_mean": 13.115234375,
+    "far_above_any": 0.11328125,
+    "far_share_of_top300": 0.9334830729166667,
+    "far_above_near_final_hn": 0.3577893028272507
+  },
+  "all 32-1e+09px": {
+    "n": 511,
+    "gt_rank0": 0.23679060665362034,
+    "gt_rank_le5": 0.3659491193737769,
+    "gt_rank_median": 36.0,
+    "gt_score_median": 0.019963761791586876,
+    "far_above_mean": 48.432485322896284,
+    "far_above_any": 0.5048923679060665,
+    "far_share_of_top300": 0.5491650358773646,
+    "far_above_near_final_hn": 0.056804466277225144
+  },
+  "seen 0-1e+09px": {
+    "n": 2189,
+    "gt_rank0": 0.7807217907720421,
+    "gt_rank_le5": 0.9026952946550937,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.8029265403747559,
+    "far_above_mean": 28.12973960712654,
+    "far_above_any": 0.135678391959799,
+    "far_share_of_top300": 0.9487894015532207,
+    "far_above_near_final_hn": 0.4775903709752136
+  },
+  "seen 3-8px": {
+    "n": 294,
+    "gt_rank0": 0.7210884353741497,
+    "gt_rank_le5": 0.8503401360544217,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.6964200139045715,
+    "far_above_mean": 46.68707482993197,
+    "far_above_any": 0.2108843537414966,
+    "far_share_of_top300": 0.9797732426303856,
+    "far_above_near_final_hn": 0.6953789212233116
+  },
+  "seen 8-16px": {
+    "n": 1277,
+    "gt_rank0": 0.8112764291307752,
+    "gt_rank_le5": 0.9287392325763508,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.8118520975112915,
+    "far_above_mean": 28.407204385277996,
+    "far_above_any": 0.10728269381362568,
+    "far_share_of_top300": 0.959391803706604,
+    "far_above_near_final_hn": 0.5361138333402702
+  },
+  "seen 16-32px": {
+    "n": 476,
+    "gt_rank0": 0.8088235294117647,
+    "gt_rank_le5": 0.9222689075630253,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.8566466271877289,
+    "far_above_mean": 12.913865546218487,
+    "far_above_any": 0.11554621848739496,
+    "far_share_of_top300": 0.934390756302521,
+    "far_above_near_final_hn": 0.35848733226946033
+  },
+  "seen 32-1e+09px": {
+    "n": 142,
+    "gt_rank0": 0.5352112676056338,
+    "gt_rank_le5": 0.7112676056338029,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.7389125823974609,
+    "far_above_mean": 38.21830985915493,
+    "far_above_any": 0.3028169014084507,
+    "far_share_of_top300": 0.8375586854460093,
+    "far_above_near_final_hn": 0.1294522935199022
+  },
+  "new 0-1e+09px": {
+    "n": 431,
+    "gt_rank0": 0.22041763341067286,
+    "gt_rank_le5": 0.3294663573085847,
+    "gt_rank_median": 50.0,
+    "gt_score_median": 0.01601116731762886,
+    "far_above_mean": 46.75870069605568,
+    "far_above_any": 0.5150812064965197,
+    "far_share_of_top300": 0.5106109822119104,
+    "far_above_near_final_hn": 0.054986709007400575
+  },
+  "new 3-8px": {
+    "n": 4,
+    "gt_rank0": 0.75,
+    "gt_rank_le5": 1.0,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.6522960364818573,
+    "far_above_mean": 0.0,
+    "far_above_any": 0.0,
+    "far_share_of_top300": 0.9708333333333332,
+    "far_above_near_final_hn": null
+  },
+  "new 8-16px": {
+    "n": 22,
+    "gt_rank0": 0.7272727272727273,
+    "gt_rank_le5": 0.8636363636363636,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.7472558319568634,
+    "far_above_mean": 11.954545454545455,
+    "far_above_any": 0.18181818181818182,
+    "far_share_of_top300": 0.9693939393939393,
+    "far_above_near_final_hn": 0.5207423580786026
+  },
+  "new 16-32px": {
+    "n": 36,
+    "gt_rank0": 0.8611111111111112,
+    "gt_rank_le5": 0.9166666666666666,
+    "gt_rank_median": 0.0,
+    "gt_score_median": 0.8453938364982605,
+    "far_above_mean": 15.777777777777779,
+    "far_above_any": 0.08333333333333333,
+    "far_share_of_top300": 0.9214814814814812,
+    "far_above_near_final_hn": 0.34499209638674183
+  },
+  "new 32-1e+09px": {
+    "n": 369,
+    "gt_rank0": 0.12195121951219512,
+    "gt_rank_le5": 0.23306233062330622,
+    "gt_rank_median": 76.0,
+    "gt_score_median": 0.010604004375636578,
+    "far_above_mean": 52.363143631436316,
+    "far_above_any": 0.5826558265582655,
+    "far_share_of_top300": 0.43818428184281843,
+    "far_above_near_final_hn": 0.04227490082868973
+  }
+}
