@@ -36,34 +36,48 @@
 
 ## 运行（服务器，项目根目录）
 
-**第 0 步：W0–W3 判定后，先在基线 B 上重跑抖动表。** 下面以回退到原生为例，`W` 取 W0、W1 的权重；若采用 OneWarp 则取 W2、W3。
+**第 1 轮（8 卡，2026-12-18 修订，W0–W3 出结果之前）：** 两种基线一起跑，共 8 组。
+
+| | B，seed 0 / 1 | B+PSD 完整版，seed 0 / 1 |
+|---|---|---|
+| 原生增强 | GPU 0 / 1（等同 W0 / W1） | GPU 2 / 3 |
+| 单次插值 | GPU 4 / 5（等同 W2 / W3） | GPU 6 / 7 |
 
 ```bash
-W=runs/OneWarp/W0_R18_Baseline_seed0_e200/weights/best_e150.pt   # 再对 W1_R18_Baseline_Seed1_seed1_e200 跑一遍
-python reports/arch_v2_20261218/collect.py $W b_preds.npz
-python reports/arch_v2_20261218/phase_run.py $W b_preds.npz b_phase.npz
-python reports/arch_v2_20261218/phase_eval.py b_phase.npz B_s0
+AUG=native  GPUS=0,1,2,3 bash PhaseFDR_Suite/launch.sh       # 只检查，不训练
+AUG=onewarp GPUS=4,5,6,7 bash PhaseFDR_Suite/launch.sh
+AUG=native  GPUS=0,1,2,3 APPROVE_RUN=1 nohup bash PhaseFDR_Suite/launch.sh > r1_native.out 2>&1 &
+AUG=onewarp GPUS=4,5,6,7 APPROVE_RUN=1 nohup bash PhaseFDR_Suite/launch.sh > r1_onewarp.out 2>&1 &
 ```
 
-对照值（shift 1/2/3 px 的 log 宽抖动，以及相位平均的 AP50:95 收益）：E0 为 .043/.031/.045、+0.92；B1 见报告第 2 节。
-
-**第 1 轮：** B 和 P，双 seed，同批 4 卡。
+全部完成后，先用其中 4 个 B 组判定 OneWarp（只建链接，不复制权重），再判定 PSD：
 
 ```bash
-AUG=native bash PhaseFDR_Suite/launch.sh                       # 只检查，不训练
-AUG=native SMOKE=1 APPROVE_RUN=1 bash PhaseFDR_Suite/launch.sh   # 试跑 2 轮
-AUG=native APPROVE_RUN=1 GPUS=0,1,2,3 nohup bash PhaseFDR_Suite/launch.sh > phase_r1.out 2>&1 &
-python PhaseFDR_Suite/tools/evaluate.py --round 1 --aug native --out phase_r1.json
-python PhaseFDR_Suite/tools/evaluate.py --round 1 --aug native --weights best   # 200 轮结果，方向应一致
+R=$PWD/runs/PhaseFDR/round1; V=runs/PhaseFDR/w_view; mkdir -p $V
+ln -s $R/B_Baseline_s0_native_e200  $V/W0_R18_Baseline_seed0_e200
+ln -s $R/B_Baseline_s1_native_e200  $V/W1_R18_Baseline_Seed1_seed1_e200
+ln -s $R/B_Baseline_s0_onewarp_e200 $V/W2_OneWarp_seed0_e200
+ln -s $R/B_Baseline_s1_onewarp_e200 $V/W3_OneWarp_Seed1_seed1_e200
+python OneWarp_Suite/tools/evaluate.py --project $V --out onewarp_val.json
+python PhaseFDR_Suite/tools/evaluate.py --round 1 --aug native  --out r1_native.json
+python PhaseFDR_Suite/tools/evaluate.py --round 1 --aug onewarp --out r1_onewarp.json
 ```
 
-**第 2 轮：** 4 张卡放不下 6 组，按 seed 分两批，保证每个配对都在同一批。
+**两条基线怎么下结论（训练前写定）：**
+
+1. 基线 B 只由 OneWarp 规则决定，不看 PSD 的结果。
+2. PSD 是否通过，只看 B 那一侧的判定。
+3. 另一侧只作复现证据，**不能挑两侧中较好的一侧报告**。若 B 侧通过而另一侧 AP50:95 平均 ≤ 0，要如实写明结果依赖训练增强。
+4. 原定的“先在 B 上重跑抖动表，再启动第 1 轮”改为事后诊断：`evaluate.py` 会直接打印 B 和 P 的抖动与剩余相位收益。
+
+**第 2 轮：** `AUG` 填选定的 B。8 卡时 6 组同批；只有 4 卡时按 seed 分两批，每批 `ONLY=P_sX,PF_sX,PFL_sX`。
 
 ```bash
-ROUND=2 ONLY=P_s0,PF_s0,PFL_s0 GPUS=0,1,2 AUG=native APPROVE_RUN=1 nohup bash PhaseFDR_Suite/launch.sh > phase_r2a.out 2>&1 &
-ROUND=2 ONLY=P_s1,PF_s1,PFL_s1 GPUS=0,1,2 AUG=native APPROVE_RUN=1 nohup bash PhaseFDR_Suite/launch.sh > phase_r2b.out 2>&1 &   # 上一批结束后
+ROUND=2 GPUS=0,1,2,3,4,5 AUG=native APPROVE_RUN=1 nohup bash PhaseFDR_Suite/launch.sh > phase_r2.out 2>&1 &
 python PhaseFDR_Suite/tools/evaluate.py --round 2 --aug native --out phase_r2.json
 ```
+
+**训练不是逐位可复现的：** 同一条命令跑两次，2 轮后权重最大就差约 5e-7（本机实测），之后会逐渐放大。B 组与 W 组的最大差值同样约 5e-7，所以两者等同，但同 seed 重跑的最终 AP 不会完全一样。
 
 ## 评估输出
 
