@@ -1,0 +1,16 @@
+===== E0  AP50/AP75/AP50:95   repo rule 94.14/74.55/65.39   coco rule 93.70/74.28/65.22
+   score >= .001   repo +0.00/+0.00/+0.00   coco +0.00/+0.00/+0.00
+   score >= .01    repo +0.03/+0.15/+0.12   coco +0.00/-0.01/-0.01
+   top 20          repo -0.08/+0.44/+0.28   coco -0.17/+0.05/-0.04
+   NMS 0.5         repo +0.09/-0.25/-0.08   coco +0.08/-0.26/-0.09
+   NMS 0.7         repo +0.14/-0.24/-0.06   coco +0.13/-0.24/-0.06
+   NMS 0.9         repo +0.08/-0.00/+0.00   coco +0.08/-0.00/+0.00
+   targets whose highest-score box passes .50 (.75) but a lower-score duplicate has the higher IoU: 528 (340)
+===== B1  AP50/AP75/AP50:95   repo rule 93.86/74.47/65.08   coco rule 93.42/74.20/64.91
+   score >= .001   repo +0.00/+0.00/+0.00   coco +0.00/+0.00/+0.00
+   score >= .01    repo +0.05/+0.21/+0.17   coco +0.00/-0.03/-0.01
+   top 20          repo -0.21/+0.43/+0.26   coco -0.34/+0.03/-0.06
+   NMS 0.5         repo +0.00/-0.08/-0.14   coco +0.00/-0.09/-0.15
+   NMS 0.7         repo +0.05/-0.07/-0.12   coco +0.05/-0.08/-0.12
+   NMS 0.9         repo +0.02/-0.00/-0.02   coco +0.02/-0.00/-0.02
+   targets whose highest-score box passes .50 (.75) but a lower-score duplicate has the higher IoU: 483 (272)

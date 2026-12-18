@@ -1,0 +1,41 @@
+A. targets 2109, hard background 1687. AUROC, all <32px / <16px. E0 decoder score: 0.931 / 0.918
+   stem1(s2)               0.717 / 0.734
+   stem3(s2)               0.802 / 0.808
+   S2                      0.886 / 0.886
+   S3                      0.917 / 0.913
+   S4                      0.932 / 0.928
+   S5                      0.935 / 0.927
+   AIFI                    0.948 / 0.942
+   Y4                      0.949 / 0.944
+   up->P3                  0.947 / 0.941
+   latP3                   0.917 / 0.913
+   X3                      0.969 / 0.966
+   F4                      0.951 / 0.946
+   F5                      0.941 / 0.935
+   X3+F4                   0.970 / 0.967
+   X3+F4+S2                0.971 / 0.968
+   X3+F4+stem3             0.970 / 0.968
+   X3+F4+AIFI              0.971 / 0.967
+   X3+F4+S2+S3+S4          0.967 / 0.964
+
+B. cross-fitted R2 of the calibrated residual, 1932 targets <32px (log w, log h, dx/w, dy/h); best of 4 settings, so slightly optimistic
+   RGB         +0.035 -0.004 -0.002 -0.001
+   stem3(s2)   +0.060 +0.024 +0.001 +0.018
+   S2          +0.050 +0.023 +0.006 +0.018
+   S3          +0.054 +0.018 -0.006 -0.007
+   X3          +0.023 +0.005 -0.005 -0.012
+
+C. median target contrast (distance to the local background mean / background spread)
+   stem1(s2)   0-8px 10.48  8-16px 9.46  16-32px 4.82
+   stem3(s2)   0-8px 7.50  8-16px 6.07  16-32px 4.19
+   S2          0-8px 4.14  8-16px 4.17  16-32px 3.55
+   S3          0-8px 3.53  8-16px 3.93  16-32px 3.71
+   S4          0-8px 1.86  8-16px 2.28  16-32px 2.42
+   S5          0-8px 1.45  8-16px 1.80  16-32px 2.06
+   AIFI        0-8px 1.32  8-16px 1.49  16-32px 1.63
+   Y4          0-8px 1.49  8-16px 1.66  16-32px 1.79
+   up->P3      0-8px 1.31  8-16px 1.42  16-32px 1.57
+   latP3       0-8px 3.71  8-16px 4.26  16-32px 3.94
+   X3          0-8px 3.25  8-16px 4.40  16-32px 5.57
+   F4          0-8px 1.05  8-16px 1.05  16-32px 1.50
+   F5          0-8px 0.96  8-16px 1.13  16-32px 1.18

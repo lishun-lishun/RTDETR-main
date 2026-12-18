@@ -1,0 +1,4 @@
+native E0                  top box |FP16 - FP32|: centre median 0.063 px, 95% 0.192; size median 0.031 px, 95% 0.119; score 95% 0.0035
+PSD first conv (frozen)    top box |FP16 - FP32|: centre median 0.061 px, 95% 0.176; size median 0.032 px, 95% 0.118; score 95% 0.0035
+FDR decode, box maths FP32 (prototype)  <16 px: size error median 0.000 px, 95% 0.001; centre 95% 0.001
+FDR decode, box maths FP16              <16 px: size error median 0.062 px, 95% 0.226; centre 95% 0.215

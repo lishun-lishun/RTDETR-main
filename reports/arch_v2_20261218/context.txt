@@ -1,0 +1,7 @@
+300 targets <16px (score<.8), 295 background boxes (score>=.15)
+radius 16: AUROC 0.379  median score target 0.75  background 0.84
+radius 32: AUROC 0.442  median score target 0.74  background 0.81
+radius 64: AUROC 0.657  median score target 0.73  background 0.31
+radius 128: AUROC 0.875  median score target 0.75  background 0.36
+radius 256: AUROC 0.927  median score target 0.76  background 0.32
+radius full: AUROC 0.962  median score target 0.76  background 0.25

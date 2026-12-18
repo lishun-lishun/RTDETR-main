@@ -1,0 +1,54 @@
+===== E0, 2606 targets
+1. mean IoU of the final query: encoder / L0 / L1 / L2;  share of targets where L2 beats L0
+   0-8px  0.655 / 0.689 / 0.689 / 0.691   60%
+   8-16px  0.784 / 0.803 / 0.804 / 0.804   53%
+   16-32px  0.839 / 0.856 / 0.857 / 0.858   53%
+   32-1e+09px  0.811 / 0.867 / 0.878 / 0.880   67%
+2. W(n): range +-1.00 of the reference box, finest step 0.0190 (on 8 px = 0.152 px)
+   reference = L0 box: |target displacement| / box 50%, 99%; outside range;  IoU lost by rounding the target to the nearest bin
+   0-8px  0.067 0.451   0.00%   0.0336
+   8-16px  0.039 0.360   0.02%   0.0247
+   16-32px  0.025 0.341   0.15%   0.0229
+   32-1e+09px  0.020 0.360   0.15%   0.0232
+3. one gradient step on the logits from the real L2 state (Gaussian-shaped distribution centred on the L2 displacement). Gain = mean IoU change for the same mean step length; norm = median gradient on the edge distance relative to >=32 px
+   distribution width 0.037 box, actual mean ok
+     GIoU+L1                 0-8: +0.0252 norm 0.65  8-16: +0.0271 norm 0.74  16-32: +0.0263 norm 0.81  32-1e+09: +0.0224 norm 1.00
+     FGL                     0-8: +0.0217 norm 0.94  8-16: +0.0273 norm 1.00  16-32: +0.0293 norm 1.00  32-1e+09: +0.0266 norm 1.00
+     FGL without IoU weight  0-8: +0.0217 norm 1.17  8-16: +0.0273 norm 1.09  16-32: +0.0293 norm 1.03  32-1e+09: +0.0266 norm 1.00
+     both                    0-8: +0.0247 norm 0.89  8-16: +0.0287 norm 0.96  16-32: +0.0297 norm 0.97  32-1e+09: +0.0261 norm 1.00
+   distribution width 0.125 box, actual mean ok
+     GIoU+L1                 0-8: +0.0252 norm 0.65  8-16: +0.0271 norm 0.74  16-32: +0.0263 norm 0.81  32-1e+09: +0.0224 norm 1.00
+     FGL                     0-8: +0.0249 norm 0.81  8-16: +0.0279 norm 0.92  16-32: +0.0288 norm 0.97  32-1e+09: +0.0265 norm 1.00
+     FGL without IoU weight  0-8: +0.0249 norm 1.02  8-16: +0.0279 norm 1.02  16-32: +0.0288 norm 1.00  32-1e+09: +0.0265 norm 1.00
+     both                    0-8: +0.0261 norm 0.80  8-16: +0.0286 norm 0.89  16-32: +0.0281 norm 0.92  32-1e+09: +0.0239 norm 1.00
+4. targets <8 px: P3 cell centre inside the box or not -> n, mean IoU of L2, top score is found >= .5
+   0-6px inside 42 IoU 0.613 | outside 44 IoU 0.627
+   6-8px inside 158 IoU 0.723 | outside 47 IoU 0.715
+   8-12px inside 712 IoU 0.786 | outside 14 IoU 0.717
+===== B1, 2609 targets
+1. mean IoU of the final query: encoder / L0 / L1 / L2;  share of targets where L2 beats L0
+   0-8px  0.681 / 0.695 / 0.697 / 0.698   59%
+   8-16px  0.783 / 0.798 / 0.799 / 0.800   54%
+   16-32px  0.834 / 0.850 / 0.851 / 0.851   56%
+   32-1e+09px  0.817 / 0.867 / 0.874 / 0.876   65%
+2. W(n): range +-1.00 of the reference box, finest step 0.0190 (on 8 px = 0.152 px)
+   reference = L0 box: |target displacement| / box 50%, 99%; outside range;  IoU lost by rounding the target to the nearest bin
+   0-8px  0.068 0.446   0.00%   0.0336
+   8-16px  0.040 0.386   0.02%   0.0257
+   16-32px  0.026 0.368   0.20%   0.0230
+   32-1e+09px  0.019 0.387   0.05%   0.0238
+3. one gradient step on the logits from the real L2 state (Gaussian-shaped distribution centred on the L2 displacement). Gain = mean IoU change for the same mean step length; norm = median gradient on the edge distance relative to >=32 px
+   distribution width 0.037 box, actual mean OFF
+     GIoU+L1                 0-8: +0.0256 norm 0.66  8-16: +0.0270 norm 0.74  16-32: +0.0272 norm 0.80  32-1e+09: +0.0234 norm 1.00
+     FGL                     0-8: +0.0219 norm 0.96  8-16: +0.0271 norm 1.01  16-32: +0.0295 norm 1.01  32-1e+09: +0.0278 norm 1.00
+     FGL without IoU weight  0-8: +0.0219 norm 1.17  8-16: +0.0271 norm 1.09  16-32: +0.0295 norm 1.04  32-1e+09: +0.0278 norm 1.00
+     both                    0-8: +0.0250 norm 0.90  8-16: +0.0286 norm 0.96  16-32: +0.0301 norm 0.97  32-1e+09: +0.0272 norm 1.00
+   distribution width 0.125 box, actual mean OFF
+     GIoU+L1                 0-8: +0.0256 norm 0.66  8-16: +0.0270 norm 0.74  16-32: +0.0272 norm 0.80  32-1e+09: +0.0234 norm 1.00
+     FGL                     0-8: +0.0254 norm 0.83  8-16: +0.0278 norm 0.93  16-32: +0.0291 norm 0.97  32-1e+09: +0.0273 norm 1.00
+     FGL without IoU weight  0-8: +0.0254 norm 1.03  8-16: +0.0278 norm 1.01  16-32: +0.0291 norm 1.00  32-1e+09: +0.0273 norm 1.00
+     both                    0-8: +0.0265 norm 0.82  8-16: +0.0284 norm 0.89  16-32: +0.0288 norm 0.93  32-1e+09: +0.0248 norm 1.00
+4. targets <8 px: P3 cell centre inside the box or not -> n, mean IoU of L2, top score is found >= .5
+   0-6px inside 42 IoU 0.631 | outside 45 IoU 0.631
+   6-8px inside 160 IoU 0.723 | outside 46 IoU 0.741
+   8-12px inside 712 IoU 0.781 | outside 15 IoU 0.689

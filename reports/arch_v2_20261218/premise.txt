@@ -1,0 +1,41 @@
+base AP50/75/50:95 94.14/74.55/65.39
+
+P1. box jitter of the same target under an image shift, 2299 single-target images: robust sd of log w | log h | centre px, size <16 / >=16; AP after averaging matched boxes of shift 0 and s
+   shift  1: 0.0427 | 0.0387 | 0.188    0.0165 | 0.0138 | 0.294    lost  21   shifted alone -0.11/-0.36/+0.00   averaged with shift 0 -0.00/+0.38/+0.67
+   shift  2: 0.0306 | 0.0282 | 0.145    0.0145 | 0.0127 | 0.251    lost  11   shifted alone -0.33/-0.28/-0.17   averaged with shift 0 -0.14/+0.66/+0.37
+   shift  3: 0.0445 | 0.0389 | 0.197    0.0175 | 0.0168 | 0.327    lost  17   shifted alone +0.01/+0.23/+0.09   averaged with shift 0 +0.13/+0.81/+0.85
+   shift  4: 0.0154 | 0.0171 | 0.087    0.0117 | 0.0114 | 0.206    lost  10   shifted alone -0.14/+0.76/+0.11   averaged with shift 0 -0.08/+0.22/+0.28
+   shift  6: 0.0304 | 0.0288 | 0.141    0.0151 | 0.0140 | 0.272    lost  11   shifted alone -0.40/-0.34/-0.08   averaged with shift 0 -0.19/+0.13/+0.36
+   shift  8: 0.0043 | 0.0035 | 0.014    0.0034 | 0.0037 | 0.052    lost   3   shifted alone -0.50/-0.45/-0.36   averaged with shift 0 -0.07/-0.23/-0.12
+   shift 16: 0.0044 | 0.0037 | 0.012    0.0024 | 0.0020 | 0.029    lost   5   shifted alone -0.58/-0.43/-0.37   averaged with shift 0 -0.06/-0.23/-0.18
+   shift 32: 0.0046 | 0.0038 | 0.014    0.0023 | 0.0018 | 0.026    lost   9   shifted alone -0.75/-0.65/-0.59   averaged with shift 0 -0.08/-0.12/-0.18
+   average of shifts 0,1,2,3,4,6: -0.02/+0.93/+0.88   average of 0,8,16,32: -0.20/-0.29/-0.22
+
+P2. 519 scene groups, largest 507 images
+   images per fold [520 520 520 520 520]
+   X3     target object  lam 0.003  AP -54.72/-46.63/-40.09   AUROC object vs background 0.7357 -> 0.7774
+   X3     target object  lam 0.03   AP -19.08/-19.85/-16.28   AUROC object vs background 0.7357 -> 0.6719
+   X3     target object  lam 0.3    AP -12.86/-15.04/-12.20   AUROC object vs background 0.7357 -> 0.6691
+   X3     target IoU     lam 0.003  AP -76.93/-61.97/-54.19   AUROC object vs background 0.7357 -> 0.5655
+   X3     target IoU     lam 0.03   AP -6.51/-10.26/-7.96   AUROC object vs background 0.7357 -> 0.6736
+   X3     target IoU     lam 0.3    AP -23.48/-21.13/-18.26   AUROC object vs background 0.7357 -> 0.6075
+   F4     target object  lam 0.003  AP -49.29/-42.23/-36.37   AUROC object vs background 0.7357 -> 0.6774
+   F4     target object  lam 0.03   AP -20.37/-20.87/-17.18   AUROC object vs background 0.7357 -> 0.6750
+   F4     target object  lam 0.3    AP -20.10/-20.61/-16.95   AUROC object vs background 0.7357 -> 0.6712
+   F4     target IoU     lam 0.003  AP -68.87/-56.46/-49.11   AUROC object vs background 0.7357 -> 0.6297
+   F4     target IoU     lam 0.03   AP -22.97/-23.64/-19.44   AUROC object vs background 0.7357 -> 0.6245
+   F4     target IoU     lam 0.3    AP -35.02/-30.38/-26.10   AUROC object vs background 0.7357 -> 0.6588
+   X3+F4  target object  lam 0.003  AP -49.11/-42.32/-36.37   AUROC object vs background 0.7357 -> 0.6843
+   X3+F4  target object  lam 0.03   AP -16.68/-18.03/-14.79   AUROC object vs background 0.7357 -> 0.6744
+   X3+F4  target object  lam 0.3    AP -15.51/-17.25/-14.02   AUROC object vs background 0.7357 -> 0.6738
+   X3+F4  target IoU     lam 0.003  AP -67.87/-55.44/-48.12   AUROC object vs background 0.7357 -> 0.5741
+   X3+F4  target IoU     lam 0.03   AP -4.57/-8.89/-6.79   AUROC object vs background 0.7357 -> 0.6733
+   X3+F4  target IoU     lam 0.3    AP -67.28/-52.70/-46.67   AUROC object vs background 0.7357 -> 0.5716
+
+P3. coarse input of the P3 fusion scaled; median IoU of the best query by GT size (0-8, 8-16, 16-32, 32+)
+   x1.0   +0.00/+0.00/+0.00   0.727 0.842 0.893 0.935
+   x0.5   -0.47/+0.80/+0.04   0.730 0.844 0.895 0.933
+   x0.75  -0.27/+0.63/+0.18   0.731 0.842 0.894 0.934
+   x0.9   -0.12/+0.02/+0.05   0.729 0.842 0.894 0.934
+   x1.1   -0.15/-0.08/-0.13   0.727 0.841 0.893 0.934
+   x1.25  -0.31/-0.44/-0.33   0.730 0.840 0.892 0.933

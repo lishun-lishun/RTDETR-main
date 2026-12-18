@@ -1,7 +1,8 @@
 """Val evaluation of W0-W3 with and without the evaluation-side filter, and the registered decision.
 
   native   evaluation preprocessing as is (resize to 640)
-  filter   the same plus the fixed separable filter [1, 10, 1] / 12 (reports/psdn_g0_20261218)
+  filter   the same plus the fixed separable filter [1, 10, 1] / 12 (reports/psdn_g0_20261218). Diagnosis and bar of
+           the rule only: the filter is never adopted (amended 2026-12-18, before any result)
 bias = median log(pred/GT) per side of the top detection with IoU >= 0.5, for predicted sizes of 3-8 and 8-16 px.
 Only the val split is read. Missing runs are skipped; the decision needs all four.
 usage: evaluate.py [--project runs/OneWarp] [--weights best_e150] [--device 0] [--out val.json]
@@ -71,13 +72,14 @@ def evaluate(weights, data, batch):
 
 
 def decide(res):
-    """Registered rule: adopt training alignment if its 2-seed mean beats the same-seed baseline + filter."""
+    """Registered rule: adopt training alignment if its 2-seed mean beats the same-seed baseline + filter,
+    otherwise fall back to native training with native evaluation."""
     key = lambda w, m: res[w][m]["ap5095"]
     out = dict(vs_filtered=[key(b, "native") - key(a, "filter") for a, b in PAIRS],
                vs_native=[key(b, "native") - key(a, "native") for a, b in PAIRS],
                filter_gain_baseline=[key(a, "filter") - key(a, "native") for a, _ in PAIRS],
                filter_gain_aligned=[key(b, "filter") - key(b, "native") for _, b in PAIRS])
-    out["adopt"] = "B: training alignment" if np.mean(out["vs_filtered"]) > 0 else "A: evaluation filter"
+    out["adopt"] = "B: training alignment" if np.mean(out["vs_filtered"]) > 0 else "A: native training and native evaluation"
     return out
 
 

@@ -1,0 +1,5 @@
+===== E0 COCO rule, native [93.7  74.28 65.22]
+   native_avg - native  AP50/AP75/AP50:95 +0.11/+0.93/+0.91   95% block bootstrap [-0.09/+0.18/+0.64] .. [+0.35/+1.70/+1.15]
+   filter_avg - filter  AP50/AP75/AP50:95 +0.13/+0.62/+0.72   95% block bootstrap [-0.12/-0.33/+0.44] .. [+0.50/+1.50/+0.97]
+   coarse05 - native  AP50/AP75/AP50:95 -0.47/+0.80/+0.04   95% block bootstrap [-0.69/+0.21/-0.16] .. [-0.19/+1.37/+0.29]
+   coarse075 - native  AP50/AP75/AP50:95 -0.27/+0.62/+0.18   95% block bootstrap [-0.38/+0.21/-0.01] .. [-0.05/+1.23/+0.35]

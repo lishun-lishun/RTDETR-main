@@ -1,0 +1,13 @@
+===== E0 after NMS: 94.37/76.08/66.60; 2493 targets, 9874 background boxes, AUROC of the decoder score 0.9957
+   X3           lam 0.01  -0.03/-0.82/-1.17   AUROC 0.9960
+   X3           lam 0.1   -0.03/-0.54/-0.92   AUROC 0.9959
+   X3           lam 1     -0.01/-0.13/-0.43   AUROC 0.9958
+   X3           lam 10    +0.00/+0.03/-0.05   AUROC 0.9958
+   X3+F4        lam 0.01  -0.15/-0.94/-1.22   AUROC 0.9963
+   X3+F4        lam 0.1   -0.11/-0.88/-0.95   AUROC 0.9962
+   X3+F4        lam 1     -0.04/-0.84/-0.88   AUROC 0.9963
+   X3+F4        lam 10    -0.01/-0.51/-0.57   AUROC 0.9962
+   shuffled X3  lam 0.01  -0.07/-0.69/-0.61   AUROC 0.9954
+   shuffled X3  lam 0.1   -0.06/-0.27/-0.25   AUROC 0.9956
+   shuffled X3  lam 1     -0.02/-0.08/-0.07   AUROC 0.9957
+   shuffled X3  lam 10    -0.00/+0.00/-0.01   AUROC 0.9957

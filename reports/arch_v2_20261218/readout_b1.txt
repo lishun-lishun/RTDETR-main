@@ -1,0 +1,7 @@
+===== B1 after NMS: 94.29/76.64/66.68; 2485 targets, 7171 background boxes, AUROC of the decoder score 0.9946
+   X3           lam 0.1   +0.11/-0.23/-0.74   AUROC 0.9953
+   X3           lam 10    +0.00/+0.04/-0.02   AUROC 0.9949
+   X3+F4        lam 0.1   +0.03/-0.40/-0.63   AUROC 0.9956
+   X3+F4        lam 10    -0.02/-0.24/-0.27   AUROC 0.9950
+   shuffled X3  lam 0.1   -0.06/-0.03/-0.10   AUROC 0.9945
+   shuffled X3  lam 10    -0.00/+0.01/-0.00   AUROC 0.9946
