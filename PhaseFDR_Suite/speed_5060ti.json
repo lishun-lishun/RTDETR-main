@@ -1,0 +1,227 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "torch": "2.10.0+cu128",
+  "runs": 600,
+  "results": [
+    {
+      "exp": "B_Baseline_s0",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 10.608351707458496,
+      "ms_p90": 11.747584342956543,
+      "img_per_s": 94.2653512606414,
+      "params": 19873044,
+      "gflops": 58.012928,
+      "latency_vs_first": 0.0
+    },
+    {
+      "exp": "P_PSD_s0",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 11.226736068725586,
+      "ms_p90": 12.419136047363281,
+      "img_per_s": 89.0730835639495,
+      "params": 19873044,
+      "gflops": 58.6322432,
+      "latency_vs_first": 0.05829221902892967
+    },
+    {
+      "exp": "P1_PSD_FirstConv_s0",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 10.92793607711792,
+      "ms_p90": 12.36854362487793,
+      "img_per_s": 91.50858798432276,
+      "params": 19873044,
+      "gflops": 58.602752,
+      "latency_vs_first": 0.03012573286335618
+    },
+    {
+      "exp": "FL_FDR_LQE_s0",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 11.740464210510254,
+      "ms_p90": 13.110495567321777,
+      "img_per_s": 85.17550772011074,
+      "params": 20108571,
+      "gflops": 58.1519744,
+      "latency_vs_first": 0.10671898276673786
+    },
+    {
+      "exp": "PFL_PSD_FDR_LQE_s0",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 12.308191776275635,
+      "ms_p90": 13.532608032226562,
+      "img_per_s": 81.2467028607343,
+      "params": 20108571,
+      "gflops": 58.7712896,
+      "latency_vs_first": 0.1602360211739604
+    },
+    {
+      "exp": "B_Baseline_s0",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 30.334239959716797,
+      "ms_p90": 30.910432815551758,
+      "img_per_s": 263.728381216204,
+      "params": 19873044,
+      "gflops": 58.012928,
+      "latency_vs_first": 0.0
+    },
+    {
+      "exp": "P_PSD_s0",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 36.14472007751465,
+      "ms_p90": 37.130977630615234,
+      "img_per_s": 221.3324652354062,
+      "params": 19873044,
+      "gflops": 58.6322432,
+      "latency_vs_first": 0.19154856444447077
+    },
+    {
+      "exp": "P1_PSD_FirstConv_s0",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 34.13737487792969,
+      "ms_p90": 34.934017181396484,
+      "img_per_s": 234.34725220105068,
+      "params": 19873044,
+      "gflops": 58.602752,
+      "latency_vs_first": 0.12537432694088824
+    },
+    {
+      "exp": "FL_FDR_LQE_s0",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 30.85041618347168,
+      "ms_p90": 31.80486488342285,
+      "img_per_s": 259.3157885593146,
+      "params": 20108571,
+      "gflops": 58.1519744,
+      "latency_vs_first": 0.01701628998914595
+    },
+    {
+      "exp": "PFL_PSD_FDR_LQE_s0",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 36.654640197753906,
+      "ms_p90": 37.778079986572266,
+      "img_per_s": 218.2534041212664,
+      "params": 20108571,
+      "gflops": 58.7712896,
+      "latency_vs_first": 0.20835861542700473
+    },
+    {
+      "exp": "B_Baseline_s0",
+      "dtype": "fp32",
+      "batch": 1,
+      "ms_median": 18.260191917419434,
+      "ms_p90": 19.412832260131836,
+      "img_per_s": 54.76393701240583,
+      "params": 19873044,
+      "gflops": 58.012928,
+      "latency_vs_first": 0.0
+    },
+    {
+      "exp": "P_PSD_s0",
+      "dtype": "fp32",
+      "batch": 1,
+      "ms_median": 19.293696403503418,
+      "ms_p90": 20.32134437561035,
+      "img_per_s": 51.83039989259997,
+      "params": 19873044,
+      "gflops": 58.6322432,
+      "latency_vs_first": 0.05659877457794216
+    },
+    {
+      "exp": "P1_PSD_FirstConv_s0",
+      "dtype": "fp32",
+      "batch": 1,
+      "ms_median": 19.06331157684326,
+      "ms_p90": 20.350112915039062,
+      "img_per_s": 52.456783070929184,
+      "params": 19873044,
+      "gflops": 58.602752,
+      "latency_vs_first": 0.04398199444211137
+    },
+    {
+      "exp": "FL_FDR_LQE_s0",
+      "dtype": "fp32",
+      "batch": 1,
+      "ms_median": 19.19051170349121,
+      "ms_p90": 20.340415954589844,
+      "img_per_s": 52.10908471075715,
+      "params": 20108571,
+      "gflops": 58.1519744,
+      "latency_vs_first": 0.050947974165829635
+    },
+    {
+      "exp": "PFL_PSD_FDR_LQE_s0",
+      "dtype": "fp32",
+      "batch": 1,
+      "ms_median": 20.33249568939209,
+      "ms_p90": 21.67340850830078,
+      "img_per_s": 49.18235396561387,
+      "params": 20108571,
+      "gflops": 58.7712896,
+      "latency_vs_first": 0.11348751323888151
+    },
+    {
+      "exp": "B_Baseline_s0",
+      "dtype": "fp32",
+      "batch": 8,
+      "ms_median": 80.08539199829102,
+      "ms_p90": 80.67295837402344,
+      "img_per_s": 99.8933738149239,
+      "params": 19873044,
+      "gflops": 58.012928,
+      "latency_vs_first": 0.0
+    },
+    {
+      "exp": "P_PSD_s0",
+      "dtype": "fp32",
+      "batch": 8,
+      "ms_median": 88.11804580688477,
+      "ms_p90": 88.79430389404297,
+      "img_per_s": 90.78730612719683,
+      "params": 19873044,
+      "gflops": 58.6322432,
+      "latency_vs_first": 0.10030111120346596
+    },
+    {
+      "exp": "P1_PSD_FirstConv_s0",
+      "dtype": "fp32",
+      "batch": 8,
+      "ms_median": 85.96883010864258,
+      "ms_p90": 86.67123413085938,
+      "img_per_s": 93.05698344260414,
+      "params": 19873044,
+      "gflops": 58.602752,
+      "latency_vs_first": 0.07346456030928983
+    },
+    {
+      "exp": "FL_FDR_LQE_s0",
+      "dtype": "fp32",
+      "batch": 8,
+      "ms_median": 80.73438262939453,
+      "ms_p90": 81.36377716064453,
+      "img_per_s": 99.09037190168944,
+      "params": 20108571,
+      "gflops": 58.1519744,
+      "latency_vs_first": 0.008103732964400923
+    },
+    {
+      "exp": "PFL_PSD_FDR_LQE_s0",
+      "dtype": "fp32",
+      "batch": 8,
+      "ms_median": 88.6998062133789,
+      "ms_p90": 89.26464080810547,
+      "img_per_s": 90.19185431764035,
+      "params": 20108571,
+      "gflops": 58.7712896,
+      "latency_vs_first": 0.10756536242304615
+    }
+  ]
+}
