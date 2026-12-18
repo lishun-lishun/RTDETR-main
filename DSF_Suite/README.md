@@ -1,6 +1,6 @@
 # DSF_Suite：致密软前景监督（Dense Soft-Foreground）
 
-设计与证据见 [reports/dsf_dense_soft_foreground_design_zh.md](../reports/dsf_dense_soft_foreground_design_zh.md)。本套件只实现，**尚未训练**。
+设计与证据见 [reports/dsf_dense_soft_foreground_design_zh.md](../reports/dsf_dense_soft_foreground_design_zh.md)。D0–D7 已训练，**未通过预先登记的规则**，结果见设计报告第 8 节。
 
 - 原生 RT-DETR-R18，640 拉伸输入，从头训练，原始标签，同一划分，配方与 E0 完全相同（ANTI_DETR_RECIPE，200 轮，保存 `best_e150.pt`）。
 - 只在 Neck 的 X3（第 19 层，256×80×80）上加一个前景分支；Backbone、其余 Neck、Decoder、匹配和原有损失都不变。
@@ -26,7 +26,7 @@
 | D5 / D6 | U2 gate（`add`），prps 目标，seed 0 / 1（主方案） |
 | D7 | U1 select，prps 目标 |
 
-判定规则见设计报告 5.2 节；机制指标 P-D1 和 P-D4 用 `tools/probe.py` 测，P-D2 用 `reports/bottleneck_diag_20261217/tide_by_scene.py`。
+判定规则见设计报告 5.2 节；机制指标 P-D1、P-D2、P-D4 和新场景子集的 AP 都用 `tools/probe.py` 测；P-D3 没有现成工具。
 
 ## 验证（本机，2026-12-17）
 

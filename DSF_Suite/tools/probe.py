@@ -9,9 +9,12 @@ P-D4  (DSF weights only) foreground map p = sigmoid(m) on the 80x80 P3 grid:
                    (far from every GT);
         auroc_far  per-image AUROC of the GT-centre cell against all far cells, averaged.
       For U0 (aux) runs the branch is forced on for the probe only.
+AP    AP50 / AP75 / AP50:95 of the final detections for all, seen and new scenes (rule 2: new-scene AP50:95).
+P-D2  AP50 gain when every detection with IoU < 0.1 to all GTs is removed (TIDE bkg, as in tide_by_scene.py).
+      These APs use SubStride_Suite.metrics on 640 stretched images: compare them between probe runs only.
 
-python DSF_Suite/tools/probe.py runs/DSF/D3_U0_PRPS_seed0_e200/weights/best_e150.pt --seen val_nn_train.npy
-`--seen` is the per-val-image nearest-train distance from reports/bottleneck_diag_20261217/scene_overlap.py
+python DSF_Suite/tools/probe.py runs/DSF/D3_U0_PRPS_seed0_e200/weights/best_e150.pt --seen DSF_Suite/data/val_nn_train.npy
+`--seen` is the per-val-image nearest-train thumbnail distance
 (seen = distance < 0.05); without it only the "all" rows are reported.
 """
 
@@ -84,6 +87,7 @@ def main():
     import torch
 
     from SubStride_Suite.tools.diagnose import load_split
+    from SubStride_Suite import metrics
     from DSF_Suite import core
 
     torch.backends.cuda.matmul.allow_tf32 = torch.backends.cudnn.allow_tf32 = False
@@ -112,7 +116,7 @@ def main():
         stride.append(np.full(n * n, s))
     cen, stride = np.concatenate(cen), np.concatenate(stride)
     p3 = slice(0, 6400)
-    rows, hn_pos, hn_neg = [], {}, {}
+    rows, hn_pos, hn_neg, recs = [], {}, {}, []
     with torch.no_grad():
         for s0 in range(0, len(ims), a.batch):
             xs = [torch.from_numpy(np.ascontiguousarray(cv2.resize(cv2.imread(str(p))[:, :, ::-1], (640, 640)))).permute(2, 0, 1)
@@ -124,6 +128,7 @@ def main():
                 i = s0 + b
                 g = read_labels(label_dir, ims[i])
                 sc, boxes, scores = S[b], y[b, :, :4].astype(np.float64), y[b, :, 4:].max(-1)
+                recs.append(dict(gt=g, box=boxes, score=scores.astype(np.float64)))
                 keep = (scores >= 0.05) & (scores <= 0.4)
                 if len(g):
                     keep &= iou_xywh(g, boxes).max(0) < 0.1
@@ -183,6 +188,19 @@ def main():
         rep["p_d4_auroc_hn"] = {f"{k} {'<32' if small else '>=32'}px": auroc(v, hn_neg.get(k, []))
                                 for (k, small), v in sorted(hn_pos.items())}
         rep["p_d4_hn_cells"] = {k: len(v) for k, v in hn_neg.items()}
+    rep["ap"] = {}
+    for name, mask in ([("all", np.ones(len(recs), bool))]
+                       + ([("seen", seen[:len(recs)]), ("new", ~seen[:len(recs)])] if seen is not None else [])):
+        sub = [r for r, m in zip(recs, mask) if m]
+        if not sub:
+            continue
+        nobkg = []
+        for r in sub:
+            k = metrics.iou(r["gt"], r["box"]).max(0) >= 0.1 if len(r["gt"]) else np.zeros(len(r["box"]), bool)
+            nobkg.append(dict(gt=r["gt"], box=r["box"][k], score=r["score"][k]))
+        e, f = metrics.evaluate(sub), metrics.evaluate(nobkg)
+        rep["ap"][name] = dict(images=len(sub), ap50=float(e[0]), ap75=float(e[5]), ap5095=float(e.mean()),
+                               bkg_dap50=float(100 * (f[0] - e[0])), bkg_dap5095=float(100 * (f.mean() - e.mean())))
     small = [r for r in rows if r["size"] < 32]
     rep["p_d1_far_above_any_lt32"] = float(np.mean([r["far_above"] > 0 for r in small])) if small else None
     out = a.out or a.weights.with_name(a.weights.stem + "_dsf_probe.json")
@@ -196,6 +214,9 @@ def main():
         if is_dsf:
             line += f"{v['fg_median']:>8.3f}{(v['auroc_far'] if v['auroc_far'] is not None else float('nan')):>9.3f}"
         print(line)
+    for k, v in rep["ap"].items():
+        print(f"AP {k:<5} images {v['images']:>5}  AP50 {v['ap50']:.4f}  AP75 {v['ap75']:.4f}  AP50:95 {v['ap5095']:.4f}  "
+              f"P-D2 bkg dAP50 {v['bkg_dap50']:+.2f}")
     print(f"P-D1 far>GT any (<32 px): {rep['p_d1_far_above_any_lt32']}")
     if is_dsf:
         print(f"P-D4 AUROC GT cell vs own hard-negative cells: {rep['p_d4_auroc_hn']}  cells={rep['p_d4_hn_cells']}")
