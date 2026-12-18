@@ -1,0 +1,48 @@
+8151 MiB, 4032 MiB
+e9c5086ca74f553252c190887b6bd009 *runs/uav_ablation/e0_baseline/seed0/weights/best.pt
+80f8d35369322fea0a2c2ae78ccaeeee *runs/DEMO/Final_UAV_Scratch8/DUT-Anti-UAV/00_Baseline_R18/weights/best.pt
+9586b1e7aa8c469fce83544cb0be0164 *runs/DEMO/geometry_8backbones/DUT-Anti-UAV/00_Baseline_R18/weights/best.pt
+7488085167cab14b326549cb754cc070 *runs/DEMO/01_Baseline_R18/weights/best.pt
+7bc7f7b13887f5256596df7e25e6987c *runs/DEMO/geometry_8backbones/DUT-Anti-UAV/K02_MeanConsistentNet/weights/best.pt
+19f19f0a28a515f861a2467a95d966b7 *runs/DEMO/Final_UAV_Scratch8/DUT-Anti-UAV/01_SRDNet/weights/best.pt
+0f41b0c51c9e94adb82f629b1dbd9a06 *runs/DEMO/02_Baseline_HRNet/weights/best.pt
+runs/uav_ablation/e0_baseline/seed0 | data: /home/sict/Documents/AILAB/Dataset/lishun/rtdetr_uav/RTDETR-main/dataset/DUT-Anti-UAV.yaml epochs: 150 imgsz: 640 pretrained: false seed: 0 lr0: 0.0001 translate: 0.1 scale: 0.5 mosaic: 0.0 
+runs/DEMO/Final_UAV_Scratch8/DUT-Anti-UAV/00_Baseline_R18 | data: /home/aigc/disk1/LiShun/muchuan/RTDETR-main/Final_UAV_Scratch8/DUT-Anti-UAV/00_Baseline_R18/_yamls/DUT-Anti-UAV.yaml epochs: 150 imgsz: 640 pretrained: false seed: 0 lr0: 0.0001 translate: 0.1 scale: 0.5 mosaic: 0.0 
+runs/DEMO/geometry_8backbones/DUT-Anti-UAV/00_Baseline_R18 | data: /home/aigc/disk1/LiShun/muchuan/RTDETR-main/runs/geometry_8backbones/DUT-Anti-UAV/00_Baseline_R18/_data/data.yaml epochs: 150 imgsz: 640 pretrained: false seed: 0 lr0: 0.0001 translate: 0.1 scale: 0.5 mosaic: 0.0 
+runs/DEMO/01_Baseline_R18 | data: /home/sict/Documents/AILAB/Dataset/lishun/rtdetr_uav/RTDETR-main/runs/repro_exp31_32_8exp/_yamls/DUT-Anti-UAV.yaml epochs: 150 imgsz: 640 pretrained: false seed: 0 lr0: 0.0001 translate: 0.1 scale: 0.5 mosaic: 0.0 
+runs/DEMO/geometry_8backbones/DUT-Anti-UAV/K02_MeanConsistentNet | data: /home/aigc/disk1/LiShun/muchuan/RTDETR-main/runs/geometry_8backbones/DUT-Anti-UAV/K02_MeanConsistentNet/_data/data.yaml epochs: 150 imgsz: 640 pretrained: false seed: 0 lr0: 0.0001 translate: 0.1 scale: 0.5 mosaic: 0.0 
+runs/DEMO/Final_UAV_Scratch8/DUT-Anti-UAV/01_SRDNet | data: /home/aigc/disk1/LiShun/muchuan/RTDETR-main/Final_UAV_Scratch8/DUT-Anti-UAV/01_SRDNet/_yamls/DUT-Anti-UAV.yaml epochs: 150 imgsz: 640 pretrained: false seed: 0 lr0: 0.0001 translate: 0.1 scale: 0.5 mosaic: 0.0 
+runs/DEMO/02_Baseline_HRNet | data: /home/sict/Documents/AILAB/Dataset/lishun/rtdetr_uav/RTDETR-main/runs/repro_exp31_32_8exp/_yamls/DUT-Anti-UAV.yaml epochs: 150 imgsz: 640 pretrained: false seed: 0 lr0: 0.0001 translate: 0.1 scale: 0.5 mosaic: 0.0 
+== runs/DEMO/Final_UAV_Scratch8/DUT-Anti-UAV/00_Baseline_R18
+RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory
+== runs/DEMO/geometry_8backbones/DUT-Anti-UAV/00_Baseline_R18
+RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory
+== runs/DEMO/01_Baseline_R18
+val native  AP50:95 65.08 (+0.00)  AP75 74.47 (+0.00)  AP50 93.86 (+0.00)
+val int     AP50:95 64.77 (-0.30)  AP75 73.28 (-1.18)  AP50 93.59 (-0.26)
+val frac    AP50:95 65.61 (+0.53)  AP75 75.41 (+0.95)  AP50 94.31 (+0.46)
+val taps    AP50:95 65.85 (+0.78)  AP75 76.07 (+1.60)  AP50 94.14 (+0.28)
+== runs/DEMO/geometry_8backbones/DUT-Anti-UAV/K02_MeanConsistentNet
+RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory
+== runs/DEMO/Final_UAV_Scratch8/DUT-Anti-UAV/01_SRDNet
+RuntimeError: PytorchStreamReader failed reading zip archive: failed finding central directory
+== runs/DEMO/02_Baseline_HRNet
+val native  AP50:95 68.65 (+0.00)  AP75 78.96 (+0.00)  AP50 95.96 (+0.00)
+val int     AP50:95 68.80 (+0.14)  AP75 78.98 (+0.02)  AP50 95.53 (-0.43)
+val frac    AP50:95 68.93 (+0.28)  AP75 79.56 (+0.60)  AP50 96.16 (+0.20)
+val taps    AP50:95 69.16 (+0.50)  AP75 80.08 (+1.12)  AP50 95.87 (-0.09)
+== E0 + calibration
+val native  AP50:95 65.39 (+0.00)  AP75 74.55 (+0.00)  AP50 94.14 (+0.00)  | + train-fitted size calibration 66.39 (+1.00 on top)
+     bins [0,8) +0.00  [8,16) +0.00  [16,32) +0.00  [32,64) +0.00  [64,inf) +0.00  all +0.00  | bias 3-8:+0.066 8-12:+0.043 12-16:+0.027 16-32:+0.011 32-1e+09:+0.007
+     train bias 3-8:+0.065 8-12:+0.041 12-16:+0.029 16-32:+0.016 32-1e+09:+0.004
+val int     AP50:95 65.32 (-0.07)  AP75 73.88 (-0.67)  AP50 94.18 (+0.04)  | + train-fitted size calibration 66.37 (+1.05 on top)
+     bins [0,8) +1.48  [8,16) -0.37  [16,32) -0.38  [32,64) +0.16  [64,inf) -0.26  all -0.07  | bias 3-8:+0.073 8-12:+0.045 12-16:+0.025 16-32:+0.012 32-1e+09:+0.007
+     train bias 3-8:+0.066 8-12:+0.040 12-16:+0.027 16-32:+0.015 32-1e+09:+0.002
+val frac    AP50:95 66.02 (+0.63)  AP75 76.53 (+1.98)  AP50 94.00 (-0.13)  | + train-fitted size calibration 66.34 (+0.33 on top)
+     bins [0,8) +3.36  [8,16) +0.79  [16,32) -0.45  [32,64) -0.06  [64,inf) -0.11  all +0.63  | bias 3-8:+0.039 8-12:+0.028 12-16:+0.020 16-32:+0.006 32-1e+09:+0.005
+     train bias 3-8:+0.043 8-12:+0.026 12-16:+0.016 16-32:+0.011 32-1e+09:+0.001
+val taps    AP50:95 66.33 (+0.94)  AP75 76.05 (+1.50)  AP50 94.12 (-0.02)  | + train-fitted size calibration 66.60 (+0.26 on top)
+     bins [0,8) +3.24  [8,16) +1.16  [16,32) +0.05  [32,64) +0.47  [64,inf) +0.11  all +0.94  | bias 3-8:+0.039 8-12:+0.028 12-16:+0.015 16-32:+0.005 32-1e+09:+0.005
+     train bias 3-8:+0.037 8-12:+0.023 12-16:+0.016 16-32:+0.008 32-1e+09:+0.002
+
+[exited with code 0]

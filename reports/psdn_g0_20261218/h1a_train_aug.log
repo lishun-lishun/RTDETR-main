@@ -1,0 +1,36 @@
+loss gains {'class': 1, 'bbox': 5, 'giou': 2, 'no_object': 0.1, 'mask': 1, 'dice': 1} | DN 100 1.0
+proposal error pool 5171
+Scanning E:\code\RT-DETR\DUT-Anti-UAV\DUT-Anti-UAV\labels\train.cache... 5200 images, 0 backgrounds, 0 corrupt: 100%|¨€¨€¨€¨€¨€¨€¨€¨€¨€¨€| 5200/5200 [00:00<?, ?it/s]Scanning E:\code\RT-DETR\DUT-Anti-UAV\DUT-Anti-UAV\labels\train.cache... 5200 images, 0 backgrounds, 0 corrupt: 100%|¨€¨€¨€¨€¨€¨€¨€¨€¨€¨€| 5200/5200 [00:00<?, ?it/s]
+800
+1600
+2400
+3200
+4000
+4800
+
+train_aug: loss-optimal log-size offset d* of the last-layer box (>0: the box should grow), per predicted size
+group       pred px         n      d*  boot SE loss gain%  med log(GT/pred)  mean IoU
+dn_native   2-6         37585  +0.000    0.004       0.00            -0.009     0.739
+dn_native   6-8         53799  +0.000    0.003       0.00            -0.007     0.796
+dn_native   8-12       112637  +0.000    0.002       0.00            -0.005     0.830
+dn_native   12-16       92212  +0.000    0.002       0.00            -0.004     0.861
+dn_native   16-32      109688  -0.005    0.002       0.03            -0.003     0.884
+dn_native   32-1e+09    89204  +0.000    0.000       0.00            +0.000     0.917
+matched     2-6           308  -0.005    0.009       0.05            -0.034     0.703
+matched     6-8           586  -0.010    0.005       0.15            -0.026     0.739
+matched     8-12         1201  +0.000    0.003       0.00            -0.008     0.785
+matched     12-16         947  +0.000    0.002       0.00            -0.002     0.837
+matched     16-32        1115  -0.005    0.001       0.14            -0.004     0.870
+matched     32-1e+09      944  +0.000    0.001       0.00            +0.002     0.912
+dn_sym      2-6         29449  -0.050    0.005       1.45            -0.062     0.662
+dn_sym      6-8         46211  -0.060    0.003       3.71            -0.069     0.712
+dn_sym      8-12       106184  -0.065    0.003       5.21            -0.069     0.736
+dn_sym      12-16       92342  -0.060    0.001       6.71            -0.068     0.763
+dn_sym      16-32      127671  -0.060    0.001       8.70            -0.071     0.779
+dn_sym      32-1e+09    93340  -0.025    0.001       4.16            -0.032     0.844
+dn_prop     2-6         40756  +0.035    0.006       1.46            +0.017     0.737
+dn_prop     6-8         58381  +0.045    0.004       2.96            +0.033     0.760
+dn_prop     8-12       116455  +0.035    0.003       3.45            +0.034     0.796
+dn_prop     12-16       89277  +0.025    0.003       2.56            +0.024     0.834
+dn_prop     16-32      101840  +0.010    0.002       1.19            +0.012     0.873
+dn_prop     32-1e+09    88492  +0.005    0.000       0.55            +0.007     0.913
