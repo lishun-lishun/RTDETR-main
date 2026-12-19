@@ -1,0 +1,117 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "torch": "2.14.1+cu130",
+  "rounds": 6,
+  "baseline": {
+    "train_params": 20083028,
+    "deploy_params": 19873044,
+    "gflops": 58.0129
+  },
+  "candidates": [
+    {
+      "arm": "R_RGC",
+      "train_params": 20593940,
+      "deploy_params": 20382740,
+      "gflops": 59.7583,
+      "modes": {
+        "fp32_b1": {
+          "cand_ms": 49.986,
+          "base_ms": 44.044,
+          "delta_pct_median": 6.98,
+          "delta_pct_range": [
+            -3.98,
+            38.46
+          ]
+        },
+        "fp16_b1": {
+          "cand_ms": 46.271,
+          "base_ms": 42.636,
+          "delta_pct_median": 10.99,
+          "delta_pct_range": [
+            -0.29,
+            28.48
+          ]
+        },
+        "fp16_b8": {
+          "cand_ms": 55.353,
+          "base_ms": 51.868,
+          "delta_pct_median": 6.31,
+          "delta_pct_range": [
+            3.79,
+            118.92
+          ]
+        }
+      }
+    },
+    {
+      "arm": "O_ODP",
+      "train_params": 20217558,
+      "deploy_params": 20006292,
+      "gflops": 58.5989,
+      "modes": {
+        "fp32_b1": {
+          "cand_ms": 29.09,
+          "base_ms": 25.049,
+          "delta_pct_median": 5.54,
+          "delta_pct_range": [
+            -4.29,
+            59.02
+          ]
+        },
+        "fp16_b1": {
+          "cand_ms": 12.521,
+          "base_ms": 11.328,
+          "delta_pct_median": 8.72,
+          "delta_pct_range": [
+            -28.91,
+            13.1
+          ]
+        },
+        "fp16_b8": {
+          "cand_ms": 37.074,
+          "base_ms": 35.187,
+          "delta_pct_median": 4.9,
+          "delta_pct_range": [
+            -3.19,
+            13.4
+          ]
+        }
+      }
+    },
+    {
+      "arm": "RO_RGC_ODP",
+      "train_params": 20728470,
+      "deploy_params": 20515988,
+      "gflops": 60.3442,
+      "modes": {
+        "fp32_b1": {
+          "cand_ms": 21.989,
+          "base_ms": 20.029,
+          "delta_pct_median": 8.97,
+          "delta_pct_range": [
+            -1.58,
+            22.84
+          ]
+        },
+        "fp16_b1": {
+          "cand_ms": 14.648,
+          "base_ms": 11.679,
+          "delta_pct_median": 21.41,
+          "delta_pct_range": [
+            5.85,
+            109.71
+          ]
+        },
+        "fp16_b8": {
+          "cand_ms": 38.905,
+          "base_ms": 35.313,
+          "delta_pct_median": 13.45,
+          "delta_pct_range": [
+            4.28,
+            16.42
+          ]
+        }
+      }
+    }
+  ]
+}
