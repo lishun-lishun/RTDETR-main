@@ -4,6 +4,7 @@ Only the val split is read; preprocessing is the native evaluation resize, in FP
 The shifted passes are a diagnosis of phase dependence. Their results never enter the reported AP.
 usage: evaluate.py --round 1 --aug native                        round verdict on best_e150.pt
        evaluate.py --round 1 --aug native --weights best         200-epoch check (same direction expected)
+       evaluate.py --round 2x2 --aug onewarp                     factorial verdict, uses round1_onewarp.json for PSD
        evaluate.py --file a.pt b.pt                              any checkpoints, e.g. W0-W3
        evaluate.py --file a.pt --no-mechanism                    AP only
 """
@@ -20,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 
 from PhaseFDR_Suite import stats  # noqa: E402
-from PhaseFDR_Suite.specs import ARMS, ROUNDS, SEEDS, members, run_name  # noqa: E402
+from PhaseFDR_Suite.specs import ARMS, FACTORIAL, FACTORIAL_ARMS, FACTORIAL_SEEDS, ROUNDS, SEEDS, members, run_name  # noqa: E402
 from UAV_Geometry_8Backbones_Suite.runtime import bind_gpu, dataset_config  # noqa: E402
 
 SHIFTS = (1, 2, 3, 8)  # 8 is a multiple of the P3 stride: the floor, close to zero
@@ -126,9 +127,34 @@ def verdicts(round_, res, aug):
     return out
 
 
+def factorial(res, aug, weights):
+    """2x2 verdict. Round 1 was judged on best_e150.pt with one-warp training; nothing else may be pooled with it."""
+    get = lambda arm: [res.get(run_name(f"{arm}_s{s}", aug)) for s in FACTORIAL_SEEDS]
+    new = dict(zip(("B", "P", "FL", "PFL"), map(get, FACTORIAL_ARMS)))
+    if any(r is None for v in new.values() for r in v):
+        print("The 2x2 verdict needs all eight runs")
+        return {}
+    if aug != "onewarp" or weights != "best_e150":
+        print("The registered 2x2 verdict uses --aug onewarp and best_e150.pt; printed values are descriptive only")
+        return {}
+    prior = json.loads((ROOT / "PhaseFDR_Suite/round1_onewarp.json").read_text(encoding="utf-8"))
+    v = stats.judge_factorial(new, {k: [prior[f"{a}_s{s}"] for s in SEEDS] for k, a in (("B", "B_Baseline"), ("P", "P_PSD"))})
+    for name in ("FDR+LQE", "PSD", "PSD on top of FDR+LQE"):
+        r = v[name]
+        print(f"\n{name}   pairs: {', '.join(r['pairs'])}, then the mean")
+        for m, d in r["delta"].items():
+            for n, k in (("AP50", "ap50"), ("AP75", "ap75"), ("AP50:95", "ap")):
+                print(f"  {m:<6}{n:<8}" + " ".join(f"{x:+.2f}" for x in d[k]) + f"   mean {np.mean(d[k]):+.2f}")
+        if "verdict" in r:
+            print("  " + "  ".join(f"{k}={r[k]}" for k in ("per_seed", "jitter_ratio", "accuracy", "coco_agrees", "mechanism") if k in r)
+                  + f"\n  => {r['verdict']}")
+    print("\ninteraction (PFL-FL) - (P-B): " + "  ".join(f"{k} {x:+.2f}" for k, x in v["interaction"].items()) + f"\nkeep: {v['keep']}")
+    return v
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--round", choices=list(ROUNDS))
+    p.add_argument("--round", choices=[*ROUNDS, FACTORIAL])
     p.add_argument("--aug", choices=("native", "onewarp"))
     p.add_argument("--project", type=Path, help="Default runs/PhaseFDR/round<N>")
     p.add_argument("--weights", default="best_e150")
@@ -164,7 +190,7 @@ def main():
         res[name] = evaluate(w, images, gt, a.batch, not a.no_mechanism)
         show(name, res[name])
     if a.round:
-        res["verdict"] = verdicts(a.round, res, a.aug)
+        res["verdict"] = factorial(res, a.aug, a.weights) if a.round == FACTORIAL else verdicts(a.round, res, a.aug)
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(res, indent=2), encoding="utf-8")

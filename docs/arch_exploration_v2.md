@@ -259,6 +259,8 @@ PSD 完整版的 GFLOPs 只增加 1%，FP16 b8 却慢 19.2%：全分辨率 32 �
 
 每轮都重训对照，因为不同批次的基线差过 0.44。若 4 张卡，第 2 轮按 seed 分两批，每批为 B′、B′+FDR、B′+FDR+LQE（2026-12-18 修订，训练前；原写法是先跑 B′ 和 B′+FDR，会让 LQE 失去同批对照）。
 
+**2026-12-19 修订（第 2 轮训练前）：** 第 1 轮中 OneWarp 达标，定为 B；PSD 为 `ACCURACY ONLY`（AP50:95 +0.50，抖动只降 27% / 30%）。第 2 轮改为 2×2：{B, PSD} × {无, FDR+LQE}，seed 2 / 3，8 组同批。FDR+LQE 先作为整体判定，LQE 的单独消融在达标后补。门槛不变，具体规则见 [PhaseFDR_Suite/README.md](../PhaseFDR_Suite/README.md)。
+
 **达标规则（val，同 seed、同批配对，`best_e150.pt`）：**
 
 1. AP50:95 两 seed 平均 ≥ +0.5，且两个 seed 都 > 0。

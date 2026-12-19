@@ -22,7 +22,10 @@ ARMS = {
     "P1_PSD_FirstConv": dict(psd="first"),  # latency ablation, only after the full version has passed
 }
 SEEDS = (0, 1)
-EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in SEEDS}
+FACTORIAL = "2x2"  # {no PSD, PSD} x {no FDR+LQE, FDR+LQE}, new seeds, one batch on eight GPUs
+FACTORIAL_ARMS = ("B_Baseline", "P_PSD", "FL_FDR_LQE", "PFL_PSD_FDR_LQE")
+FACTORIAL_SEEDS = (2, 3)
+EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in SEEDS + FACTORIAL_SEEDS}
 
 # round -> (control, candidate, rule) comparisons, judged in this order
 ROUNDS = {
@@ -35,6 +38,8 @@ ROUNDS = {
 
 def members(round_):
     """Experiments of a round, seeds interleaved so that the first four GPUs hold the first comparison."""
+    if round_ == FACTORIAL:
+        return [f"{a}_s{s}" for a in FACTORIAL_ARMS for s in FACTORIAL_SEEDS]
     arms = []
     for a, b, _ in ROUNDS[round_]:
         arms += [x for x in (a, b) if x not in arms]

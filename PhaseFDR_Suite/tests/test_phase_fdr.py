@@ -378,6 +378,11 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(ARMS["P_PSD"], dict(psd="full"))
         self.assertEqual(len(members("2")), 6)
         self.assertEqual(len(members("2b")), 6)
+        self.assertEqual(members("2x2"), ["B_Baseline_s2", "B_Baseline_s3", "P_PSD_s2", "P_PSD_s3", "FL_FDR_LQE_s2",
+                                          "FL_FDR_LQE_s3", "PFL_PSD_FDR_LQE_s2", "PFL_PSD_FDR_LQE_s3"])
+        self.assertTrue(set(members("2x2")) <= set(EXPERIMENTS))
+        self.assertEqual([EXPERIMENTS[n]["cfg"] for n in members("2x2")[::2]],
+                         [None, dict(psd="full"), dict(fdr=True, lqe=True), dict(psd="full", fdr=True, lqe=True)])
         for r in ROUNDS:
             self.assertTrue(set(members(r)) <= set(EXPERIMENTS))
         for n in EXPERIMENTS:

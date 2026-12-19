@@ -23,14 +23,15 @@
 
 | 组 | 内容 | 轮次 |
 |---|---|---|
-| B | 原生 R18 | 1 |
-| P | B + PSD 完整版 | 1、2 |
-| PF | P + FDR | 2 |
-| PFL | P + FDR + LQE | 2 |
-| F / FL | 不带 PSD 的 FDR / FDR+LQE | 2b，仅当第 1 轮不通过时使用 |
+| B | 原生 R18 | 1、2×2 |
+| P | B + PSD 完整版 | 1、2×2 |
+| PF | P + FDR | LQE 的单独消融，FDR+LQE 达标后再跑 |
+| PFL | P + FDR + LQE | 2×2 |
+| FL | B + FDR + LQE | 2×2 |
+| F | B + FDR | LQE 的单独消融，FDR+LQE 达标后再跑 |
 | P1 | 只改首层卷积 | 延迟消融，完整版通过后再跑 |
 
-后缀 `_s0`、`_s1` 为 seed。16 通道版还没有进入正式代码，通过后再加。
+后缀 `_s0` ～ `_s3` 为 seed。16 通道版还没有进入正式代码，通过后再加。
 
 `AUG` 是基线 B 的训练增强，没有默认值：OneWarp 达标填 `onewarp`，否则填 `native`。
 
@@ -70,12 +71,31 @@ python PhaseFDR_Suite/tools/evaluate.py --round 1 --aug onewarp --out r1_onewarp
 3. 另一侧只作复现证据，**不能挑两侧中较好的一侧报告**。若 B 侧通过而另一侧 AP50:95 平均 ≤ 0，要如实写明结果依赖训练增强。
 4. 原定的“先在 B 上重跑抖动表，再启动第 1 轮”改为事后诊断：`evaluate.py` 会直接打印 B 和 P 的抖动与剩余相位收益。
 
-**第 2 轮：** `AUG` 填选定的 B。8 卡时 6 组同批；只有 4 卡时按 seed 分两批，每批 `ONLY=P_sX,PF_sX,PFL_sX`。
+**第 1 轮结果（2026-12-19，`best_e150.pt`，val）：** OneWarp 达标（对“原生+滤波”平均 +0.21），定为基线 B。PSD 在 B 上为 `ACCURACY ONLY`：AP50:95 +0.38 / +0.63，AP75 +1.36 / +0.91，抖动只降 27% / 30%。数值存于 `round1_onewarp.json`。
+
+**第 2 轮：2×2（2026-12-19 修订，训练前写定，替代原来的第 2 / 2b 轮）。** 全部用单次插值，新 seed 2 / 3，8 组同批。
+
+| | 不加 FDR+LQE | 加 FDR+LQE |
+|---|---|---|
+| 不加 PSD | B：GPU 0 / 1 | FL：GPU 4 / 5 |
+| 加 PSD | P：GPU 2 / 3 | PFL：GPU 6 / 7 |
 
 ```bash
-ROUND=2 GPUS=0,1,2,3,4,5 AUG=native APPROVE_RUN=1 nohup bash PhaseFDR_Suite/launch.sh > phase_r2.out 2>&1 &
-python PhaseFDR_Suite/tools/evaluate.py --round 2 --aug native --out phase_r2.json
+ROUND=2x2 AUG=onewarp GPUS=0,1,2,3,4,5,6,7 bash PhaseFDR_Suite/launch.sh                              # 只检查
+ROUND=2x2 AUG=onewarp GPUS=0,1,2,3,4,5,6,7 SMOKE=1 APPROVE_RUN=1 bash PhaseFDR_Suite/launch.sh          # 试跑 2 轮
+ROUND=2x2 AUG=onewarp GPUS=0,1,2,3,4,5,6,7 APPROVE_RUN=1 nohup bash PhaseFDR_Suite/launch.sh > r2x2.out 2>&1 &
+python PhaseFDR_Suite/tools/evaluate.py --round 2x2 --aug onewarp --out r2x2.json > eval_2x2.txt 2>&1      # 8 组都 [DONE] 之后
 ```
+
+判定规则（val，`best_e150.pt`，脚本自动执行；门槛沿用原来的 AP50:95 ≥ +0.5、AP75 ≥ +0.8、AP50 ≥ −0.1，COCO 口径 AP50:95 也要为正）：
+
+1. **FDR+LQE：** 用 4 个同批配对（FL−B、PFL−P，各两个 seed）的平均值，且每个 seed 的平均都 > 0。机制：每个 seed 的 < 16 px 尺寸误差下降；4 个带 FDR 的模型 Spearman 都 ≥ 0.3。
+2. **PSD：** 用 P−B 的 4 个 seed（第 1 轮的 0 / 1 加本轮的 2 / 3）平均值，且两个新 seed 都 > 0。机制：4 个 seed 的抖动平均降低 ≥ 40%。
+3. **保留哪种结构：** FDR+LQE、PSD 各自精度达标才保留。两者都达标时，还要 PFL−FL 平均 > 0，否则只留 FL。
+4. 机制不成立时判为 `ACCURACY ONLY`：可以用，但论文不能按该机制解释。
+5. 交互项只报告，不参与判定。`--weights best` 只看 200 轮方向，不给判定。
+
+需要注意：第 1 轮 PSD 的结果在写这条规则时已经知道，且抖动比只有 0.73 / 0.70，所以第 2 条的机制项很难通过。FDR 和 LQE 在这里作为整体判断；达标后要补 PF 或 F，才能单独说明 LQE 的作用。
 
 **训练不是逐位可复现的：** 同一条命令跑两次，2 轮后权重最大就差约 5e-7（本机实测），之后会逐渐放大。B 组与 W 组的最大差值同样约 5e-7，所以两者等同，但同 seed 重跑的最终 AP 不会完全一样。
 

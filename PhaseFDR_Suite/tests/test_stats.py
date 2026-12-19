@@ -139,5 +139,76 @@ class StatsTest(unittest.TestCase):
         self.assertEqual(stats.judge(fdr, [mk(1.1, 1, 0, size=.07, gap=5)] * 2, "lqe", fdr=True)["verdict"], "PASS")
 
 
+class FactorialTest(unittest.TestCase):
+    def setUp(self):
+        import json
+        raw = json.loads((Path(__file__).resolve().parents[1] / "round1_onewarp.json").read_text(encoding="utf-8"))
+        self.prior = dict(B=[raw["B_Baseline_s0"], raw["B_Baseline_s1"]], P=[raw["P_PSD_s0"], raw["P_PSD_s1"]])
+
+    @staticmethod
+    def run_(v, d75=0., d50=0., jit=.033, size=.086, rho=None, coco=None):
+        ap = lambda x: dict(ap=67 + x, ap75=76 + d75, ap50=94.5 + d50)
+        loc = dict(size_err=size, gap75=5., **({} if rho is None else dict(spearman_width_iou_error=rho)))
+        return dict(ultra=ap(v), coco=ap(v if coco is None else coco), jitter={s: (jit, jit, .1) for s in (1, 2, 3, 8)}, loc=loc)
+
+    def new(self, psd=.6, fl=.7, inter=0., f=None, p=None):
+        r, f, p = self.run_, dict(d75=1., size=.08, rho=.4, **(f or {})), dict(d75=1.2, jit=.012, **(p or {}))
+        seed = (0, .3)  # a shared seed effect must cancel
+        return dict(B=[r(s) for s in seed], P=[r(s + psd, **p) for s in seed], FL=[r(s + fl, **f) for s in seed],
+                    PFL=[r(s + psd + fl + inter, **dict(f, d75=2.2, jit=.012)) for s in seed])
+
+    def test_round1_is_the_recorded_verdict(self):
+        d = stats.deltas(self.prior["B"], self.prior["P"])
+        self.assertAlmostEqual(np.mean(d["ap"]), .502, places=3)
+        self.assertAlmostEqual(np.mean(d["ap75"]), 1.138, places=3)
+        np.testing.assert_allclose(stats.jitter_ratio(self.prior["B"], self.prior["P"]), [.7257032, .6965803], atol=1e-6)
+
+    def test_effects_and_interaction(self):
+        v = stats.judge_factorial(self.new(inter=-.2), self.prior)
+        np.testing.assert_allclose(v["FDR+LQE"]["delta"]["ultra"]["ap"], [.7, .7, .5, .5], atol=1e-9)
+        np.testing.assert_allclose(v["FDR+LQE"]["per_seed"], [.6, .6], atol=1e-9)
+        np.testing.assert_allclose(v["PSD"]["delta"]["ultra"]["ap"], [.379, .625, .6, .6], atol=1e-3)
+        np.testing.assert_allclose(v["PSD on top of FDR+LQE"]["mean"]["ap"], .4, atol=1e-9)
+        self.assertAlmostEqual(v["interaction"]["ap"], -.2)
+        self.assertEqual((v["FDR+LQE"]["verdict"], v["PSD"]["verdict"], v["keep"]), ("PASS", "PASS", "PFL"))
+
+    def test_pairs_are_matched_by_seed(self):
+        n = self.new()
+        n["FL"], n["PFL"] = [self.run_(1.7, 1., size=.08, rho=.4), self.run_(0., 1., size=.08, rho=.4)], [self.run_(2.3, 2.2, size=.08, rho=.4), self.run_(.6, 2.2, size=.08, rho=.4)]
+        v = stats.judge_factorial(n, self.prior)["FDR+LQE"]  # mean +0.70, but seed 3 is negative in both contexts
+        np.testing.assert_allclose(v["per_seed"], [1.7, -.3], atol=1e-9)
+        self.assertEqual(v["verdict"], "FAIL")
+
+    def test_rules(self):
+        j = lambda **k: stats.judge_factorial(self.new(**k), self.prior)
+        self.assertEqual(j(fl=.4)["FDR+LQE"]["verdict"], "FAIL")
+        self.assertEqual(j(fl=.4)["keep"], "P")
+        self.assertEqual(j(psd=.1)["PSD"]["verdict"], "FAIL")
+        self.assertEqual(j(psd=.1)["keep"], "FL")
+        self.assertEqual(j(psd=.1, fl=.1)["keep"], "B")
+        self.assertEqual(j(inter=-.7)["PSD"]["verdict"], "PASS")  # useful alone, but not on top of FDR+LQE
+        n = self.new(inter=-.65)
+        n["FL"] = [self.run_(s + 1.2, 1., size=.08, rho=.4) for s in (0, .3)]
+        self.assertEqual(stats.judge_factorial(n, self.prior)["keep"], "FL")
+        n = self.new()
+        n["P"] = [self.run_(.6, 1.2, jit=.03), self.run_(.9, 1.2, jit=.03)]  # no jitter reduction
+        self.assertTrue(stats.judge_factorial(n, self.prior)["PSD"]["verdict"].startswith("ACCURACY ONLY"))
+        n["PFL"][0]["loc"]["spearman_width_iou_error"] = .1
+        self.assertTrue(stats.judge_factorial(n, self.prior)["FDR+LQE"]["verdict"].startswith("ACCURACY ONLY"))
+        n["B"][0]["jitter"] = {}
+        with self.assertRaises(ValueError):
+            stats.judge_factorial(n, self.prior)
+
+    def test_evaluator_wiring(self):
+        from PhaseFDR_Suite.specs import FACTORIAL_ARMS, run_name
+        from PhaseFDR_Suite.tools import evaluate
+        n, names = self.new(), dict(zip(("B", "P", "FL", "PFL"), FACTORIAL_ARMS))
+        res = {run_name(f"{names[k]}_s{s}", "onewarp"): v[i] for k, v in n.items() for i, s in enumerate((2, 3))}
+        self.assertEqual(evaluate.factorial(res, "onewarp", "best_e150")["keep"], "PFL")
+        self.assertEqual(evaluate.factorial(res, "onewarp", "best"), {})  # never pooled with the e150 results of round 1
+        res.popitem()
+        self.assertEqual(evaluate.factorial(res, "onewarp", "best_e150"), {})
+
+
 if __name__ == "__main__":
     unittest.main()

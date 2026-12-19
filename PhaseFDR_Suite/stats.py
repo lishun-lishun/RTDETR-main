@@ -149,6 +149,64 @@ def phase_average(shifted, shifts=(1, 2, 3)):
     return out
 
 
+def deltas(control, candidate, rule="ultra"):
+    return {k: [b[rule][k] - a[rule][k] for a, b in zip(control, candidate)] for k in ("ap50", "ap75", "ap")}
+
+
+def jitter_ratio(control, candidate):
+    if any(not r["jitter"] for r in [*control, *candidate]):
+        raise ValueError("Too few detected targets for the mechanism metrics; no verdict")
+    sd = lambda r: np.mean([{int(s): v for s, v in r["jitter"].items()}[q][0] for q in (1, 2, 3)])  # JSON keys are strings
+    return [float(sd(b) / sd(a)) for a, b in zip(control, candidate)]
+
+
+def judge_factorial(new, prior):
+    """Registered 2x2 rules (README, written before training). new: {arm: [seed 2, seed 3]} for B, P, FL, PFL;
+    prior: {arm: [seed 0, seed 1]} for B and P from round 1. All thresholds are those of RULES["main"].
+
+    FDR+LQE  four same-batch pairs, FL - B and PFL - P. Mean over the four pairs; each seed's mean must be > 0.
+    PSD      P - B over seeds 0-3. Both new seeds must be > 0. Jitter: mean reduction over the four seeds >= 40%.
+    """
+    lim, out = RULES["main"], {}
+    ok = lambda m: all(m[k] >= lim[k] for k in lim)
+    mean = lambda d: {k: float(np.mean(v)) for k, v in d.items()}
+
+    ctrl, cand = new["B"] + new["P"], new["FL"] + new["PFL"]  # s2, s3 without PSD, then s2, s3 with PSD
+    if any("size_err" not in r["loc"] for r in ctrl + cand):
+        raise ValueError("Too few detected targets for the mechanism metrics; no verdict")
+    d = {m: deltas(ctrl, cand, m) for m in ("ultra", "coco")}
+    per_seed = [float(np.mean(d["ultra"]["ap"][i::2])) for i in (0, 1)]
+    err = [b["loc"]["size_err"] - a["loc"]["size_err"] for a, b in zip(ctrl, cand)]
+    f = dict(pairs=["FL-B s2", "FL-B s3", "PFL-P s2", "PFL-P s3"], delta=d, mean=mean(d["ultra"]), per_seed=per_seed,
+             accuracy=bool(ok(mean(d["ultra"])) and min(per_seed) > 0), coco_agrees=bool(np.mean(d["coco"]["ap"]) > 0),
+             mechanism=dict(size_error_lower=all(float(np.mean(err[i::2])) < 0 for i in (0, 1)),
+                            width_ranks_errors=all(r["loc"].get("spearman_width_iou_error", 0) >= 0.3 for r in cand)))
+    f["verdict"] = _verdict(f)
+    out["FDR+LQE"] = f
+
+    ctrl, cand = prior["B"] + new["B"], prior["P"] + new["P"]
+    d, ratio = {m: deltas(ctrl, cand, m) for m in ("ultra", "coco")}, jitter_ratio(ctrl, cand)
+    p = dict(pairs=["P-B s0", "P-B s1", "P-B s2", "P-B s3"], delta=d, mean=mean(d["ultra"]), jitter_ratio=ratio,
+             accuracy=bool(ok(mean(d["ultra"])) and min(d["ultra"]["ap"][2:]) > 0), coco_agrees=bool(np.mean(d["coco"]["ap"]) > 0),
+             mechanism=dict(jitter_reduced_40=bool(np.mean(ratio) <= 0.6)))
+    p["verdict"] = _verdict(p)
+    out["PSD"] = p
+
+    stacked = deltas(new["FL"], new["PFL"])
+    out["PSD on top of FDR+LQE"] = dict(pairs=["PFL-FL s2", "PFL-FL s3"], delta=dict(ultra=stacked), mean=mean(stacked))
+    alone = deltas(new["B"], new["P"])
+    out["interaction"] = {k: float(np.mean(stacked[k]) - np.mean(alone[k])) for k in stacked}
+    use_f = f["accuracy"] and f["coco_agrees"]
+    use_p = p["accuracy"] and p["coco_agrees"] and (not use_f or np.mean(stacked["ap"]) > 0)
+    out["keep"] = {(0, 0): "B", (0, 1): "P", (1, 0): "FL", (1, 1): "PFL"}[int(use_f), int(use_p)]
+    return out
+
+
+def _verdict(r):
+    ok = r["accuracy"] and r["coco_agrees"]
+    return "PASS" if ok and all(r["mechanism"].values()) else "ACCURACY ONLY (mechanism not shown)" if ok else "FAIL"
+
+
 RULES = {  # registered thresholds on the two-seed means of candidate - control, AP in the repository protocol
     "main": dict(ap=0.5, ap75=0.8, ap50=-0.1),
     "lqe": dict(ap=0.2, ap75=None, ap50=None),
