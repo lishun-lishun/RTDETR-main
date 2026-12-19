@@ -139,6 +139,53 @@ class StatsTest(unittest.TestCase):
         self.assertEqual(stats.judge(fdr, [mk(1.1, 1, 0, size=.07, gap=5)] * 2, "lqe", fdr=True)["verdict"], "PASS")
 
 
+class TopDownTest(unittest.TestCase):
+    PAIRS = ["T-B s4", "T-B s5", "FLT-FL s4", "FLT-FL s5"]
+
+    def judge(self, ap=(0, 0, 0, 0), ap75=0., ap50=0., big=0., coco=None):
+        r = lambda v, a75, a50, b, c: dict(ultra=dict(ap=67 + v, ap75=76 + a75, ap50=94 + a50), coco=dict(ap=67 + c, ap75=76 + a75, ap50=94 + a50),
+                                           by_size={"<16": 58., "16-64": 76., ">=64": 78. + b})
+        return stats.judge_tdn([r(0, 0, 0, 0, 0)] * 4, [r(v, ap75, ap50, big, v if coco is None else coco) for v in ap], self.PAIRS)
+
+    def test_rules(self):
+        self.assertEqual(self.judge()["verdict"], "PASS")
+        v = self.judge((.2, -.6, -.4, -.2))  # one bad pair is allowed, the mean counts
+        self.assertAlmostEqual(v["mean"]["ap"], -.25)
+        self.assertAlmostEqual(v["ap_standard_error"], np.std([.2, -.6, -.4, -.2], ddof=1) / 2)
+        self.assertEqual(v["verdict"], "PASS")
+        self.assertEqual(self.judge((-.4,) * 4)["verdict"], "FAIL")
+        self.assertEqual(self.judge(coco=-.4)["verdict"], "FAIL")
+        self.assertEqual(self.judge(ap75=-.9)["verdict"], "FAIL")
+        self.assertEqual(self.judge(ap50=-.4)["verdict"], "FAIL")
+        self.assertEqual(self.judge(big=-1.2)["verdict"], "PASS EXCEPT LARGE TARGETS")
+
+    def test_by_size(self):
+        gt = [np.array([[.5, .5, s / 640, s / 640]]) for s in (8, 8, 32, 100)]
+        box = np.tile(np.array([.1, .1, .01, .01]), (4, 300, 1))
+        score = np.full((4, 300), .01)
+        for i in (0, 2, 3):  # image 1 is missed
+            box[i, 0], score[i, 0] = gt[i][0], .9
+        v = stats.by_size(box, score, gt)
+        self.assertGreater(min(v["16-64"], v[">=64"]), 99)
+        self.assertLess(v["<16"], 60)
+
+    def test_evaluator_wiring(self):
+        from PhaseFDR_Suite.specs import TDN_ROUNDS, members, run_name
+        from PhaseFDR_Suite.tools import evaluate
+        for rnd in TDN_ROUNDS:
+            res = {}
+            for n in members(rnd):
+                tdn, seed = n.split("_")[0] in ("T", "PT", "FLT", "PFLT"), int(n[-1])
+                m = dict(ap=60 + seed + .1 * tdn, ap75=70., ap50=90.)  # large seed effect: only same-seed pairs give +0.1
+                res[run_name(n, "onewarp")] = dict(ultra=m, coco=m, by_size={">=64": 78.})
+            v = evaluate.top_down(rnd, res, "onewarp", "best_e150")
+            np.testing.assert_allclose(v["delta"]["ultra"]["ap"], [.1] * 4, atol=1e-9)
+            self.assertEqual(v["verdict"], "PASS")
+            self.assertEqual(evaluate.top_down(rnd, res, "onewarp", "best"), {})
+            res.popitem()
+            self.assertEqual(evaluate.top_down(rnd, res, "onewarp", "best_e150"), {})
+
+
 class FactorialTest(unittest.TestCase):
     def setUp(self):
         import json

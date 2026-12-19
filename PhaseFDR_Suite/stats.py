@@ -149,6 +149,16 @@ def phase_average(shifted, shifts=(1, 2, 3)):
     return out
 
 
+def by_size(box, score, gt):
+    """AP50:95 of the images whose largest target falls in each range (px at 640)."""
+    size = np.array([metrics.size_px(g).max() if len(g) else -1 for g in gt])
+    out = {}
+    for name, lo, hi in (("<16", 0, 16), ("16-64", 16, 64), (">=64", 64, np.inf)):
+        k = np.nonzero((size >= lo) & (size < hi))[0]
+        out[name] = ultra(box[k], score[k], [gt[i] for i in k])["ap"] if len(k) else None
+    return out
+
+
 def deltas(control, candidate, rule="ultra"):
     return {k: [b[rule][k] - a[rule][k] for a, b in zip(control, candidate)] for k in ("ap50", "ap75", "ap")}
 
@@ -199,6 +209,23 @@ def judge_factorial(new, prior):
     use_f = f["accuracy"] and f["coco_agrees"]
     use_p = p["accuracy"] and p["coco_agrees"] and (not use_f or np.mean(stacked["ap"]) > 0)
     out["keep"] = {(0, 0): "B", (0, 1): "P", (1, 0): "FL", (1, 1): "PFL"}[int(use_f), int(use_p)]
+    return out
+
+
+NO_LOSS = dict(ap=-0.3, ap75=-0.8, ap50=-0.3)  # TDN saves compute: the mean over the four pairs may not fall below this
+LARGE = -1.0  # AP50:95 of targets >= 64 px, the known risk (they are more frequent in test)
+
+
+def judge_tdn(control, candidate, pairs):
+    """Registered non-inferiority rule (README, written before training) on same-seed, same-batch pairs.
+    control / candidate: result dicts of the native neck and of TDN, in the order of `pairs`."""
+    d = {m: deltas(control, candidate, m) for m in ("ultra", "coco")}
+    big = [b["by_size"][">=64"] - a["by_size"][">=64"] for a, b in zip(control, candidate)]
+    ap = np.array(d["ultra"]["ap"])
+    out = dict(pairs=pairs, delta=d, mean={k: float(np.mean(v)) for k, v in d["ultra"].items()}, large=big,
+               large_mean=float(np.mean(big)), ap_standard_error=float(ap.std(ddof=1) / np.sqrt(len(ap))))
+    out["no_loss"] = bool(all(out["mean"][k] >= v for k, v in NO_LOSS.items()) and np.mean(d["coco"]["ap"]) >= NO_LOSS["ap"])
+    out["verdict"] = "FAIL" if not out["no_loss"] else "PASS" if out["large_mean"] >= LARGE else "PASS EXCEPT LARGE TARGETS"
     return out
 
 

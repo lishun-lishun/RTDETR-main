@@ -5,6 +5,7 @@ The shifted passes are a diagnosis of phase dependence. Their results never ente
 usage: evaluate.py --round 1 --aug native                        round verdict on best_e150.pt
        evaluate.py --round 1 --aug native --weights best         200-epoch check (same direction expected)
        evaluate.py --round 2x2 --aug onewarp                     factorial verdict, uses round1_onewarp.json for PSD
+       evaluate.py --round tdn_FL --aug onewarp                  no-loss verdict of the top-down neck (tdn_P, tdn_PFL, tdn_B)
        evaluate.py --file a.pt b.pt                              any checkpoints, e.g. W0-W3
        evaluate.py --file a.pt --no-mechanism                    AP only
 """
@@ -21,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 
 from PhaseFDR_Suite import stats  # noqa: E402
-from PhaseFDR_Suite.specs import ARMS, FACTORIAL, FACTORIAL_ARMS, FACTORIAL_SEEDS, ROUNDS, SEEDS, members, run_name  # noqa: E402
+from PhaseFDR_Suite.specs import ARMS, FACTORIAL, FACTORIAL_ARMS, FACTORIAL_SEEDS, ROUNDS, SEEDS, TDN_ROUNDS, members, run_name  # noqa: E402
 from UAV_Geometry_8Backbones_Suite.runtime import bind_gpu, dataset_config  # noqa: E402
 
 SHIFTS = (1, 2, 3, 8)  # 8 is a multiple of the P3 stride: the floor, close to zero
@@ -78,7 +79,8 @@ def evaluate(weights, images, gt, batch, mechanism=True):
     model = (ck.get("ema") or ck["model"]).float().eval().cuda()
     box, score, width = predict(model, images, batch)
     out = dict(weights=str(weights), boxes_per_image=box.shape[1], images=len(box), phase_cfg=getattr(model, "phase_cfg", None),
-               ultra=stats.ultra(box, score, gt), coco=stats.coco(box, score, gt))
+               ultra=stats.ultra(box, score, gt), coco=stats.coco(box, score, gt),
+               by_size=stats.by_size(box, score, gt))
     if not mechanism:
         return out
     seen = np.load(ROOT / "DSF_Suite/data/val_nn_train.npy") < 0.05
@@ -95,6 +97,7 @@ def evaluate(weights, images, gt, batch, mechanism=True):
 def show(name, r):
     a = " ".join(f"{m:<6}{r[m]['ap50']:6.2f} {r[m]['ap75']:6.2f} {r[m]['ap']:6.2f}" for m in ("ultra", "coco"))
     print(f"{name:<38}{r['boxes_per_image']} boxes  {a}", flush=True)
+    print("    AP50:95 by size " + "  ".join(f"{k} px " + ("-" if v is None else f"{v:.2f}") for k, v in r["by_size"].items()))
     if "loc" in r:
         l, j = r["loc"], r["jitter"]
         print("    jitter <16 px, sd log w / log h / centre px: " + ("too few targets" if not j else "  ".join(
@@ -152,9 +155,29 @@ def factorial(res, aug, weights):
     return v
 
 
+def top_down(round_, res, aug, weights):
+    groups, seeds = TDN_ROUNDS[round_]
+    runs = [(res.get(run_name(f"{a}_s{s}", aug)), res.get(run_name(f"{b}_s{s}", aug)), f"{b.split('_')[0]}-{a.split('_')[0]} s{s}")
+            for a, b in groups for s in seeds]
+    if any(r is None for x in runs for r in x[:2]):
+        print("The TDN verdict needs all eight runs")
+        return {}
+    if aug != "onewarp" or weights != "best_e150":
+        print("The registered TDN verdict uses --aug onewarp and best_e150.pt; printed values are descriptive only")
+        return {}
+    v = stats.judge_tdn(*map(list, zip(*runs)))
+    print(f"\nTDN   pairs: {', '.join(v['pairs'])}, then the mean")
+    for m, d in v["delta"].items():
+        for n, k in (("AP50", "ap50"), ("AP75", "ap75"), ("AP50:95", "ap")):
+            print(f"  {m:<6}{n:<8}" + " ".join(f"{x:+.2f}" for x in d[k]) + f"   mean {np.mean(d[k]):+.2f}")
+    print("  AP50:95 >= 64 px " + " ".join(f"{x:+.2f}" for x in v["large"]) + f"   mean {v['large_mean']:+.2f}"
+          f"\n  standard error of the AP50:95 mean {v['ap_standard_error']:.2f}\n  => {v['verdict']}")
+    return v
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--round", choices=[*ROUNDS, FACTORIAL])
+    p.add_argument("--round", choices=[*ROUNDS, FACTORIAL, *TDN_ROUNDS])
     p.add_argument("--aug", choices=("native", "onewarp"))
     p.add_argument("--project", type=Path, help="Default runs/PhaseFDR/round<N>")
     p.add_argument("--weights", default="best_e150")
@@ -190,7 +213,8 @@ def main():
         res[name] = evaluate(w, images, gt, a.batch, not a.no_mechanism)
         show(name, res[name])
     if a.round:
-        res["verdict"] = factorial(res, a.aug, a.weights) if a.round == FACTORIAL else verdicts(a.round, res, a.aug)
+        res["verdict"] = (factorial(res, a.aug, a.weights) if a.round == FACTORIAL else
+                          top_down(a.round, res, a.aug, a.weights) if a.round in TDN_ROUNDS else verdicts(a.round, res, a.aug))
     if a.out:
         a.out.parent.mkdir(parents=True, exist_ok=True)
         a.out.write_text(json.dumps(res, indent=2), encoding="utf-8")

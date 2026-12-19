@@ -12,7 +12,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from PhaseFDR_Suite import core  # noqa: E402
-from PhaseFDR_Suite.specs import ARMS, BASE, EXPERIMENTS, ROUNDS, members, resolve  # noqa: E402
+from PhaseFDR_Suite.specs import ARMS, BASE, EXPERIMENTS, ROUNDS, TDN_ROUNDS, members, resolve  # noqa: E402
 from ultralytics.nn.tasks import RTDETRDetectionModel  # noqa: E402
 from ultralytics.utils import DEFAULT_CFG  # noqa: E402
 
@@ -107,6 +107,45 @@ class PSDTest(unittest.TestCase):
     def test_no_parameters_added(self):
         count = lambda m: sum(p.numel() for p in m.parameters())
         self.assertEqual(count(native()), count(build(dict(psd="full"))))
+
+
+class TDNTest(unittest.TestCase):
+    def test_decoder_inputs(self):
+        """P3 is the native one bit for bit; levels 2 and 3 are one token each; nothing of the PAN is left."""
+        a, b, x, seen = native().eval(), build(dict(tdn=True)).eval(), torch.rand(2, 3, SIZE, SIZE), {}
+        for n, m in (("a", a), ("b", b)):
+            m.model[-1].register_forward_pre_hook(lambda mod, i, n=n: seen.__setitem__(n, i[0]))
+        mem = []
+        b.model[-1].enc_output.register_forward_pre_hook(lambda mod, i: mem.append(i[0].shape[1]))
+        with torch.no_grad():
+            a(x), b(x)
+        self.assertTrue(torch.equal(seen["a"][0], seen["b"][0]))
+        self.assertEqual([tuple(t.shape) for t in seen["b"]], [(2, 256, SIZE // 8, SIZE // 8), (2, 256, 1, 1), (2, 256, 1, 1)])
+        self.assertEqual(mem, [(SIZE // 8) ** 2 + 2])
+        self.assertFalse(torch.equal(seen["b"][1][0], seen["b"][1][1]))  # depends on the image
+        self.assertFalse(any(k.startswith(("model.20.", "model.21.", "model.23.", "model.24.")) for k in b.state_dict()))
+        count = lambda m: sum(p.numel() for p in m.parameters())
+        self.assertLess(count(b), count(a) - 2_000_000)
+
+    def test_tokens_do_not_depend_on_the_batch(self):
+        """The reason for LayerNorm: a token must be the same alone and inside a batch, also in training mode."""
+        m = build(dict(tdn=True)).train()
+        f = torch.rand(8, 256, 10, 10)
+        for i in (22, 25):
+            self.assertTrue(torch.allclose(m.model[i](f)[:1], m.model[i](f[:1]), atol=1e-5))
+        self.assertFalse(any(isinstance(q, torch.nn.BatchNorm2d) for q in m.model[-1].input_proj[1:].modules()))
+
+    def test_half_and_fuse(self):
+        for cfg in (dict(tdn=True), dict(FULL, tdn=True)):
+            m, x = build(cfg).eval(), torch.rand(1, 3, SIZE, SIZE)
+            r = copy.deepcopy(m).half().float()
+            with torch.no_grad():
+                y = m(x)[0]
+                self.assertTrue(torch.isfinite(r(x)[0]).all())
+                m.fuse(verbose=False)
+                z = m(x)[0]
+            key = lambda t: t[0][t[0, :, 4].argsort(descending=True)]
+            self.assertLess((key(y)[:50] - key(z)[:50]).abs().max().item(), 2e-3)
 
 
 class FDRTest(unittest.TestCase):
@@ -383,6 +422,13 @@ class RegistryTest(unittest.TestCase):
         self.assertTrue(set(members("2x2")) <= set(EXPERIMENTS))
         self.assertEqual([EXPERIMENTS[n]["cfg"] for n in members("2x2")[::2]],
                          [None, dict(psd="full"), dict(fdr=True, lqe=True), dict(psd="full", fdr=True, lqe=True)])
+        for r in TDN_ROUNDS:
+            names = members(r)
+            self.assertEqual((len(names), len(set(names))), (8, 8))
+            self.assertTrue(set(names) <= set(EXPERIMENTS))
+            self.assertFalse({EXPERIMENTS[n]["seed"] for n in names} & {0, 1, 2, 3})  # W was chosen on these
+            for a, b in TDN_ROUNDS[r][0]:
+                self.assertEqual(ARMS[b], dict(ARMS[a] or {}, tdn=True))
         for r in ROUNDS:
             self.assertTrue(set(members(r)) <= set(EXPERIMENTS))
         for n in EXPERIMENTS:

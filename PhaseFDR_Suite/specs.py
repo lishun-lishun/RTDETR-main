@@ -20,12 +20,23 @@ ARMS = {
     "F_FDR": FDR,  # round 2 without PSD, used only if round 1 fails
     "FL_FDR_LQE": LQE,
     "P1_PSD_FirstConv": dict(psd="first"),  # latency ablation, only after the full version has passed
+    "T_TDN": dict(tdn=True),  # top-down neck: compute saving, judged for no loss
+    "PT_PSD_TDN": dict(PSD, tdn=True),
+    "FLT_FDR_LQE_TDN": dict(LQE, tdn=True),
+    "PFLT_PSD_FDR_LQE_TDN": dict(PSD, **LQE, tdn=True),
 }
 SEEDS = (0, 1)
 FACTORIAL = "2x2"  # {no PSD, PSD} x {no FDR+LQE, FDR+LQE}, new seeds, one batch on eight GPUs
 FACTORIAL_ARMS = ("B_Baseline", "P_PSD", "FL_FDR_LQE", "PFL_PSD_FDR_LQE")
 FACTORIAL_SEEDS = (2, 3)
-EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in SEEDS + FACTORIAL_SEEDS}
+# TDN rounds: {B, W} x {native neck, TDN}, W = the structure kept by the 2x2 verdict. Seeds 4-7 took no part in choosing W.
+TDN_ROUNDS = {
+    "tdn_P": ((("B_Baseline", "T_TDN"), ("P_PSD", "PT_PSD_TDN")), (4, 5)),
+    "tdn_FL": ((("B_Baseline", "T_TDN"), ("FL_FDR_LQE", "FLT_FDR_LQE_TDN")), (4, 5)),
+    "tdn_PFL": ((("B_Baseline", "T_TDN"), ("PFL_PSD_FDR_LQE", "PFLT_PSD_FDR_LQE_TDN")), (4, 5)),
+    "tdn_B": ((("B_Baseline", "T_TDN"),), (4, 5, 6, 7)),  # if the 2x2 keeps only B
+}
+EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in (*SEEDS, *FACTORIAL_SEEDS, 4, 5, 6, 7)}
 
 # round -> (control, candidate, rule) comparisons, judged in this order
 ROUNDS = {
@@ -40,6 +51,9 @@ def members(round_):
     """Experiments of a round, seeds interleaved so that the first four GPUs hold the first comparison."""
     if round_ == FACTORIAL:
         return [f"{a}_s{s}" for a in FACTORIAL_ARMS for s in FACTORIAL_SEEDS]
+    if round_ in TDN_ROUNDS:
+        pairs, seeds = TDN_ROUNDS[round_]
+        return [f"{a}_s{s}" for pair in pairs for a in pair for s in seeds]
     arms = []
     for a, b, _ in ROUNDS[round_]:
         arms += [x for x in (a, b) if x not in arms]

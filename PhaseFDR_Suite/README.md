@@ -29,9 +29,10 @@
 | PFL | P + FDR + LQE | 2×2 |
 | FL | B + FDR + LQE | 2×2 |
 | F | B + FDR | LQE 的单独消融，FDR+LQE 达标后再跑 |
+| T / PT / FLT / PFLT | B / P / FL / PFL 去掉 PAN（TDN） | tdn_* |
 | P1 | 只改首层卷积 | 延迟消融，完整版通过后再跑 |
 
-后缀 `_s0` ～ `_s3` 为 seed。16 通道版还没有进入正式代码，通过后再加。
+后缀 `_s0` ～ `_s7` 为 seed。16 通道版还没有进入正式代码，通过后再加。
 
 `AUG` 是基线 B 的训练增强，没有默认值：OneWarp 达标填 `onewarp`，否则填 `native`。
 
@@ -96,6 +97,50 @@ python PhaseFDR_Suite/tools/evaluate.py --round 2x2 --aug onewarp --out r2x2.jso
 5. 交互项只报告，不参与判定。`--weights best` 只看 200 轮方向，不给判定。
 
 需要注意：第 1 轮 PSD 的结果在写这条规则时已经知道，且抖动比只有 0.73 / 0.70，所以第 2 条的机制项很难通过。FDR 和 LQE 在这里作为整体判断；达标后要补 PF 或 F，才能单独说明 LQE 的作用。
+
+**第 3 轮：去掉 PAN 的 Neck（TDN，2026-12-19 登记，2×2 出结果之前写定）。**
+
+依据：冻结两个原生 R18，切断 PAN 的输出后 AP50:95 只变 +0.01 / −0.07；真正删掉后微调 3 轮为 −0.10 / −0.04（[报告](../reports/neck_paths_20261219/README.md)）。**TDN 的目标是省算力，不是涨点**，所以用“不掉点”规则。
+
+结构：删掉层 20–25；解码器第 2、3 层输入各换成一个全局 token（自顶向下的 P4、P5 → 全局池化 → 线性层 → LayerNorm）。token 绕开解码器输入投影的 BN，因为 1×1 图在 batch 8 下只有 8 个值可统计。筛选时用的是“可学习向量 + 零初始化投影 + 冻结 BN”，**正式版的 token 写法与筛选版不同**，精度只能由本轮训练确认。
+
+2×2 判定的 `keep:` 决定跑哪一轮，8 组同批。seed 用 4 ～ 7，没有参与过 2×2 的选择：
+
+| `keep:` | ROUND | 8 组（GPU 0 ～ 7） |
+|---|---|---|
+| P | `tdn_P` | B、T、P、PT，各 seed 4 / 5 |
+| FL | `tdn_FL` | B、T、FL、FLT，各 seed 4 / 5 |
+| PFL | `tdn_PFL` | B、T、PFL、PFLT，各 seed 4 / 5 |
+| B | `tdn_B` | B、T，各 seed 4 / 5 / 6 / 7 |
+
+```bash
+R=tdn_FL   # 按上表填写
+ROUND=$R AUG=onewarp GPUS=0,1,2,3,4,5,6,7 bash PhaseFDR_Suite/launch.sh                              # 只检查
+ROUND=$R AUG=onewarp GPUS=0,1,2,3,4,5,6,7 SMOKE=1 APPROVE_RUN=1 bash PhaseFDR_Suite/launch.sh          # 试跑 2 轮
+ROUND=$R AUG=onewarp GPUS=0,1,2,3,4,5,6,7 APPROVE_RUN=1 nohup bash PhaseFDR_Suite/launch.sh > $R.out 2>&1 &
+python PhaseFDR_Suite/tools/evaluate.py --round $R --aug onewarp --out $R.json > eval_$R.txt 2>&1      # 8 组都 [DONE] 之后
+```
+
+判定规则（val，`best_e150.pt`，4 个同 seed、同批配对的平均）：
+
+1. **不掉点：** AP50:95 ≥ −0.3，AP75 ≥ −0.8，AP50 ≥ −0.3，COCO 口径 AP50:95 ≥ −0.3。
+2. **大目标：** ≥ 64 px 的 AP50:95 平均 ≥ −1.0，否则判为 `PASS EXCEPT LARGE TARGETS`，论文必须写明这一损失。
+3. 同时给出 AP50:95 平均值的标准误。
+
+按已知噪声估算（单次 AP50:95 标准差约 0.33），4 对平均的标准误约 0.23。TDN 真的无损时约有 90% 的概率通过第 1 条的 AP50:95 门槛；真的掉 0.5 时约有 20% 的概率误判通过。所以结论只能写成“没有测到超过 0.3 的损失”，不能写成“完全等价”。
+
+延迟（RTX 5060 Ti，相对 B，`speed_tdn_5060ti.json`）：
+
+| 组 | 参数 M | GFLOPs | FP32 b1 | FP32 b8 | FP16 b1 | FP16 b8 |
+|---|---:|---:|---:|---:|---:|---:|
+| B | 19.87 | 58.0 | 18.34 ms | 79.99 ms | 10.83 ms | 30.37 ms |
+| **T** | 17.48 | 51.9 | −6.7% | −8.7% | −8.2% | **−8.8%** |
+| P | 19.87 | 58.6 | +6.4% | +10.0% | +3.9% | +19.0% |
+| PT | 17.48 | 52.5 | −0.6% | +1.2% | −3.4% | +10.0% |
+| FL | 20.11 | 58.1 | +6.4% | +0.8% | +8.9% | +1.6% |
+| **FLT** | 17.71 | 52.1 | −1.2% | −8.0% | +1.8% | **−6.2%** |
+| PFL | 20.11 | 58.8 | +11.6% | +10.8% | +16.1% | +20.6% |
+| PFLT | 17.71 | 52.7 | +5.3% | +2.0% | +7.4% | +12.5% |
 
 **训练不是逐位可复现的：** 同一条命令跑两次，2 轮后权重最大就差约 5e-7（本机实测），之后会逐渐放大。B 组与 W 组的最大差值同样约 5e-7，所以两者等同，但同 seed 重跑的最终 AP 不会完全一样。
 

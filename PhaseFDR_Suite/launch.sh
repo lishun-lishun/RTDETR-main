@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One physical GPU per job. Every selection is checked (dry run) before any worker starts.
-# AUG=native|onewarp is the training augmentation W0-W3 selected for baseline B. ROUND=1|2|2b|2x2|ablation picks a registered
-# batch (specs.py); ONLY=B_s0,P_s0 a subset. Round 1 has four runs, round 2 six, 2x2 eight (GPUS=0,1,2,3,4,5,6,7). Set APPROVE_RUN=1 to train.
+# AUG=native|onewarp is the training augmentation W0-W3 selected for baseline B. ROUND=1|2|2b|2x2|tdn_P|tdn_FL|tdn_PFL|tdn_B|ablation picks a registered
+# batch (specs.py); ONLY=B_s0,P_s0 a subset. Round 1 has four runs, round 2 six, 2x2 and tdn_* eight (GPUS=0,1,2,3,4,5,6,7). Set APPROVE_RUN=1 to train.
 set -euo pipefail
 SUITE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$SUITE")"

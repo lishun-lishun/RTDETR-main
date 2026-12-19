@@ -1,9 +1,14 @@
-"""PSD stem (backbone) and FDR + LQE (decoder) on the native RT-DETR-R18. Evidence: docs/arch_exploration_v2.md.
+"""PSD stem (backbone), TDN (neck) and FDR + LQE (decoder) on the native RT-DETR-R18.
+Evidence: docs/arch_exploration_v2.md, reports/neck_paths_20261219/README.md.
 
 PSD   Phase-stable downsampling. The stride-2 stem operators run at stride 1 and a fixed [1,2,1]x[1,2,1]/16 low-pass
       takes the samples, so the result no longer depends on where a target falls inside the sampling grid.
       "full": first convolution and max-pool; "first": first convolution only. No parameters are added and the
       samples sit on the same pixels as in the native stem.
+TDN   Top-down neck. The bottom-up PAN (layers 20-25) is removed: cutting it changed the AP50:95 of two trained models by
+      +0.01 / -0.07. The decoder keeps its three levels; levels 2 and 3 become one global token each, pooled from the
+      top-down P4 and P5, so the memory has 6402 instead of 8400 tokens. The tokens skip the BN of the decoder input
+      projection, whose statistics would come from 8 values per batch, and are scaled by a LayerNorm instead.
 FDR   Layer 0 predicts a reference box as before. Every layer adds logits to a residual distribution over the four
       edges of that detached box (after D-FINE, without GO-LSD). Box arithmetic always runs in FP32.
 LQE   A score correction from the shape of the edge distributions (top-4 probabilities and their mean per edge).
@@ -13,7 +18,8 @@ matched AND the denoising queries, and an L1+GIoU loss of the reference box for 
 box is detached inside the distribution branch, so without its own loss that head would receive no gradient.
 
 `attach` changes a native model in place. Parameters shared with native R18 stay bit-identical, new ones come from a
-private generator. dec_bbox_head[1:] have no role under FDR and are removed, so that every parameter gets a gradient.
+private generator. Parts without a role (dec_bbox_head[1:] under FDR, the PAN and two input projections under TDN) are
+removed, so that every parameter gets a gradient.
 """
 
 import torch
@@ -30,8 +36,10 @@ from ultralytics.nn.tasks import RTDETRDetectionModel
 from ultralytics.utils.metrics import bbox_iou
 
 STEM, POOL = 0, 3  # layer ids in rtdetr-r18.yaml
+X3, Y4, Y5, PAN = 19, 15, 10, range(20, 26)
 DEFAULTS = dict(
     psd=None,  # None | "full" | "first"
+    tdn=False,
     fdr=False,
     lqe=False,  # needs fdr
     reg_max=32,  # bins per edge - 1
@@ -49,7 +57,7 @@ def settings(cfg):
         raise ValueError("psd must be None, 'full' or 'first'")
     if cfg["lqe"] and not cfg["fdr"]:
         raise ValueError("lqe reads the FDR distributions")
-    if not (cfg["psd"] or cfg["fdr"]):
+    if not (cfg["psd"] or cfg["tdn"] or cfg["fdr"]):
         raise ValueError("Enable at least one mechanism; use the native model otherwise")
     if cfg["reg_max"] < 4 or cfg["reg_max"] % 2 or cfg["reg_scale"] <= 0 or cfg["fgl_weight"] <= 0:
         raise ValueError("reg_max must be even and >= 4, reg_scale and fgl_weight > 0")
@@ -98,6 +106,38 @@ def _attach_psd(model, mode):
         pool.__class__ = PSDMaxPool
         pool.stride = 1
         pool.register_buffer("psd_kernel", blur_kernel(64), persistent=False)
+
+
+# ---------------------------------------------------------------- TDN
+
+
+class GlobalToken(nn.Module):
+    """One token for the whole image, as a 1x1 map."""
+
+    def __init__(self, c=256):
+        super().__init__()
+        self.proj = nn.Linear(c, c)
+        self.norm = nn.LayerNorm(c)
+
+    def forward(self, x):
+        return self.norm(self.proj(x.mean((2, 3))))[:, :, None, None]
+
+
+def _attach_tdn(model, seed):
+    layers, head = model.model, model.model[-1]
+    if [type(layers[i]).__name__ for i in PAN] != ["Conv", "Concat", "RepC3"] * 2 or (
+            [layers[21].f, layers[24].f] != [[-1, Y4], [-1, Y5]]):
+        raise TypeError("Expected the native bottom-up PAN at layers 20-25")
+    with isolated_rng(60_000 + int(seed)):
+        tokens = {PAN[2]: (GlobalToken(head.hidden_dim), Y4), PAN[5]: (GlobalToken(head.hidden_dim), Y5)}
+    for i in PAN:  # indices stay, so the decoder still reads layers 19, 22 and 25
+        m, f = tokens.get(i, (nn.Identity(), -1))
+        m.i, m.f, m.type, m.np = i, f, type(m).__name__, sum(p.numel() for p in m.parameters())
+        layers[i] = m
+    if not {X3, Y4, Y5, PAN[2], PAN[5]} <= set(model.save):
+        raise RuntimeError("A layer read by TDN is not saved")
+    for level in (1, 2):
+        head.input_proj[level] = nn.Identity()
 
 
 # ---------------------------------------------------------------- FDR + LQE
@@ -292,6 +332,8 @@ def attach(model, cfg, seed=0):
     native = {k: v.clone() for k, v in model.state_dict().items()}
     if cfg["psd"]:
         _attach_psd(model, cfg["psd"])
+    if cfg["tdn"]:
+        _attach_tdn(model, seed)
     if cfg["fdr"]:
         _attach_fdr(model, cfg, seed)
     model.__class__ = PhaseFDRModel
@@ -299,7 +341,10 @@ def attach(model, cfg, seed=0):
     model.yaml["phase_fdr"] = dict(cfg)  # recorded in every checkpoint
     state = model.state_dict()
     gone = {k for k in native if k not in state}
-    if any(".dec_bbox_head." not in k for k in gone) or bool(gone) != bool(cfg["fdr"]):
+    allowed = {"fdr": (".dec_bbox_head.1.", ".dec_bbox_head.2."),
+               "tdn": tuple(f"model.{i}." for i in PAN) + (".input_proj.1.", ".input_proj.2.")}
+    parts = [p for k, v in allowed.items() if cfg[k] for p in v]
+    if any(not any(p in k for p in parts) for k in gone) or any(not any(p in k for k in gone) for p in parts if p not in ("model.21.", "model.24.")):
         raise RuntimeError(f"attach() removed {sorted(gone)[:3]}")
     if any(not torch.equal(state[k], v) for k, v in native.items() if k in state):
         raise RuntimeError("attach() changed a native parameter")
