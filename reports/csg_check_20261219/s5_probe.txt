@@ -1,0 +1,18 @@
+E0 layer 7: 512 channels, effective rank 33, components for 99% variance 310
+E0 layer 8: 256 channels, effective rank 10, components for 99% variance 26
+E0 all     native 94.14/74.55/65.39   S5 -> mean 89.87/70.20/61.61
+E0 <16 px  native 91.90/65.82/57.70   S5 -> mean 85.80/58.70/52.42
+E0 16-32   native 97.77/87.34/74.51   S5 -> mean 97.61/88.54/74.45
+E0 32-64   native 95.66/88.79/80.02   S5 -> mean 95.97/89.15/80.93
+E0 >=64    native 97.51/89.16/78.28   S5 -> mean 93.98/85.31/73.21
+E0 0-8 px n=298 contrast before pool 3.10, plain subsample 3.84, MaxPool 7.82 (+152% vs before)
+E0 8-16 px n=1299 contrast before pool 1.82, plain subsample 2.06, MaxPool 4.61 (+154% vs before)
+B1 layer 7: 512 channels, effective rank 41, components for 99% variance 350
+B1 layer 8: 256 channels, effective rank 11, components for 99% variance 40
+B1 all     native 93.86/74.47/65.08   S5 -> mean 89.67/70.14/61.42
+B1 <16 px  native 91.95/65.74/57.53   S5 -> mean 85.34/58.02/52.37
+B1 16-32   native 96.59/85.95/73.41   S5 -> mean 96.85/86.68/73.07
+B1 32-64   native 95.27/87.96/79.95   S5 -> mean 95.29/89.82/80.23
+B1 >=64    native 97.62/90.25/78.43   S5 -> mean 95.47/87.99/74.20
+B1 0-8 px n=298 contrast before pool 3.17, plain subsample 3.75, MaxPool 7.88 (+149% vs before)
+B1 8-16 px n=1299 contrast before pool 1.95, plain subsample 2.18, MaxPool 4.97 (+154% vs before)

@@ -1,0 +1,6 @@
+onewarp_tdn {'iter': 0, 'ap50': 93.848, 'ap75': 74.632, 'ap': 65.297, 'size_err': 0.0901, 'bias': 0.1022, 'alpha': None}
+onewarp_tdn {'iter': 1300, 'ap50': 94.064, 'ap75': 75.824, 'ap': 65.728, 'size_err': 0.0846, 'bias': 0.0863, 'alpha': None}
+onewarp_tdn {'iter': 1950, 'ap50': 94.204, 'ap75': 76.013, 'ap': 65.961, 'size_err': 0.0861, 'bias': 0.0909, 'alpha': None}
+onewarp_tdnx {'iter': 0, 'ap50': 93.848, 'ap75': 74.632, 'ap': 65.297, 'size_err': 0.0901, 'bias': 0.1022, 'alpha': None}
+onewarp_tdnx {'iter': 1300, 'ap50': 93.924, 'ap75': 75.455, 'ap': 65.455, 'size_err': 0.0871, 'bias': 0.0848, 'alpha': None}
+onewarp_tdnx {'iter': 1950, 'ap50': 93.993, 'ap75': 75.845, 'ap': 65.875, 'size_err': 0.0861, 'bias': 0.0803, 'alpha': None}

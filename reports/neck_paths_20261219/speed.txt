@@ -1,0 +1,9 @@
+native           19.87 M  58.0 GFLOPs
+TDN              17.61 M  51.9 GFLOPs
+TDN+X            18.04 M  57.4 GFLOPs
+PSD              19.87 M  58.6 GFLOPs
+TDN+PSD          17.61 M  52.5 GFLOPs
+TDN+PSD+FDR+LQE  17.85 M  52.7 GFLOPs
+fp32 b1 native 18.81 ms (+0.0%)  TDN 17.81 ms (-5.3%)  TDN+X 18.46 ms (-1.9%)  PSD 19.80 ms (+5.3%)  TDN+PSD 18.74 ms (-0.4%)  TDN+PSD+FDR+LQE 19.78 ms (+5.2%)
+fp16 b1 native 11.37 ms (+0.0%)  TDN 10.64 ms (-6.4%)  TDN+X 11.05 ms (-2.8%)  PSD 11.93 ms (+4.9%)  TDN+PSD 11.04 ms (-2.9%)  TDN+PSD+FDR+LQE 12.32 ms (+8.3%)
+fp16 b8 native 30.48 ms (+0.0%)  TDN 27.90 ms (-8.5%)  TDN+X 30.00 ms (-1.6%)  PSD 36.29 ms (+19.1%)  TDN+PSD 33.66 ms (+10.5%)  TDN+PSD+FDR+LQE 34.40 ms (+12.9%)

@@ -1,0 +1,8 @@
+native         19.87 M (backbone 11.20)  58.0 GFLOPs  BN left 3
+CSG128         19.65 M (backbone 11.00)  69.1 GFLOPs  BN left 3
+CSG160         20.32 M (backbone 11.67)  76.4 GFLOPs  BN left 3
+native+S3w160  21.69 M (backbone 13.00)  64.6 GFLOPs  BN left 3
+native+S3w192  22.18 M (backbone 13.49)  69.5 GFLOPs  BN left 3
+fp32 b1 native 18.28 ms (+0.0%)  CSG128 17.58 ms (-3.8%)  CSG160 18.61 ms (+1.8%)  native+S3w160 19.12 ms (+4.6%)  native+S3w192 19.83 ms (+8.5%)
+fp16 b1 native 10.57 ms (+0.0%)  CSG128 11.36 ms (+7.5%)  CSG160 11.52 ms (+9.0%)  native+S3w160 10.68 ms (+1.0%)  native+S3w192 10.93 ms (+3.4%)
+fp16 b8 native 30.31 ms (+0.0%)  CSG128 34.36 ms (+13.4%)  CSG160 36.57 ms (+20.7%)  native+S3w160 31.82 ms (+5.0%)  native+S3w192 32.98 ms (+8.8%)
