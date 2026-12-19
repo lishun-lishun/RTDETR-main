@@ -1,0 +1,14 @@
+===== e0 native [94.14 74.55 65.39]; AP50/AP75/AP50:95 change when these levels come from the aligned input
+  none  +0.00/+0.00/+0.00
+  S3    -0.01/+1.00/+0.60
+  S4    -0.14/-0.10/-0.11
+  S5    -0.06/+0.05/+0.02
+  S34   -0.12/+1.04/+0.58
+  S35   -0.01/+1.17/+0.67
+  S45   -0.20/+0.07/-0.02
+  S345  -0.03/+1.42/+0.72
+  519 scene groups; weighted ridge of log(gt/pred) on score>=0.01 boxes, scene-disjoint folds; applied to every such box
+  size only            |log size error| <16 px 0.0740 -> 0.0656   AP +0.03/+2.22/+0.93
+  sharpness            |log size error| <16 px 0.0740 -> 0.0656   AP +0.03/+2.30/+0.96
+  sharpness+contrast   |log size error| <16 px 0.0740 -> 0.0656   AP -0.03/+2.25/+0.93
+  sharpness x size     |log size error| <16 px 0.0740 -> 0.0658   AP +0.03/+2.24/+0.99

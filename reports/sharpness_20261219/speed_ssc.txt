@@ -1,0 +1,6 @@
+native  19.87 M  58.0 GFLOPs
+SSC     19.94 M  79.2 GFLOPs
+OS3     20.17 M  64.0 GFLOPs
+fp32 b1 native 18.93 ms (+0.0%)  SSC 23.13 ms (+22.2%)  OS3 21.76 ms (+14.9%)
+fp16 b1 native 10.88 ms (+0.0%)  SSC 12.06 ms (+10.9%)  OS3 12.34 ms (+13.4%)
+fp16 b8 native 30.83 ms (+0.0%)  SSC 45.16 ms (+46.4%)  OS3 41.29 ms (+33.9%)

@@ -1,0 +1,34 @@
+native {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': None}
+native {'iter': 1300, 'ap50': 93.753, 'ap75': 73.581, 'ap': 65.118, 'size_err': 0.0903, 'bias': 0.0958, 'alpha': None}
+native {'iter': 1950, 'ap50': 93.914, 'ap75': 73.873, 'ap': 65.122, 'size_err': 0.0915, 'bias': 0.1087, 'alpha': None}
+onewarp {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': None}
+onewarp {'iter': 1300, 'ap50': 94.127, 'ap75': 75.327, 'ap': 65.652, 'size_err': 0.0855, 'bias': 0.0788, 'alpha': None}
+onewarp {'iter': 1950, 'ap50': 94.247, 'ap75': 75.98, 'ap': 66.064, 'size_err': 0.086, 'bias': 0.086, 'alpha': None}
+onewarp_os3 {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': None}
+onewarp_os3 {'iter': 1300, 'ap50': 94.028, 'ap75': 75.266, 'ap': 65.699, 'size_err': 0.0855, 'bias': 0.0788, 'alpha': None}
+onewarp_os3 {'iter': 1950, 'ap50': 94.111, 'ap75': 75.789, 'ap': 65.944, 'size_err': 0.0843, 'bias': 0.0813, 'alpha': None}
+onewarp_s2fold {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': None}
+onewarp_s2fold {'iter': 1300, 'ap50': 94.17, 'ap75': 74.939, 'ap': 65.56, 'size_err': 0.087, 'bias': 0.082, 'alpha': None}
+onewarp_s2fold {'iter': 1950, 'ap50': 94.279, 'ap75': 75.928, 'ap': 66.111, 'size_err': 0.0858, 'bias': 0.0838, 'alpha': None}
+native_ssc {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': 0.0}
+native_ssc {'iter': 1300, 'ap50': 93.715, 'ap75': 73.813, 'ap': 64.975, 'size_err': 0.0902, 'bias': 0.1031, 'alpha': 0.008054731314858565}
+native_ssc {'iter': 1950, 'ap50': 93.808, 'ap75': 73.689, 'ap': 64.993, 'size_err': 0.0925, 'bias': 0.1105, 'alpha': 0.008981428877092325}
+onewarp_ssc {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': 0.0}
+onewarp_ssc {'iter': 1300, 'ap50': 93.909, 'ap75': 75.368, 'ap': 65.345, 'size_err': 0.0874, 'bias': 0.09, 'alpha': -0.28023420558525963}
+onewarp_ssc {'iter': 1950, 'ap50': 94.153, 'ap75': 76.155, 'ap': 66.129, 'size_err': 0.0863, 'bias': 0.0854, 'alpha': -0.3272636176072634}
+native_sg native None gain (0.0, 1.0)
+native_sg {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': None}
+native_sg {'iter': 1300, 'ap50': 93.967, 'ap75': 74.341, 'ap': 65.323, 'size_err': 0.0878, 'bias': 0.0887, 'alpha': None}
+native_sg {'iter': 1950, 'ap50': 93.979, 'ap75': 75.18, 'ap': 65.626, 'size_err': 0.0876, 'bias': 0.0969, 'alpha': None}
+native_sg_ssc native ssc gain (0.0, 1.0)
+native_sg_ssc {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': 0.0}
+native_sg_ssc {'iter': 1300, 'ap50': 93.767, 'ap75': 75.292, 'ap': 65.443, 'size_err': 0.0871, 'bias': 0.09, 'alpha': -0.39216186844385587}
+native_sg_ssc {'iter': 1950, 'ap50': 94.071, 'ap75': 75.396, 'ap': 65.761, 'size_err': 0.087, 'bias': 0.089, 'alpha': -0.3789386067023644}
+onewarp_sgc onewarp None gain (-0.4, 0.4)
+onewarp_sgc {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': None}
+onewarp_sgc {'iter': 1300, 'ap50': 94.264, 'ap75': 75.339, 'ap': 65.635, 'size_err': 0.0864, 'bias': 0.0762, 'alpha': None}
+onewarp_sgc {'iter': 1950, 'ap50': 94.196, 'ap75': 75.869, 'ap': 66.087, 'size_err': 0.0857, 'bias': 0.0834, 'alpha': None}
+onewarp_sgc_ssc onewarp ssc gain (-0.4, 0.4)
+onewarp_sgc_ssc {'iter': 0, 'ap50': 94.126, 'ap75': 74.635, 'ap': 65.405, 'size_err': 0.0909, 'bias': 0.1055, 'alpha': 0.0}
+onewarp_sgc_ssc {'iter': 1300, 'ap50': 94.049, 'ap75': 75.578, 'ap': 65.68, 'size_err': 0.0862, 'bias': 0.0837, 'alpha': -0.32908934180553145}
+onewarp_sgc_ssc {'iter': 1950, 'ap50': 94.163, 'ap75': 75.578, 'ap': 65.939, 'size_err': 0.086, 'bias': 0.0808, 'alpha': -0.36418981607143697}

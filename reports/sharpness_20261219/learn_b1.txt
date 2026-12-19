@@ -1,0 +1,12 @@
+val      size bias log(pred/gt) <16 px, score weighted +0.0372   |error| 0.0737   boxes 1701
+native   size bias log(pred/gt) <16 px, score weighted +0.0011   |error| 0.0610   boxes 3529
+onewarp  size bias log(pred/gt) <16 px, score weighted +0.0142   |error| 0.0640   boxes 3430
+===== b1: val with the top-20 boxes [93.65 74.89 65.34]; change of AP50/AP75/AP50:95
+  fit on native  size    lam 0.001 +0.00/+0.03/-0.06   lam 0.01 +0.00/-0.02/-0.05   lam 0.1 +0.00/-0.09/-0.05   lam 1 +0.00/-0.14/-0.06
+  fit on native  s3      lam 0.001 +0.06/-0.53/-0.48   lam 0.01 +0.03/-0.38/-0.43   lam 0.1 +0.06/-0.24/-0.28   lam 1 +0.02/-0.35/-0.18
+  fit on native  tangent lam 0.001 -0.04/-0.44/-0.65   lam 0.01 -0.04/-0.45/-0.66   lam 0.1 -0.02/-0.14/-0.43   lam 1 -0.02/-0.00/-0.15
+  fit on native  both    lam 0.001 -0.00/-0.79/-1.04   lam 0.01 -0.00/-0.86/-0.97   lam 0.1 -0.05/-0.27/-0.60   lam 1 -0.03/-0.30/-0.18
+  fit on onewarp size    lam 0.001 +0.05/+0.83/+0.33   lam 0.01 +0.04/+0.82/+0.31   lam 0.1 +0.04/+0.81/+0.27   lam 1 +0.04/+0.80/+0.26
+  fit on onewarp s3      lam 0.001 +0.40/+0.90/+0.26   lam 0.01 +0.40/+0.90/+0.27   lam 0.1 +0.40/+0.75/+0.41   lam 1 +0.37/+0.72/+0.45
+  fit on onewarp tangent lam 0.001 +0.34/+1.11/+0.14   lam 0.01 +0.34/+1.15/+0.15   lam 0.1 +0.34/+1.18/+0.19   lam 1 +0.10/+1.04/+0.43
+  fit on onewarp both    lam 0.001 +0.44/+0.75/-0.12   lam 0.01 +0.44/+1.05/-0.01   lam 0.1 +0.33/+1.08/+0.25   lam 1 +0.10/+1.15/+0.48
