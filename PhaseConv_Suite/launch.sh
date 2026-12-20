@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # One physical GPU per job. Every selection is checked (dry run) before any worker starts.
 # ROUND = a registered batch of specs.py, ONLY=B_s8,C_s8 a subset, GPUS=0,1,... one GPU per run, SMOKE=1 two epochs on a few images.
-# Set APPROVE_RUN=1 to train.
+# AUG=native (default): the baseline is the untouched R18 recipe. Set APPROVE_RUN=1 to train.
 set -euo pipefail
 SUITE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$SUITE")"
 cd "$ROOT"
 GPUS="${GPUS:-0,1,2,3,4,5,6,7}"
 ROUND="${ROUND:-main}"
-AUG="${AUG:-onewarp}"
+AUG="${AUG:-native}"
 ONLY="${ONLY:-$(python -c "import sys; from PhaseConv_Suite.specs import members; print(','.join(members(sys.argv[1])))" "$ROUND")}"
 PROJECT="${PROJECT:-$ROOT/runs/PhaseConv/round_$ROUND}"
 DATA="${DATA:-dataset/DUT-Anti-UAV.yaml}"

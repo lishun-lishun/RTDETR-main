@@ -42,7 +42,7 @@ def verdicts(round_, res, aug, weights):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--round", choices=list(ROUNDS))
-    p.add_argument("--aug", choices=("native", "onewarp"), default="onewarp")
+    p.add_argument("--aug", choices=("native", "onewarp"), default="native")
     p.add_argument("--project", type=Path, help="Default runs/PhaseConv/round_<name>")
     p.add_argument("--weights", default="best_e150")
     p.add_argument("--file", type=Path, nargs="+")

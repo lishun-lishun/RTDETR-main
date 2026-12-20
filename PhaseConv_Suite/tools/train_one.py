@@ -1,7 +1,7 @@
 """Train one PhaseConv experiment from scratch in a dedicated, non-overwriting directory.
 
 Default is a dry run that validates the dataset and prints the plan. Add --execute to train.
---aug defaults to onewarp, the adopted training augmentation of baseline B.
+--aug defaults to native: baseline B is the untouched R18 recipe. onewarp is a separate, later check.
 The recipe is the locked Base_R18 one; the baseline arm uses the unmodified model class and loss.
 """
 
@@ -27,7 +27,7 @@ from PhaseConv_Suite.specs import BASE, EPOCHS, EXPERIMENTS, SNAPSHOT, resolve, 
 def arguments():
     p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--exp", required=True, help="For example C_s0 or the full experiment name")
-    p.add_argument("--aug", default="onewarp", choices=("native", "onewarp"), help="Training augmentation of baseline B")
+    p.add_argument("--aug", default="native", choices=("native", "onewarp"), help="Training augmentation of baseline B")
     p.add_argument("--data", type=Path, default=ROOT / "dataset/DUT-Anti-UAV.yaml")
     p.add_argument("--project", type=Path, default=ROOT / "runs/PhaseConv")
     p.add_argument("--device", default="0", help="Physical GPU when CUDA_VISIBLE_DEVICES is unset")
