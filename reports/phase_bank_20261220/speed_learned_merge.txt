@@ -1,0 +1,27 @@
+Overriding model.yaml nc=80 with nc=1
+WARNING  no model scale passed. Assuming scale='l'.
+native           19.87 M  58.0 GFLOPs
+Overriding model.yaml nc=80 with nc=1
+WARNING  no model scale passed. Assuming scale='l'.
+pb:s2:2d         19.88 M  72.1 GFLOPs
+Overriding model.yaml nc=80 with nc=1
+WARNING  no model scale passed. Assuming scale='l'.
+pb:s2:22         19.88 M  99.7 GFLOPs
+Overriding model.yaml nc=80 with nc=1
+WARNING  no model scale passed. Assuming scale='l'.
+pb:s3:2d         19.89 M  78.8 GFLOPs
+Overriding model.yaml nc=80 with nc=1
+WARNING  no model scale passed. Assuming scale='l'.
+pb:s2:2d+tdn     17.48 M  66.0 GFLOPs
+Overriding model.yaml nc=80 with nc=1
+WARNING  no model scale passed. Assuming scale='l'.
+pb:s2:22+tdn     17.48 M  93.6 GFLOPs
+Overriding model.yaml nc=80 with nc=1
+WARNING  no model scale passed. Assuming scale='l'.
+psd              19.87 M  58.6 GFLOPs
+Overriding model.yaml nc=80 with nc=1
+WARNING  no model scale passed. Assuming scale='l'.
+tdn              17.48 M  51.9 GFLOPs
+fp32 b1 native 18.43 ms (+0.0%)  pb:s2:2d 21.48 ms (+16.5%)  pb:s2:22 28.22 ms (+53.1%)  pb:s3:2d 22.24 ms (+20.7%)  pb:s2:2d+tdn 20.24 ms (+9.8%)  pb:s2:22+tdn 27.02 ms (+46.6%)  psd 19.48 ms (+5.7%)  tdn 17.13 ms (-7.1%)
+fp16 b1 native 10.65 ms (+0.0%)  pb:s2:2d 11.96 ms (+12.3%)  pb:s2:22 14.88 ms (+39.8%)  pb:s3:2d 12.10 ms (+13.7%)  pb:s2:2d+tdn 11.26 ms (+5.8%)  pb:s2:22+tdn 14.24 ms (+33.7%)  psd 11.20 ms (+5.1%)  tdn 9.96 ms (-6.4%)
+fp16 b8 native 30.58 ms (+0.0%)  pb:s2:2d 45.77 ms (+49.6%)  pb:s2:22 71.19 ms (+132.8%)  pb:s3:2d 46.92 ms (+53.4%)  pb:s2:2d+tdn 43.10 ms (+40.9%)  pb:s2:22+tdn 68.53 ms (+124.1%)  psd 36.36 ms (+18.9%)  tdn 27.90 ms (-8.8%)

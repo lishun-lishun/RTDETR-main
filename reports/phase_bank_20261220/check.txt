@@ -1,0 +1,10 @@
+pb:pool:2d params 20.088 (native 20.083) new 4576 with grad 8 / 8 offset (0.00078125, 0.00078125)
+pb:s21:22 params 20.088 (native 20.083) new 4576 with grad 8 / 8 offset (0.00078125, 0.00078125)
+bank equals mean of phases 0.0
+pb:s2:2d params 20.088 (native 20.083) new 4576 with grad 8 / 8 offset (0.00078125, 0.00078125)
+pb:s2:22 params 20.088 (native 20.083) new 4576 with grad 8 / 8 offset (0.00078125, 0.00078125)
+pb:s3:2d params 20.1 (native 20.083) new 17344 with grad 8 / 8 offset (0.00078125, 0.00078125)
+x2 equals native 0.0
+x2:s2 params 20.088 (native 20.083) new 4576 with grad 8 / 8 offset (0.0, 0.0)
+pb:s2:2d+tdn params 17.592 (native 20.083) new 137184 with grad 16 / 16 offset (0.00078125, 0.00078125)
+psd params 20.083 (native 20.083) new 0 with grad 0 / 0 offset None
