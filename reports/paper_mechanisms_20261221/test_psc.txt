@@ -1,0 +1,9 @@
+P=2 same=False: equals official 0.0e+00, fused 4.8e-08
+P=2 same=True: equals official 0.0e+00, fused 3.5e-08
+P=4 same=False: equals official 0.0e+00, fused 2.6e-08
+P=4 same=True: equals official 0.0e+00, fused 3.2e-08
+front P=2 b=C/2: multiply-adds x1.004, activations x1.500
+front P=4 b=C/4: multiply-adds x1.007, activations x1.750
+front P=2 b=C/4: multiply-adds x0.878, activations x1.250
+layers 6-28 keep their weights
+every PSC parameter gets a gradient

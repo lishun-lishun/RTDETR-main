@@ -1,0 +1,161 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "torch": "2.10.0+cu128",
+  "runs": 180,
+  "results": [
+    {
+      "exp": "B_Baseline_s8",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 22.897616386413574,
+      "ms_p90": 24.718015670776367,
+      "img_per_s": 43.672668068339,
+      "params": 19873044,
+      "gflops": 58.012928,
+      "latency_vs_first": 0.0
+    },
+    {
+      "exp": "PT_PSC_TDN_s8",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 23.302607536315918,
+      "ms_p90": 24.47750473022461,
+      "img_per_s": 42.91365240742056,
+      "params": 17303316,
+      "gflops": 52.006841344,
+      "latency_vs_first": 0.017687044060300083
+    },
+    {
+      "exp": "XT_SamePhase_TDN_s8",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 23.17902374267578,
+      "ms_p90": 24.189599990844727,
+      "img_per_s": 43.14245548482105,
+      "params": 17303316,
+      "gflops": 46.885202944,
+      "latency_vs_first": 0.012289810062028117
+    },
+    {
+      "exp": "QT_PSCQuarter_TDN_s8",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 23.558752059936523,
+      "ms_p90": 25.18511962890625,
+      "img_per_s": 42.44707009335088,
+      "params": 17347284,
+      "gflops": 49.446022144,
+      "latency_vs_first": 0.02887355881790543
+    },
+    {
+      "exp": "P_PSC_s8",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 25.340112686157227,
+      "ms_p90": 26.585216522216797,
+      "img_per_s": 39.46312364057793,
+      "params": 19697172,
+      "gflops": 58.1014016,
+      "latency_vs_first": 0.10667033015685079
+    },
+    {
+      "exp": "T_TDN_s8",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 20.645264625549316,
+      "ms_p90": 22.299936294555664,
+      "img_per_s": 48.43725755699257,
+      "params": 17479188,
+      "gflops": 51.918367744,
+      "latency_vs_first": -0.09836621082536356
+    },
+    {
+      "exp": "PTFL_PSC_TDN_FDR_LQE_s8",
+      "dtype": "fp16",
+      "batch": 1,
+      "ms_median": 25.63145637512207,
+      "ms_p90": 30.293920516967773,
+      "img_per_s": 39.01456028735853,
+      "params": 17538843,
+      "gflops": 52.145887744,
+      "latency_vs_first": 0.11939408637881788
+    },
+    {
+      "exp": "B_Baseline_s8",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 30.373056411743164,
+      "ms_p90": 31.099872589111328,
+      "img_per_s": 263.3913390720518,
+      "params": 19873044,
+      "gflops": 58.012928,
+      "latency_vs_first": 0.0
+    },
+    {
+      "exp": "PT_PSC_TDN_s8",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 36.29928016662598,
+      "ms_p90": 37.087711334228516,
+      "img_per_s": 220.39004529228384,
+      "params": 17303316,
+      "gflops": 52.006841344,
+      "latency_vs_first": 0.19511450130489827
+    },
+    {
+      "exp": "XT_SamePhase_TDN_s8",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 29.260960578918457,
+      "ms_p90": 29.867488861083984,
+      "img_per_s": 273.40182419587865,
+      "params": 17303316,
+      "gflops": 46.885202944,
+      "latency_vs_first": -0.036614551323018496
+    },
+    {
+      "exp": "QT_PSCQuarter_TDN_s8",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 33.93614387512207,
+      "ms_p90": 35.2691535949707,
+      "img_per_s": 235.7368600698515,
+      "params": 17347284,
+      "gflops": 49.446022144,
+      "latency_vs_first": 0.11731079727627636
+    },
+    {
+      "exp": "P_PSC_s8",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 38.86627197265625,
+      "ms_p90": 39.988895416259766,
+      "img_per_s": 205.83399420526553,
+      "params": 19697172,
+      "gflops": 58.1014016,
+      "latency_vs_first": 0.2796299274520606
+    },
+    {
+      "exp": "T_TDN_s8",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 27.845088005065918,
+      "ms_p90": 28.831424713134766,
+      "img_per_s": 287.3038145379373,
+      "params": 17479188,
+      "gflops": 51.918367744,
+      "latency_vs_first": -0.08323062297082018
+    },
+    {
+      "exp": "PTFL_PSC_TDN_FDR_LQE_s8",
+      "dtype": "fp16",
+      "batch": 8,
+      "ms_median": 36.96745681762695,
+      "ms_p90": 37.870079040527344,
+      "img_per_s": 216.4065556217925,
+      "params": 17538843,
+      "gflops": 52.145887744,
+      "latency_vs_first": 0.2171134941603765
+    }
+  ]
+}

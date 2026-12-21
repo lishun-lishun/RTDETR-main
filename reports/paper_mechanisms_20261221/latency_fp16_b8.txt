@@ -1,0 +1,12 @@
+native           19.87 M  58.0 GFLOPs
+psc2             19.70 M  58.1 GFLOPs
+tdn              17.48 M  51.9 GFLOPs
+dec2             18.74 M  56.1 GFLOPs
+psc2+tdn         17.30 M  52.0 GFLOPs
+psc2+tdn+dec2    16.17 M  50.4 GFLOPs
+r34              31.11 M  90.1 GFLOPs
+fp16 b8 native 30.30 ms (+0.0%)  psc2 38.84 ms (+28.2%)  tdn 27.68 ms (-8.6%)  dec2 28.40 ms (-6.3%)  psc2+tdn 36.35 ms (+20.0%)  psc2+tdn+dec2 34.69 ms (+14.5%)  r34 40.11 ms (+32.4%)
+native           19.87 M  58.0 GFLOPs
+psc2r4           19.74 M  55.5 GFLOPs
+psc2r4+tdn       17.35 M  49.4 GFLOPs
+fp16 b8 native 30.45 ms (+0.0%)  psc2r4 36.31 ms (+19.2%)  psc2r4+tdn 33.81 ms (+11.0%)

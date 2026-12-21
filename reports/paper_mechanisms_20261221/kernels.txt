@@ -1,0 +1,12 @@
+E0: stage, low-band energy, high-band energy, % kernels with DC > Nyquist, distinct spatial shapes (max 9) | random kernels of the same size
+  stem   1.14  0.94  47.3  8.73 |  1.03  1.00  49.4  8.85
+  S2     1.54  0.85  65.5  8.63 |  1.00  1.00  49.9  8.99
+  S3     1.78  0.82  68.2  8.50 |  1.00  1.00  50.2  9.00
+  S4     2.47  0.68  77.5  7.54 |  1.00  1.00  50.2  9.00
+  S5     2.83  0.62  82.4  6.85 |  1.00  1.00  49.9  9.00
+B1: stage, low-band energy, high-band energy, % kernels with DC > Nyquist, distinct spatial shapes (max 9) | random kernels of the same size
+  stem   1.09  0.96  47.6  8.76 |  1.00  1.00  52.1  8.87
+  S2     1.44  0.88  62.0  8.78 |  0.99  1.00  49.0  8.99
+  S3     1.68  0.85  65.7  8.65 |  1.00  1.00  50.2  9.00
+  S4     2.33  0.72  74.9  7.88 |  1.00  1.00  49.9  9.00
+  S5     2.72  0.65  79.4  7.26 |  1.00  1.00  50.0  9.00

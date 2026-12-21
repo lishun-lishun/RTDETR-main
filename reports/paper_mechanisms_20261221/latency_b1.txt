@@ -1,0 +1,2 @@
+fp16 b1 native 10.71 ms (+0.0%)  psc2 12.04 ms (+12.4%)  tdn 9.88 ms (-7.7%)  psc2+tdn 10.99 ms (+2.6%)  psc2r4+tdn 10.93 ms (+2.0%)  psc2+tdn+dec2 9.47 ms (-11.6%)  r34 13.60 ms (+26.9%)
+fp32 b1 native 18.10 ms (+0.0%)  psc2 19.40 ms (+7.2%)  tdn 17.21 ms (-4.9%)  psc2+tdn 18.24 ms (+0.8%)  psc2r4+tdn 17.84 ms (-1.4%)  psc2+tdn+dec2 16.68 ms (-7.8%)  r34 26.28 ms (+45.2%)

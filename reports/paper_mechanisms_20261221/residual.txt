@@ -1,0 +1,10 @@
+E0: 2529 matched targets
+  dx/w   kurtosis raw    4.9, by size   15.2, skew -0.19, |z|>3  6.2% (Gauss 0.3%); spread by size 0.043 0.035 0.021 0.013 0.015; rho(|r|, size) -0.30, rho(|z|, 1-score) +0.28
+  dy/h   kurtosis raw    5.5, by size   18.9, skew +1.35, |z|>3  6.8% (Gauss 0.3%); spread by size 0.064 0.037 0.028 0.020 0.014; rho(|r|, size) -0.30, rho(|z|, 1-score) +0.27
+  log w  kurtosis raw    3.2, by size    7.6, skew +0.06, |z|>3  6.3% (Gauss 0.3%); spread by size 0.096 0.078 0.052 0.035 0.041; rho(|r|, size) -0.33, rho(|z|, 1-score) +0.26
+  log h  kurtosis raw    3.8, by size   11.7, skew +0.00, |z|>3  5.5% (Gauss 0.3%); spread by size 0.131 0.088 0.058 0.041 0.038; rho(|r|, size) -0.37, rho(|z|, 1-score) +0.27
+B1: 2539 matched targets
+  dx/w   kurtosis raw    5.4, by size    6.5, skew -0.20, |z|>3  5.6% (Gauss 0.3%); spread by size 0.045 0.036 0.022 0.015 0.017; rho(|r|, size) -0.29, rho(|z|, 1-score) +0.29
+  dy/h   kurtosis raw    5.4, by size   11.9, skew +1.06, |z|>3  6.1% (Gauss 0.3%); spread by size 0.063 0.039 0.029 0.020 0.016; rho(|r|, size) -0.31, rho(|z|, 1-score) +0.28
+  log w  kurtosis raw    3.0, by size    6.7, skew -0.02, |z|>3  5.4% (Gauss 0.3%); spread by size 0.105 0.086 0.058 0.035 0.050; rho(|r|, size) -0.30, rho(|z|, 1-score) +0.29
+  log h  kurtosis raw    3.6, by size   14.1, skew +0.27, |z|>3  6.3% (Gauss 0.3%); spread by size 0.124 0.090 0.059 0.035 0.041; rho(|r|, size) -0.36, rho(|z|, 1-score) +0.26
