@@ -2,7 +2,13 @@ native                              E0  start  65.41 end  93.66  74.21  65.07   
 native                              B1  start  65.07 end  93.64  73.94  64.58   vs control +0.00 +0.00 +0.00   <16/16-64/>=64 +0.00 +0.00 +0.00
 onewarp                             E0  start  65.41 end  94.08  75.67  66.04   vs control +0.00 +0.00 +0.00   <16/16-64/>=64 +0.00 +0.00 +0.00
 onewarp                             B1  start  65.07 end  93.58  76.00  65.53   vs control +0.00 +0.00 +0.00   <16/16-64/>=64 +0.00 +0.00 +0.00
+native_mb                           E0  start  64.12 end  94.24  74.97  66.00   vs control +0.58 +0.76 +0.93   <16/16-64/>=64 +1.24 +0.80 -0.28
+native_mb                           B1  start  64.00 end  94.00  74.72  65.18   vs control +0.36 +0.78 +0.60   <16/16-64/>=64 +1.11 +0.71 -0.61
+                                    mean AP50/AP75/AP50:95 +0.47 +0.77 +0.76
 onewarp_lite                        E0  start  53.82 end  93.19  74.37  64.29   vs control -0.89 -1.30 -1.75   <16/16-64/>=64 -2.00 -1.45 -1.47
+native_mb-tdn-bt                    E0  start  62.33 end  94.22  74.67  65.94   vs control +0.56 +0.47 +0.86   <16/16-64/>=64 +1.11 +0.97 -0.87
+native_mb-tdn-bt                    B1  start  62.66 end  93.93  74.18  65.25   vs control +0.28 +0.24 +0.66   <16/16-64/>=64 +0.92 +1.05 -0.35
+                                    mean AP50/AP75/AP50:95 +0.42 +0.35 +0.76
 native_pb-s3-2d-mean                E0  start  66.01 end  94.33  75.23  66.10   vs control +0.68 +1.02 +1.03   <16/16-64/>=64 +1.32 +0.70 -0.28
 native_pb-s3-2d-mean                B1  start  65.71 end  94.22  74.07  64.97   vs control +0.58 +0.13 +0.39   <16/16-64/>=64 +0.90 +0.53 -1.75
                                     mean AP50/AP75/AP50:95 +0.63 +0.57 +0.71
@@ -18,3 +24,7 @@ onewarp_pb-s3-2d-mean-pc            B1  start  65.70 end  94.56  76.58  66.57   
 onewarp_lite-pb-s3-2d-mean          E0  start  53.99 end  93.74  74.61  65.08   vs control -0.34 -1.06 -0.96   <16/16-64/>=64 -0.97 -0.59 -1.85
 onewarp_lite-pb-s3-2d-mean          B1  start  50.92 end  93.15  74.52  64.38   vs control -0.43 -1.48 -1.16   <16/16-64/>=64 -1.35 -0.69 -0.78
                                     mean AP50/AP75/AP50:95 -0.39 -1.27 -1.06
+native_pb-s3-2d-mean-tdn-bt         E0  start  64.07 end  94.44  75.02  66.19   vs control +0.78 +0.81 +1.11   <16/16-64/>=64 +1.35 +0.77 +0.04
+native_pb-s3-2d-mean-tdn-bt         B1  start  64.55 end  93.87  74.48  65.08   vs control +0.22 +0.54 +0.49   <16/16-64/>=64 +0.80 +1.01 -1.09
+                                    mean AP50/AP75/AP50:95 +0.50 +0.68 +0.80
+native_pb-s3-2d-mean-tdn-a16        E0  start  64.07 end  94.17  74.99  65.77   vs control +0.51 +0.78 +0.70   <16/16-64/>=64 +1.16 +0.30 -0.83
