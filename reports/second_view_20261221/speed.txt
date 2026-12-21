@@ -1,0 +1,10 @@
+native           19.87 M  58.0 GFLOPs
+pb:s3:2d:mean    19.87 M  78.3 GFLOPs
+mb               19.89 M  78.5 GFLOPs
+pb:s3:2d:mean+tdn 17.48 M  72.2 GFLOPs
+mb+tdn           17.50 M  72.4 GFLOPs
+pb:s3:2d:mean+tdn+bt 19.71 M  76.3 GFLOPs
+pb:s3:2d:mean+tdn+a16 18.33 M  77.6 GFLOPs
+fp32 b1 native 18.38 ms (+0.0%)  pb:s3:2d:mean 21.93 ms (+19.3%)  mb 22.00 ms (+19.7%)  pb:s3:2d:mean+tdn 20.78 ms (+13.0%)  mb+tdn 20.82 ms (+13.3%)  pb:s3:2d:mean+tdn+bt 21.78 ms (+18.5%)  pb:s3:2d:mean+tdn+a16 21.76 ms (+18.4%)
+fp16 b1 native 10.66 ms (+0.0%)  pb:s3:2d:mean 12.12 ms (+13.7%)  mb 12.14 ms (+13.8%)  pb:s3:2d:mean+tdn 11.38 ms (+6.8%)  mb+tdn 11.33 ms (+6.3%)  pb:s3:2d:mean+tdn+bt 12.00 ms (+12.5%)  pb:s3:2d:mean+tdn+a16 12.08 ms (+13.3%)
+fp16 b8 native 30.40 ms (+0.0%)  pb:s3:2d:mean 45.13 ms (+48.4%)  mb 45.34 ms (+49.1%)  pb:s3:2d:mean+tdn 42.56 ms (+40.0%)  mb+tdn 42.70 ms (+40.5%)  pb:s3:2d:mean+tdn+bt 44.02 ms (+44.8%)  pb:s3:2d:mean+tdn+a16 45.15 ms (+48.5%)

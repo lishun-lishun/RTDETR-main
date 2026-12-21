@@ -1,0 +1,9 @@
+E0 +bt: start differs from dual phase + TDN by 0.0e+00
+E0 +a16: start differs from dual phase + TDN by 0.0e+00
+E0 +bt+a16: start differs from dual phase + TDN by 0.0e+00
+E0 mb: correlation of the merged S3 with the dual-phase S3 0.952
+B1 +bt: start differs from dual phase + TDN by 0.0e+00
+B1 +a16: start differs from dual phase + TDN by 0.0e+00
+B1 +bt+a16: start differs from dual phase + TDN by 0.0e+00
+B1 mb: correlation of the merged S3 with the dual-phase S3 0.948
+new parameters without gradient: [] new 2.01 M

@@ -4,7 +4,8 @@
   x2:<at>               compute control: the same layers run twice on the SAME phase (two identical copies), same merge
   psd                   the PSD stem of PhaseFDR_Suite
   lite                  S2 keeps only its first block (to pay for the second phase); write it before pb
-  tdn                   the PAN-free neck of PhaseFDR_Suite"""
+  tdn                   the PAN-free neck of PhaseFDR_Suite
+  mb, bt, a16           see reports/second_view_20261221/parts.py"""
 import torch, torch.nn as nn, torch.nn.functional as F
 SETS = {"2d": [(0, 0), (1, 1)], "2a": [(1, 0), (0, 1)], "22": [(0, 0), (1, 0), (0, 1), (1, 1)], "3d": [(0, 0), (1, 1), (2, 2)], "same": [(0, 0), (0, 0)]}
 AT = {"pool": 4, "s21": 5, "s2": 6, "s3": 7}
@@ -21,7 +22,7 @@ class Bank(nn.Module):
         H, W = x.shape[2:]; y = torch.cat([x if d == (0, 0) else F.pad(x, (d[0], 0, d[1], 0), mode="replicate")[:, :, :H, :W] for d in s.shifts])
         y = s.ops(y); y = y.view(len(s.shifts), len(x), *y.shape[1:]); return s.merge(y) if s.merge is not None else y.mean(0)
 def attach(model, kind):
-    L, dev, new = model.model, next(model.parameters()).device, []
+    L, dev, new = model.model, next(model.parameters()).device, []; pan = [L[22], L[25]]
     for part in kind.split("+"):
         p = part.split(":")
         if p[0] == "lite": L[4].blocks = nn.ModuleList(L[4].blocks[:1]); continue  # S2 with one block; must come before pb
@@ -46,5 +47,6 @@ def attach(model, kind):
             if p[0] == "psd": core._attach_psd(model, "full"); model.to(dev)
             else:
                 core._attach_tdn(model, 0); model.to(dev); new += list(L[22].parameters()) + list(L[25].parameters())
-        else: raise ValueError(part)
+        else:
+            import sys; sys.path.insert(0, "reports/second_view_20261221"); import parts; new += parts.attach(model, part, pan)
     return new

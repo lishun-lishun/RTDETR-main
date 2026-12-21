@@ -1,0 +1,13 @@
+E0 dy=0 layer 5: a linear map explains 54.4% of the variance
+E0 dy=0 layer 6: a linear map explains 67.0% of the variance
+E0 dy=0 layer 7: a linear map explains 84.5% of the variance
+E0 dy=0 layer 19: a linear map explains 65.4% of the variance
+E0 dy=1 layer 5: a linear map explains 54.4% of the variance
+E0 dy=1 layer 6: a linear map explains 67.0% of the variance
+E0 dy=1 layer 7: a linear map explains 84.5% of the variance
+E0 dy=1 layer 19: a linear map explains 65.4% of the variance
+E0 plain                              94.14  74.55  65.39  coco  65.22   <16 57.70 16-64 76.19 >=64 78.23
+E0 mirror merged at S3 dy=0           -0.15  -2.65  -1.54  coco  -1.53   <16 -2.25 16-64 -0.52 >=64 -0.15
+E0 mirror merged at S3 dy=1           -0.07  -2.45  -1.27  coco  -1.26   <16 -1.75 16-64 -0.68 >=64 -0.28
+E0 mirror merged at S3+S4+S5 dy=1     +0.03  -2.54  -1.23  coco  -1.22   <16 -1.83 16-64 -0.44 >=64 +0.09
+E0 mirror merged at X3 dy=1           -0.23  -2.65  -1.94  coco  -1.93   <16 -2.62 16-64 -1.53 >=64 -0.42
