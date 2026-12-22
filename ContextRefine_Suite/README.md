@@ -133,7 +133,7 @@ PAR 的区别：
 - 前缀用 `native_` 或 `onewarp_` 选择增强方式；
 - 可以用 `+` 和 PCD 的筛选项叠加，例如 `umx+ustcpar`。
 
-正式 200 epoch 的训练工具要等筛选通过、你确认后再写。
+正式 200 epoch 训练入口见 §7。
 
 ## 4. 同卡开销
 
@@ -204,3 +204,21 @@ PAR 的区别：
 **最终的保底组合：**
 - 本机 b8 上，PCD-X + M2 + M3 为 +23.6%，比 R34（+33.4%）快。
 - 如果 M2 被砍掉，PCD-X + M3 约 +17%（按两项相加估算，未单独测量）。
+
+## 7. 正式训练（原生 R18，200 epoch）
+
+| 实验 | 配置 | 用途 |
+|---|---|---|
+| `P_s8`（P_PAR） | M3 | 证据最强的单模块 |
+| `SP_s8`（SP_STC_PAR） | M2 + M3 | 完整组合；与 P 相减即 M2 在 M3 之上的边际增益 |
+| `S_s8`（S_STC，备用） | M2 | 只在需要单独拆分 M2 时补跑 |
+
+- 入口：`ContextRefine_Suite/tools/train_one.py`，批量脚本 `ContextRefine_Suite/launch.sh`（默认只做检查，加 `APPROVE_RUN=1` 才训练）。
+- 配方与 PhaseStem_Suite、PhaseConv_Suite 完全相同（锁定的 Base_R18：从头训练、FP32、batch 8、640、AdamW、EMA、确定性、200 epoch，`best_e150.pt` 为主快照）。
+- 对照：`runs/PhaseConv/round_main/B_Baseline_s8_native_e200`（同入口、同配方、同种子）。冒烟测试中两个实验的初始 R18 SHA256 都是 `e95bc014…e64de64b`，与该对照一致；新模块从私有随机流构建，之后的数据顺序和去噪采样也与对照相同。
+- 输出：`runs/ContextRefine/round_main/<实验>_native_e200/`，权重里带 `cr_cfg`，可直接用 `attempt_load_weights` 加载评估（已验证）。
+
+```bash
+GPUS=6 ONLY=P_s8 APPROVE_RUN=1 bash ContextRefine_Suite/launch.sh
+GPUS=6 ONLY=SP_s8 APPROVE_RUN=1 bash ContextRefine_Suite/launch.sh
+```
