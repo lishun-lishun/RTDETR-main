@@ -19,6 +19,9 @@ ARMS = {
     "ST_DenseStem_S3": dict(stem="blur", down3=True),
     "XT_MaxStem_S3": dict(stem="max", down3=True),
     "P_PSD": dict(stem="blur", pool="blur"),  # the whole PSD stem of PhaseFDR_Suite
+    "A_PCDStem": dict(stem="adaptive"),  # PCD, peak-aware gate, at the first convolution
+    "AA_PCDStem_S3": dict(stem="adaptive", down3="adaptive"),  # PCD at both stride-2 convolutions before P3
+    "XX_MaxStem_S3": dict(stem="max", down3="max"),  # PCD peak mode at both
     "E_DualPhase_S21": dict(dual="s21"),  # two phases up to the first block of S2
     "E2_DualPhase_S2": dict(dual="s2"),  # two phases up to the end of S2
 }

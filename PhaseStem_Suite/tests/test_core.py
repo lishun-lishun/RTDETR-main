@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from PhaseStem_Suite import core  # noqa: E402
 from PhaseStem_Suite.specs import ARMS, EXPERIMENTS  # noqa: E402
 from PhaseFDR_Suite.tests.test_phase_fdr import SIZE, batch, native  # noqa: E402
-from UAV_Scratch_8_Suite.model import digest  # noqa: E402
+from PhaseStem_Suite import pcd  # noqa: E402
 
 
 def build(cfg, seed=0):
@@ -32,12 +32,14 @@ def feats(m, x):
 
 class StructureTest(unittest.TestCase):
     def test_every_arm_keeps_the_native_start(self):
-        ref = digest(native(8))
+        ref = native(8).state_dict()
         for arm, cfg in ARMS.items():
             if cfg is None:
                 continue
             m = build(cfg, 8)
-            self.assertEqual(digest(m), ref, arm)  # paired with B_Baseline_s8 of PhaseConv_Suite
+            state = m.state_dict()
+            self.assertTrue(all(torch.equal(state[k], v) for k, v in ref.items()), arm)  # paired with B_Baseline_s8
+            self.assertTrue(all(k.endswith((".gate_a", ".gate_b")) for k in set(state) - set(ref)), arm)
             self.assertEqual(m.yaml["phase_stem"], core.settings(cfg))
 
     def test_dense_blur_stem_is_conv_relu_blur(self):
@@ -87,6 +89,29 @@ class StructureTest(unittest.TestCase):
             m.fuse(verbose=False)
             b = feats(m, x)
             self.assertTrue(all(torch.allclose(p, q, atol=1e-4) for p, q in zip(a, b)), arm)
+
+    def test_pcd_special_cases(self):
+        x = torch.rand(2, 3, 64, 64)
+        for mode, cfg in (("peak", dict(stem="max")), ("smooth", dict(stem="blur"))):
+            ref = build(cfg).eval().model[0]
+            m = native().eval().model[0]
+            pcd.convert(m, mode)
+            self.assertTrue(torch.allclose(m(x), ref(x), atol=1e-6), mode)  # X and S are PCD with a fixed mode
+        m = native().eval().model[0]
+        pcd.convert(m, "adaptive")
+        z = F.relu(m.norm(F.conv2d(x, m.conv.weight, None, 1, 1)))
+        p, q = F.max_pool2d(z, 3, 2, 1), F.conv2d(z, m.pcd_kernel, stride=2, padding=1, groups=32)
+        self.assertTrue(torch.all(p >= q - 1e-6))  # peakedness D >= 0
+        self.assertTrue(torch.allclose(m(x), (p + q) / 2, atol=1e-6))  # zero gate = mean of the branches
+
+    def test_pcd_gate_learns(self):
+        m = build(dict(stem="adaptive", down3="adaptive"))
+        m.train()
+        loss, _ = m.loss(batch())
+        loss.sum().backward()
+        for layer in (m.model[0], m.model[5].blocks[0].branch2a):
+            self.assertTrue(layer.gate_a.grad.abs().sum() > 0 and layer.gate_b.grad.abs().sum() > 0)
+        self.assertEqual(sum(p.numel() for n, p in m.named_parameters() if "gate_" in n), 2 * (32 + 128))
 
     def test_registry(self):
         self.assertTrue(all(v["seed"] in (8, 9, 10, 11) for v in EXPERIMENTS.values()))
