@@ -90,6 +90,19 @@ ONLY=B_s8,D_s8,DT_s8,C_s8 GPUS=0,1,2,3 APPROVE_RUN=1 nohup bash PhaseConv_Suite/
 ONLY=B_s9,D_s9,DT_s9,C_s9 GPUS=0,1,2,3 APPROVE_RUN=1 nohup bash PhaseConv_Suite/launch.sh > phaseconv_s9.out 2>&1 &   # 上一批结束后
 ```
 
+**中断后续跑**（`tools/resume_one.py`，在原目录里从 `weights/last.pt` 接着训练，已完成的跳过）：
+
+```bash
+GPUS=0,1,2,3,4,5,6,7 bash PhaseConv_Suite/resume.sh                               # 只检查，列出每个模型停在第几个 epoch
+GPUS=0,1,2,3,4,5,6,7 APPROVE_RUN=1 nohup bash PhaseConv_Suite/resume.sh > phaseconv_resume.out 2>&1 &
+ONLY=D_DualPhase_s8,C_PhaseConv_s9 GPUS=0,1 APPROVE_RUN=1 nohup bash PhaseConv_Suite/resume.sh > phaseconv_resume.out 2>&1 &   # 只续其中几个
+```
+
+- 模型、EMA、AdamW 状态、best 分数和 epoch 数都从 `last.pt` 恢复，配方与锁定配方逐项核对。
+- 断点之后的数据顺序、增强和去噪噪声按 seed 与断点 epoch 重新播种，否则会重放第 1、2…个 epoch 的数据。因此续跑结果与不中断时等价，但不是逐位相同。
+- `results.csv` 先截到 `last.pt` 的 epoch（原文件保存为 `results.csv.bak_<epoch>`）；断点 epoch 写入 `recipe_check.json` 的 `resumed_after_epoch`。
+- 若 `last.pt` 在写入时损坏，加载会报错；这时只能从头重训该组。
+
 评估：
 
 ```bash
