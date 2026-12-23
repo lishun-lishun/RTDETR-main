@@ -18,6 +18,7 @@ ARMS = {
     "S_STC": dict(m2=True),  # M2 alone (spare)
     "XP_PCDX_PAR": dict(m3=True, pcd="peak"),  # PCD peak mode at the first convolution (PhaseStem arm X) + M3
     "P2_PAR2": dict(m3=True, steps=2),  # M3 with a second, finer stage (spare, after its screen)
+    "PD_PARDQ": dict(m3=True, detach_query=True),  # M3 reading the decoder embeddings without sending gradient back (>=64 px check)
 }
 SEEDS = (8,)  # single seed, paired with B_Baseline_s8 of PhaseConv_Suite round_main
 EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in (8, 9, 10, 11)}

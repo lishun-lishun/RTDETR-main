@@ -21,7 +21,8 @@ from ContextRefine_Suite.modules import PixelAnchoredRefine, SceneContext
 
 DEFAULTS = dict(m2=False, m3=False, tokens=16, sites=(14, 19), grid=16, floor_px=16.0, cap_px=128.0, knee_px=48.0, topk=100,
                 steps=1, floor2_px=8.0, cap2_px=64.0,  # steps=2: a second PAR stage on the first stage's boxes, finer window
-                pcd=None)  # pcd='peak': PhaseStem_Suite PCD in peak mode at the first convolution (arm X), no new parameters
+                pcd=None,  # pcd='peak': PhaseStem_Suite PCD in peak mode at the first convolution (arm X), no new parameters
+                detach_query=False)  # True: PAR reads the decoder embeddings but sends no gradient back into the decoder
 AIFI_LAYER, HEAD_FROM = 9, [19, 22, 25]
 
 
@@ -82,6 +83,8 @@ class RefineDecoder(RTDETRDecoder):
         dec_bboxes, dec_scores = self.decoder(embed, refer_bbox, feats, shapes, self.dec_bbox_head, self.dec_score_head,
                                               self.query_pos_head, attn_mask=attn_mask)
         query, self.decoder.last = self.decoder.last, None
+        if getattr(self, "par_detach", False):
+            query = query.detach()
         if getattr(self, "image", None) is None:
             raise RuntimeError("RefineDecoder needs the input image; call the model through CRModel")
         box, logit = self.refine(dec_bboxes[-1].detach(), query, dec_scores[-1])
@@ -172,6 +175,7 @@ def attach(model, cfg, seed=0):
             head.image = None
             head.decoder.last = None
             head.par_topk = int(cfg["topk"])
+            head.par_detach = bool(cfg["detach_query"])
             if cfg["steps"] == 2:  # built after `par`, so the first stage starts exactly as with steps=1
                 head.par2 = PixelAnchoredRefine(head.hidden_dim, head.nc, cfg["grid"], floor_px=cfg["floor2_px"],
                                                 cap_px=cfg["cap2_px"], knee_px=cfg["knee_px"]).to(dev)

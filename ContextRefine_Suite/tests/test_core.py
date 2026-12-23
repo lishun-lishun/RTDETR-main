@@ -85,6 +85,16 @@ class ContextRefineTest(unittest.TestCase):
         with self.assertRaises(TypeError):  # the first convolution is already converted
             core.attach(twice, dict(m3=True, pcd="peak"))
 
+    def test_detach_query_blocks_par_gradient_into_decoder(self):
+        seen = []
+        for flag in (False, True):
+            m = build(dict(m3=True, detach_query=flag)).train()
+            hook = m.model[-1].par.register_forward_pre_hook(lambda mod, args: seen.append(args[2].requires_grad))
+            m.loss(batch())[0].sum().backward()
+            hook.remove()
+            self.assertGreater(m.model[-1].par.out.weight.grad.abs().sum().item(), 0)
+        self.assertEqual(seen, [True, False])
+
     def test_size_gate_protects_large_boxes(self):
         torch.manual_seed(0)
         par = PixelAnchoredRefine(c=256, nc=1).eval()
