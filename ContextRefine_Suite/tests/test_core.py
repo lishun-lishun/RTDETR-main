@@ -13,7 +13,7 @@ from ContextRefine_Suite.modules import PixelAnchoredRefine, size_gate  # noqa: 
 from PhaseFDR_Suite.tests.test_phase_fdr import SIZE, batch, native  # noqa: E402
 from PhaseStem_Suite import pcd  # noqa: E402
 
-CFGS = {"m2": dict(m2=True), "m3": dict(m3=True), "m2+m3": dict(m2=True, m3=True)}
+CFGS = {"m2": dict(m2=True), "m3": dict(m3=True), "m2+m3": dict(m2=True, m3=True), "m3x2": dict(m3=True, steps=2)}
 
 
 def build(cfg, seed=0):
@@ -48,6 +48,42 @@ class ContextRefineTest(unittest.TestCase):
         self.assertGreater(m.cr_stc.inject["19"].o.weight.grad.abs().sum().item(), 0)
         self.assertGreater(m.cr_stc.inject["14"].o.weight.grad.abs().sum().item(), 0)
         self.assertIsNone(m.model[-1].image)
+
+    def test_two_stage_par(self):
+        one, two = build(CFGS["m3"]), build(CFGS["m3x2"])
+        s1, s2 = one.state_dict(), two.state_dict()
+        self.assertTrue(all(torch.equal(s2[k], v) for k, v in s1.items()))  # stage 1 starts exactly as with steps=1
+        self.assertTrue(set(s2) - set(s1) and all(k.startswith("model.26.par2.") for k in set(s2) - set(s1)))
+        self.assertEqual(two.model[-1].par2.floor_px, 8.0)
+        two.train()
+        bt = batch()
+        dec_bboxes = two.predict(bt["img"], batch=dict(cls=bt["cls"].long().view(-1), bboxes=bt["bboxes"],
+                                                         batch_idx=bt["batch_idx"].long(), gt_groups=[1, 2]))[0]
+        self.assertEqual(dec_bboxes.shape[0], 5)  # 3 native layers + two refinement stages
+        loss, _ = two.loss(bt)
+        loss.sum().backward()
+        self.assertGreater(two.model[-1].par2.out.weight.grad.abs().sum().item(), 0)
+        self.assertGreater(two.model[-1].par.out.weight.grad.abs().sum().item(), 0)
+        with self.assertRaises(ValueError):
+            core.settings(dict(steps=2))  # needs m3
+
+    def test_pcd_peak_plus_par_starts_as_phasestem_x(self):
+        from PhaseStem_Suite.core import attach as stem_attach
+        x = torch.rand(2, 3, SIZE, SIZE, generator=torch.Generator().manual_seed(4))
+        ref = native(0)
+        stem_attach(ref, dict(stem="max"), 0)  # PhaseStem arm X
+        m = native(0)
+        before = torch.random.get_rng_state()
+        core.attach(m, dict(m3=True, pcd="peak"))
+        self.assertTrue(torch.equal(before, torch.random.get_rng_state()))
+        self.assertEqual(type(m.model[0]).__name__, "PCD")
+        self.assertTrue(torch.allclose(m.eval()(x)[0], ref.eval()(x)[0], atol=1e-5))
+        rs = ref.state_dict()
+        self.assertTrue(all(torch.equal(m.state_dict()[k], v) for k, v in rs.items()))
+        twice = native(0)
+        pcd.convert(twice.model[0], "peak")
+        with self.assertRaises(TypeError):  # the first convolution is already converted
+            core.attach(twice, dict(m3=True, pcd="peak"))
 
     def test_size_gate_protects_large_boxes(self):
         torch.manual_seed(0)

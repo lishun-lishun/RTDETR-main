@@ -15,11 +15,16 @@ ARMS = {  # name: (yaml, context-refine cfg, PCD sites)
     "+M2": ("rtdetr-r18.yaml", dict(m2=True), ()),
     "+M3": ("rtdetr-r18.yaml", dict(m3=True), ()),
     "+M2+M3": ("rtdetr-r18.yaml", dict(m2=True, m3=True), ()),
+    "+M3x2": ("rtdetr-r18.yaml", dict(m3=True, steps=2), ()),  # two PAR stages
+    "+PCD-X+M3": ("rtdetr-r18.yaml", dict(m3=True), ("stem:peak",)),
     "+PCD-X": ("rtdetr-r18.yaml", None, ("stem:peak",)),  # PCD peak mode at the first conv (arm X)
     "+PCD-A": ("rtdetr-r18.yaml", None, ("stem",)),  # PCD gated, first conv (arm A)
     "+PCD-AA": ("rtdetr-r18.yaml", None, ("stem", "s3")),  # PCD gated at both sites (arm AA)
+    "+PCD-XX": ("rtdetr-r18.yaml", None, ("stem:peak", "s3:peak")),  # PCD peak mode at both sites (arm XX)
     "+PCD-X+M2+M3": ("rtdetr-r18.yaml", dict(m2=True, m3=True), ("stem:peak",)),
     "+PCD-AA+M2+M3": ("rtdetr-r18.yaml", dict(m2=True, m3=True), ("stem", "s3")),
+    "+PCD-XX+M2+M3": ("rtdetr-r18.yaml", dict(m2=True, m3=True), ("stem:peak", "s3:peak")),
+    "+PCD-XX+M3": ("rtdetr-r18.yaml", dict(m3=True), ("stem:peak", "s3:peak")),
 }
 
 
@@ -34,8 +39,8 @@ def build(name):
     m = RTDETRDetectionModel(f"ultralytics/cfg/models/rt-detr/{yaml}", nc=1, verbose=False)
     if "stem" in sites or "stem:peak" in sites:
         pcd.convert(m.model[0], "peak" if "stem:peak" in sites else "adaptive")
-    if "s3" in sites:
-        pcd.convert(m.model[5].blocks[0].branch2a, "adaptive")
+    if "s3" in sites or "s3:peak" in sites:
+        pcd.convert(m.model[5].blocks[0].branch2a, "peak" if "s3:peak" in sites else "adaptive")
     if cfg:
         core.attach(m, cfg)
     return m

@@ -19,7 +19,9 @@ from ultralytics.nn.tasks import RTDETRDetectionModel
 
 from ContextRefine_Suite.modules import PixelAnchoredRefine, SceneContext
 
-DEFAULTS = dict(m2=False, m3=False, tokens=16, sites=(14, 19), grid=16, floor_px=16.0, cap_px=128.0, knee_px=48.0, topk=100)
+DEFAULTS = dict(m2=False, m3=False, tokens=16, sites=(14, 19), grid=16, floor_px=16.0, cap_px=128.0, knee_px=48.0, topk=100,
+                steps=1, floor2_px=8.0, cap2_px=64.0,  # steps=2: a second PAR stage on the first stage's boxes, finer window
+                pcd=None)  # pcd='peak': PhaseStem_Suite PCD in peak mode at the first convolution (arm X), no new parameters
 AIFI_LAYER, HEAD_FROM = 9, [19, 22, 25]
 
 
@@ -28,6 +30,10 @@ def settings(cfg):
     unknown = set(cfg) - set(DEFAULTS)
     if unknown:
         raise ValueError(f"unknown settings {sorted(unknown)}")
+    if cfg["steps"] not in (1, 2) or (cfg["steps"] == 2 and not cfg["m3"]):
+        raise ValueError("steps: 1 | 2, and steps=2 needs m3")
+    if cfg["pcd"] not in (None, "peak"):
+        raise ValueError("pcd: None | 'peak'")
     return cfg
 
 
@@ -79,8 +85,13 @@ class RefineDecoder(RTDETRDecoder):
         if getattr(self, "image", None) is None:
             raise RuntimeError("RefineDecoder needs the input image; call the model through CRModel")
         box, logit = self.refine(dec_bboxes[-1].detach(), query, dec_scores[-1])
-        dec_bboxes = torch.cat([dec_bboxes, box[None]])  # the refined output is the new final layer
-        dec_scores = torch.cat([dec_scores, logit[None]])
+        boxes, logits = [box], [logit]
+        if getattr(self, "par2", None) is not None:  # second stage: re-read the pixels around the first stage's (detached) boxes
+            box, logit = self.refine(box.detach(), query, logit, self.par2)
+            boxes.append(box)
+            logits.append(logit)
+        dec_bboxes = torch.cat([dec_bboxes, torch.stack(boxes)])  # the refined outputs are the new final layers
+        dec_scores = torch.cat([dec_scores, torch.stack(logits)])
         x = dec_bboxes, dec_scores, enc_bboxes, enc_scores, dn_meta
         if self.training:
             return x
@@ -88,16 +99,17 @@ class RefineDecoder(RTDETRDecoder):
         return y if self.export else (y, x)
 
 
-    def refine(self, box, query, logit):
+    def refine(self, box, query, logit, par=None):
         """PAR on the `par_topk` most confident queries (and on every denoising query in training); the rest are copied."""
+        par = self.par if par is None else par
         k, n_dn = self.par_topk, box.shape[1] - self.num_queries
         if not k or k >= self.num_queries:
-            return self.par(self.image, box, query, logit)
+            return par(self.image, box, query, logit)
         idx = logit[:, n_dn:].detach().max(-1).values.topk(k, dim=1).indices + n_dn  # (B, k)
         if n_dn:
             idx = torch.cat([torch.arange(n_dn, device=idx.device).expand(len(idx), -1), idx], 1)
         take = lambda t: t.gather(1, idx[..., None].expand(-1, -1, t.shape[-1]))
-        rb, rl = self.par(self.image, take(box), take(query), take(logit))
+        rb, rl = par(self.image, take(box), take(query), take(logit))
         put = lambda t, v: torch.scatter(t, 1, idx[..., None].expand(-1, -1, t.shape[-1]), v)
         return put(box, rb), put(logit, rl)
 
@@ -140,6 +152,13 @@ def attach(model, cfg, seed=0):
         raise TypeError("expected a native RT-DETR-R18 (RTDETRDecoder fed by layers 19, 22, 25)")
     if type(model.model[AIFI_LAYER]).__name__ != "AIFI" or any(type(model.model[i]).__name__ != "RepC3" for i in cfg["sites"]):
         raise TypeError("expected AIFI at layer 9 and RepC3 at the injection sites")
+    if cfg["pcd"]:
+        from ultralytics.nn.modules.block import ConvNormLayer
+
+        from PhaseStem_Suite import pcd
+        if type(model.model[0]) is not ConvNormLayer:
+            raise TypeError("pcd needs the native first convolution")
+        pcd.convert(model.model[0], cfg["pcd"])  # same parameters and values, stride moved after the dense response
     native = {k: v.clone() for k, v in model.state_dict().items()}
     dev = next(model.parameters()).device
     with isolated_rng(30_000 + int(seed)):
@@ -153,13 +172,16 @@ def attach(model, cfg, seed=0):
             head.image = None
             head.decoder.last = None
             head.par_topk = int(cfg["topk"])
+            if cfg["steps"] == 2:  # built after `par`, so the first stage starts exactly as with steps=1
+                head.par2 = PixelAnchoredRefine(head.hidden_dim, head.nc, cfg["grid"], floor_px=cfg["floor2_px"],
+                                                cap_px=cfg["cap2_px"], knee_px=cfg["knee_px"]).to(dev)
     if type(model) is RTDETRDetectionModel:
         model.__class__ = CRModel
     elif not isinstance(model, CRModel):
         raise TypeError(f"cannot combine with {type(model).__name__}; build the model as RTDETRDetectionModel")
     state = model.state_dict()
     if any(not torch.equal(state[k], v) for k, v in native.items()) or any(
-            not k.startswith(("cr_stc.", "model.26.par.")) for k in set(state) - set(native)):
+            not k.startswith(("cr_stc.", "model.26.par.", "model.26.par2.")) for k in set(state) - set(native)):
         raise RuntimeError("attach() changed a native parameter or added one outside STC / PAR")
     model.cr_cfg = cfg
     model.yaml["context_refine"] = {k: (list(v) if isinstance(v, tuple) else v) for k, v in cfg.items()}
