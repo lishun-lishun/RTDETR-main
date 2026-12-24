@@ -17,8 +17,8 @@ ARMS = {
     "QG_Balance_DetailGain": dict(balance="backbone", **GAIN),  # the proposed operator
     "G_DetailGain": dict(**GAIN),  # ablation: detail gain without the balanced convolutions
 }
-SEEDS = (8, 9)
-EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in (*SEEDS, 10, 11)}
+SEEDS = (8, 9, 10, 11, 12, 13)
+EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in SEEDS}
 
 
 def resolve(token):

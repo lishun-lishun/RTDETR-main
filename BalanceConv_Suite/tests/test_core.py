@@ -1,12 +1,15 @@
 """python -m unittest BalanceConv_Suite.tests.test_core -v   (CPU tensors; the FP16 test uses CUDA when BALANCE_CUDA=1)"""
 
+import contextlib
 import copy
 import io
 import math
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import torch
 import torch.nn as nn
@@ -15,6 +18,7 @@ import torch.nn.functional as F
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from BalanceConv_Suite import core  # noqa: E402
 from BalanceConv_Suite.specs import ARMS, EXPERIMENTS, resolve  # noqa: E402
+from BalanceConv_Suite.tools import compare  # noqa: E402
 from PhaseFDR_Suite.tests.test_phase_fdr import SIZE, batch, native, overlapping_targets  # noqa: E402
 
 BALANCE = dict(balance="backbone")
@@ -173,6 +177,48 @@ class ModelTest(unittest.TestCase):
                 b = m.half()(x.half())[0]
             self.assertTrue(torch.isfinite(b).all())
             self.assertLess((a[..., 4].amax(1) - b[..., 4].float().amax(1)).abs().max().item(), 0.02)
+
+
+class CompareTest(unittest.TestCase):
+    """compare.py on small invented results.csv files: B is flat at 60 / 90, the arm leads by the given amounts"""
+
+    def write(self, root, name, epochs, ap, ap50, tail=""):
+        d = root / "runs/BalanceConv/round_main" / f"{name}_native_e200"
+        d.mkdir(parents=True)
+        lines = ["                  epoch,       metrics/mAP50(B),    metrics/mAP50-95(B),                 lr/pg0"]
+        lines += [f"{e:>23d},{ap50 / 100:>23.5g},{ap / 100:>23.5g},                 0.0001" for e in range(1, epochs + 1)]
+        (d / "results.csv").write_text("\n".join(lines) + "\n" + tail, encoding="utf-8")
+
+    def run_tool(self, root, *args):
+        out = io.StringIO()
+        with mock.patch.object(compare, "ROOT", root), mock.patch.object(sys, "argv", ["compare.py", *args]), contextlib.redirect_stdout(out):
+            code = compare.main()
+        return code, out.getvalue()
+
+    def test_every_seed_counts(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            for s, d, d50 in ((8, 1.0, 0.5), (9, 0.4, -0.3), (10, 0.7, 0.1)):
+                self.write(root, f"B_Baseline_s{s}", 20, 60, 90)
+                self.write(root, f"QG_Balance_DetailGain_s{s}", 20, 60 + d, 90 + d50, tail="                     21,                 0.9")
+            code, text = self.run_tool(root)
+            self.assertEqual(code, 0)
+            self.assertIn("epochs 11-20: AP50:95 +0.70 +- 0.30 (3 of 3 seeds above 0), AP50 +0.10 +- 0.40 (2 of 3 seeds above 0)", text)
+            self.assertNotIn("at epoch 21", text)  # the unfinished last line is ignored
+            code, text = self.run_tool(root, "--judge", "QG_Balance_DetailGain", "--epochs", "11", "20")
+            self.assertEqual((code, "-> GOOD" in text), (0, True), text)
+            self.write(root, "B_Baseline_s11", 20, 60, 90)
+            self.write(root, "QG_Balance_DetailGain_s11", 12, 61, 91)
+            self.assertEqual(self.run_tool(root, "--judge", "QG_Balance_DetailGain", "--epochs", "11", "20")[0], 3)  # seed 11 is not there yet
+
+    def test_ap50_must_not_fall(self):
+        with tempfile.TemporaryDirectory() as t:
+            root = Path(t)
+            for s in (8, 9):
+                self.write(root, f"B_Baseline_s{s}", 10, 60, 90)
+                self.write(root, f"QG_Balance_DetailGain_s{s}", 10, 61, 89.8)
+            code, text = self.run_tool(root, "--judge", "QG_Balance_DetailGain", "--epochs", "1", "10")
+            self.assertEqual((code, "NOT GOOD" in text), (0, True), text)
 
 
 class SpecsTest(unittest.TestCase):

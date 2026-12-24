@@ -34,16 +34,24 @@ JOBS=4:QG_s8 SMOKE=1 APPROVE_RUN=1 PROJECT=runs/BalanceConv/smoke bash BalanceCo
 JOBS=4:QG_s8,4:QG_s9,5:G_s8,5:G_s9,6:B_s8,6:B_s9 APPROVE_RUN=1 nohup bash BalanceConv_Suite/launch.sh > balanceconv.out 2>&1 &
 ```
 
+多个种子（注册了 8～13）。每张卡放同一个种子的一对，已经跑过的种子不要再写：
+
+```bash
+JOBS=4:B_s9,4:QG_s9,5:B_s10,5:QG_s10,6:B_s11,6:QG_s11 APPROVE_RUN=1 nohup bash BalanceConv_Suite/launch.sh > seeds.out 2>&1 &
+```
+
 输出在 `runs/BalanceConv/round_main/<实验>_native_e200/`，第 150 轮另存 `weights/best_e150.pt`。已有同名目录时会报错，不会覆盖。
 
 ## 4. 看结果
 
 ```bash
-python BalanceConv_Suite/tools/compare.py                                                   # 每 10 轮的领先
+python BalanceConv_Suite/tools/compare.py                                                   # 每 10 轮 AP50:95 和 AP50 的领先，所有种子的均值和标准差
 python BalanceConv_Suite/tools/compare.py --judge QG_Balance_DetailGain --epochs 141 150    # 按规则判定
 ```
 
-对照默认用本套件的 `B_Baseline`；同一台服务器上已有的 `runs/PhaseConv/round_main`、`restart_main` 里的 `B_Baseline_s8 / s9` 也会自动读取。
+判定规则：至少两个种子，AP50:95 平均领先 ≥ +0.3 且每个种子都为正，AP50 的平均值不低于对照。所有开始训练的种子都算，不能挑。
+
+对照默认用本套件的 `B_Baseline`；同一台服务器上已有的 `runs/PhaseConv/round_main`、`restart_main` 里同种子的 `B_Baseline` 也会自动读取。
 
 ## 5. 测试和测速
 
