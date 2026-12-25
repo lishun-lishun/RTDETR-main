@@ -76,12 +76,12 @@ class TailTest(unittest.TestCase):
 
     def test_parameters(self):
         """Shared weights count once."""
-        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("R_Loop", 9.79), ("FSW_NarrowTail", 7.99)):
+        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("A1_Backbone", 9.79), ("FSW_NarrowTail", 7.99), ("A2_Neck", 17.40), ("A3_Decoder", 20.08), ("A23_NeckDecoder", 17.40), ("A12_BackboneNeck", 7.10), ("A13_BackboneDecoder", 9.79)):
             self.assertAlmostEqual(count(build(ARMS[name])) / 1e6, want, delta=0.01, msg=name)
 
     def test_speed_factors(self):
         """The new stages use the reference of the native R18 (fan-in of its S5), not the one of the narrow model."""
-        m = build(ARMS["R_Loop"])
+        m = build(ARMS["A1_Backbone"])
         reference = max(fan_in(c) for c in native().model[7].modules() if isinstance(c, nn.Conv2d))
         for i in core.STAGES:
             for c in m.model[i].modules():
@@ -189,12 +189,12 @@ class ModelTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 core.attach(native(), cfg)
         with self.assertRaises(TypeError):
-            core.attach(build(ARMS["R_Loop"]), ARMS["R_Loop"])
+            core.attach(build(ARMS["A1_Backbone"]), ARMS["A1_Backbone"])
 
     @unittest.skipUnless(os.environ.get("SCALELOOP_CUDA") == "1", "needs a free GPU")
     def test_cuda_precision(self):
         x = torch.rand(2, 3, SIZE, SIZE).cuda()
-        for name in ("FS_FullSharedNeck", "F_Full", "R_Loop"):
+        for name in ("FS_FullSharedNeck", "F_Full", "A1_Backbone"):
             m = build(ARMS[name]).cuda().train()
             m.loss(batch(device="cuda"))[0].backward()
             m.eval()
@@ -209,6 +209,8 @@ class ToolsTest(unittest.TestCase):
     def test_registry(self):
         self.assertEqual(resolve("FS_s9"), "FS_FullSharedNeck_s9")
         self.assertEqual(resolve("F_s8"), "F_Full_s8")
+        self.assertEqual(resolve("A1_s8"), "A1_Backbone_s8")
+        self.assertEqual(resolve("A13_s8"), "A13_BackboneDecoder_s8")
         self.assertIsNone(EXPERIMENTS["B_Baseline_s8"]["cfg"])
         self.assertEqual(len({a.split("_", 1)[0] for a in ARMS}), len(ARMS))
         for cfg in CASES.values():

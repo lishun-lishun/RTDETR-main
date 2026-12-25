@@ -9,18 +9,24 @@ SNAPSHOT = 150
 BACKBONE = dict(balance="backbone", gain=(0.0, 1.0))  # QG of BalanceConv_Suite
 DECODER = dict(decoder="sizewise")
 LOOP = dict(tail="recurrent")
+NECK = dict(neck="detail+shared")
 
+# The three parts: 1 = backbone (QG and the recurrent tail), 2 = neck, 3 = decoder. A<parts> puts them on the native R18, FS has all three.
 ARMS = {
     "B_Baseline": None,  # native R18; runs of BalanceConv_Suite with the same seed are the same experiment
     "QG_Backbone": dict(**BACKBONE),  # likewise
-    "D_Decoder": dict(**BACKBONE, **DECODER),
+    "A1_Backbone": dict(**BACKBONE, **LOOP),
+    "A2_Neck": dict(**NECK),
+    "A3_Decoder": dict(**DECODER),
+    "A12_BackboneNeck": dict(**BACKBONE, **LOOP, **NECK),
+    "A13_BackboneDecoder": dict(**BACKBONE, **LOOP, **DECODER),
+    "A23_NeckDecoder": dict(**NECK, **DECODER),
+    "FS_FullSharedNeck": dict(**BACKBONE, **LOOP, **DECODER, **NECK),
+    "F_Full": dict(**BACKBONE, **LOOP, **DECODER, neck="detail"),  # FS whose pyramid levels keep their own kernels
+    "D_Decoder": dict(**BACKBONE, **DECODER),  # from here on QG with its native widths
     "N_DetailNeck": dict(**BACKBONE, **DECODER, neck="detail"),
-    "NS_SharedNeck": dict(**BACKBONE, **DECODER, neck="detail+shared"),
-    "R_Loop": dict(**BACKBONE, **LOOP),
-    "RD_LoopDecoder": dict(**BACKBONE, **LOOP, **DECODER),
-    "F_Full": dict(**BACKBONE, **LOOP, **DECODER, neck="detail"),
-    "FS_FullSharedNeck": dict(**BACKBONE, **LOOP, **DECODER, neck="detail+shared"),
-    "FSW_NarrowTail": dict(**BACKBONE, tail="narrow", **DECODER, neck="detail+shared"),  # control of FS: the same widths, nothing shared in the tail
+    "NS_SharedNeck": dict(**BACKBONE, **DECODER, **NECK),
+    "FSW_NarrowTail": dict(**BACKBONE, tail="narrow", **DECODER, **NECK),  # control of FS: the same widths, nothing shared in the tail
 }
 SEEDS = (8, 9, 10, 11, 12, 13)
 EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in SEEDS}

@@ -10,20 +10,26 @@
 | 颈部 | S2 用像素重排变成步长 8，归一化后加到 S3 的横向连接上。可选：金字塔各层共用一套卷积核 | 小于 16 px 的目标在 S3 上只占一两个格子 |
 | 解码器 | 中心点移动、查询位置编码、特征层选择都按框的边长来量（`SizeWise_Suite`） | 原生解码器读哪一层几乎和目标大小无关 |
 
-| 实验 | 骨干尾部 | 解码器 | 颈部 | 参数量 | 用途 |
+三个创新点：1 骨干（QG + 连用三次的尾部），2 颈部，3 解码器。`A` 后面的数字表示在原生 R18 上加了哪几个。
+
+| 实验 | 骨干 | 颈部 | 解码器 | 参数量 | 用途 |
 |---|---|---|---|---:|---|
 | `B_Baseline` | 原生 | 原生 | 原生 | 20.08 M | 对照 |
-| `QG_Backbone` | 原生宽度 | 原生 | 原生 | 20.08 M | 对照 |
-| `D_Decoder` | 原生宽度 | 按尺寸 | 原生 | 20.08 M | 只加解码器 |
-| `N_DetailNeck` | 原生宽度 | 按尺寸 | 细节 | 20.15 M | 再加颈部 |
-| `NS_SharedNeck` | 原生宽度 | 按尺寸 | 细节 + 共用核 | 17.40 M | 颈部共用核 |
-| `R_Loop` | 连用三次 | 原生 | 原生 | 9.79 M | 只换骨干尾部 |
-| `RD_LoopDecoder` | 连用三次 | 按尺寸 | 原生 | 9.79 M | |
-| **`F_Full`** | 连用三次 | 按尺寸 | 细节 | 9.85 M | 完整结构，颈部各层用自己的核 |
-| **`FS_FullSharedNeck`** | 连用三次 | 按尺寸 | 细节 + 共用核 | 7.10 M | 完整结构，颈部也共用核 |
-| `FSW_NarrowTail` | 同样变窄，但不共用 | 按尺寸 | 细节 + 共用核 | 7.99 M | `FS` 的消融：收益来自共用还是来自变窄 |
+| `A1_Backbone` | QG + 连用三次 | 原生 | 原生 | 9.79 M | 只加骨干 |
+| `A2_Neck` | 原生 | 细节 + 共用核 | 原生 | 17.40 M | 只加颈部 |
+| `A3_Decoder` | 原生 | 原生 | 按尺寸 | 20.08 M | 只加解码器 |
+| `A12_BackboneNeck` | QG + 连用三次 | 细节 + 共用核 | 原生 | 7.10 M | 骨干 + 颈部 |
+| `A13_BackboneDecoder` | QG + 连用三次 | 原生 | 按尺寸 | 9.79 M | 骨干 + 解码器 |
+| `A23_NeckDecoder` | 原生 | 细节 + 共用核 | 按尺寸 | 17.40 M | 颈部 + 解码器 |
+| **`FS_FullSharedNeck`** | QG + 连用三次 | 细节 + 共用核 | 按尺寸 | 7.10 M | 完整结构 |
+| **`F_Full`** | QG + 连用三次 | 细节，各层各用一套核 | 按尺寸 | 9.85 M | 完整结构的另一个版本 |
+| `QG_Backbone` | QG | 原生 | 原生 | 20.08 M | 对照：骨干的前一半 |
+| `D_Decoder` | QG | 原生 | 按尺寸 | 20.08 M | 在 QG 上逐个加 |
+| `N_DetailNeck` | QG | 细节，各层各用一套核 | 按尺寸 | 20.15 M | 同上 |
+| `NS_SharedNeck` | QG | 细节 + 共用核 | 按尺寸 | 17.40 M | 同上 |
+| `FSW_NarrowTail` | QG + 同样变窄，但不共用 | 细节 + 共用核 | 按尺寸 | 7.99 M | `FS` 的消融：收益来自共用还是来自变窄 |
 
-除 `B` 外都带均衡卷积和细节增益。种子可选 8～13。
+种子可选 8～13。
 
 共用的核在训练好的模型里只存一份，参数量按一份算。推理前 `fuse()` 会把 BatchNorm 并进卷积核，每次使用各有一份缩放过的核，所以融合后 `F` 是 10.53 M、`FS` 是 10.40 M（原生 19.87 M）。论文里要写清楚是哪一种。
 
@@ -40,7 +46,8 @@
 - `FS` 按目标大小看：小于 8 px +3.15，8～16 px +1.57，16～64 px 约为 0，64 px 以上 +2.35。
 - 领先随训练变小：第 24～56 轮约 +2.1～+2.3，到 200 轮剩上面的数。
 - 对 val 图像做自助抽样，AP50:95 的提升可靠（`FS` 95% 区间 +0.44～+1.60），AP50 的提升还不确定（−0.45～+0.89）。
-- `R_Loop` 单独用没有提高精度：到第 64 轮为止，相对同机 QG −0.14 / +0.06，相对另一台服务器的 QG 约 −0.6 / −0.2。连用三次省的是参数，精度要靠和解码器、颈部一起用。
+- **骨干尾部**单独用没有再提高精度：到第 72 轮为止，相对同机 QG −0.05 / +0.04，相对另一台服务器的 QG 约 −0.6 / −0.3（到第 64 轮）。它省的是一半参数。
+- **颈部**不配新解码器时没有提升：在 QG 上只加颈部，第 24 轮 −0.08，当时就停了。它要和按尺寸的解码器一起用，所以消融表里要有 `A23` 和 `A13`。
 - 颈部共用核大约损失 0.4 AP50，所以 `F` 和 `FS` 都要训练后再定。
 
 延迟（RTX 5060 Ti，FP16，相对原生 R18）：
@@ -56,15 +63,16 @@
 `JOBS=GPU:实验,...`，每张卡最多 2 个实验。不加 `APPROVE_RUN=1` 只做检查。
 
 ```bash
-JOBS=4:FS_s8,4:F_s8 SMOKE=1 APPROVE_RUN=1 PROJECT=runs/ScaleLoop/smoke bash ScaleLoop_Suite/launch.sh      # 试跑 2 轮
-JOBS=4:FS_s8,4:F_s8,5:FS_s9,5:F_s9 APPROVE_RUN=1 nohup bash ScaleLoop_Suite/launch.sh > scaleloop.out 2>&1 &
+# 三个创新点的消融，种子 8；对照 B_s8、QG_s8 用 BalanceConv_Suite 已经跑完的
+JOBS=4:A1_s8,4:A2_s8,5:A3_s8,5:A13_s8,6:A23_s8,6:FS_s8 SMOKE=1 APPROVE_RUN=1 PROJECT=runs/ScaleLoop/smoke bash ScaleLoop_Suite/launch.sh      # 试跑 2 轮
+JOBS=4:A1_s8,4:A2_s8,5:A3_s8,5:A13_s8,6:A23_s8,6:FS_s8 APPROVE_RUN=1 nohup bash ScaleLoop_Suite/launch.sh > scaleloop.out 2>&1 &
 ```
 
 输出在 `runs/ScaleLoop/round_main/<实验>_native_e200/`，第 150 轮另存 `weights/best_e150.pt`。已有同名目录时会报错，不会覆盖。
 
 ### 中断后续训
 
-用原来的 `JOBS`，加上 `RESUME=1`。从 `last.pt` 接着跑，写回原目录；`last.pt` 损坏时自动改用 `best.pt`；已经跑完的不会动。随机数按种子和轮次重新设定，结果等价，但不会逐位相同。
+用原来的 `JOBS`，最前面加上 `RESUME=1`。从 `last.pt` 接着跑，写回原目录；`last.pt` 损坏时自动改用 `best.pt`；已经跑完的不会动。随机数按种子和轮次重新设定，结果等价，但不会逐位相同。
 
 ```bash
 JOBS=4:FS_s8,4:F_s8 RESUME=1 bash ScaleLoop_Suite/launch.sh                                                 # 只检查停在哪一轮
@@ -74,8 +82,8 @@ JOBS=4:FS_s8,4:F_s8 RESUME=1 APPROVE_RUN=1 nohup bash ScaleLoop_Suite/launch.sh 
 ## 4. 看结果
 
 ```bash
-python ScaleLoop_Suite/tools/compare.py                  # 相对同种子的 QG，每 10 轮的领先，AP50:95 和 AP50
-python ScaleLoop_Suite/tools/compare.py --control B      # 相对原生 R18
+python ScaleLoop_Suite/tools/compare.py --control B      # 相对同种子的原生 R18，每 10 轮的领先，AP50:95 和 AP50；消融表用这个
+python ScaleLoop_Suite/tools/compare.py                  # 相对同种子的 QG
 python ScaleLoop_Suite/tools/compare.py --judge FS_FullSharedNeck --epochs 191 200      # 按规则判定
 ```
 
