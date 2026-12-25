@@ -120,8 +120,8 @@ class RelayTest(unittest.TestCase):
 
     def test_default_queue(self):
         tokens = relay.DEFAULT.split()
-        want = {"B_s12", "QG_s12"} | {f"{a}_s{s}" for a in ("A2", "A3", "FS") for s in (8, 9, 10, 11, 12)}
-        self.assertEqual((len(tokens), set(tokens)), (17, want))
+        want = {"B_s12", "QG_s12"} | {f"{a}_s{s}" for a in ("A1", "A2", "A3", "FS") for s in (8, 9, 10, 11, 12)}
+        self.assertEqual((len(tokens), set(tokens)), (22, want))
         runs = {t: relay.Run(t, relay.ROOT / "runs") for t in tokens}
         self.assertEqual(runs["B_s12"].dir, ROOT / "runs/BalanceConv/round_main/B_Baseline_s12_native_e200")
         self.assertEqual(runs["QG_s12"].dir, ROOT / "runs/BalanceConv/round_main/QG_Balance_DetailGain_s12_native_e200")
@@ -260,9 +260,9 @@ class RelayTest(unittest.TestCase):
         with contextlib.redirect_stdout(self.log):
             waiting = relay.overview(self.relay)
         text = self.log.getvalue()
-        self.assertEqual(len(waiting), 17)
+        self.assertEqual(len(waiting), 22)
         self.assertIn("unknown experiment nonsense", text)
-        self.assertIn("everything finished at about " + relay.clock(time.time() + 3 * 200 * 2.7 * 60)[:8], text)  # three rounds
+        self.assertIn("everything finished at about " + relay.clock(time.time() + 4 * 200 * 2.7 * 60)[:8], text)  # four rounds of six
 
 
 if __name__ == "__main__":

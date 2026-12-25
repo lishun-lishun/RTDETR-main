@@ -4,7 +4,7 @@
   relay.py smoke --gpus 4,5,6     every structure of the queue, two epochs on a few images, through the same relay (a few minutes)
   relay.py start --gpus 4,5,6     go on in the background; logging out does not matter
   relay.py status                 epochs, speed, expected end
-  relay.py add A1_s8 A1_s9        more runs at the end of the queue, also while it is running
+  relay.py add A13_s8 A13_s9      more runs at the end of the queue, also while it is running
   relay.py drop A2_s11 A2_s12     take runs out of the queue; a running one is stopped
   relay.py stop [--runs]          start nothing new; --runs stops the running ones as well
 
@@ -39,10 +39,12 @@ from UAV_Geometry_8Backbones_Suite.train_single_exp import run_lock  # noqa: E40
 
 SUITES = {"BalanceConv": balance, "ScaleLoop": loop}
 EPOCHS = loop.EPOCHS
-# B and QG have seeds 8-11 already; the full model and seed 8 of every part come first, the neck alone last
-DEFAULT = """B_s12 QG_s12 FS_s8 A3_s8 A2_s8 FS_s9
-             FS_s10 A3_s9 FS_s11 A3_s10 FS_s12 A3_s11
-             A3_s12 A2_s9 A2_s10 A2_s11 A2_s12"""
+# Five seeds of the ablation: 1 = backbone (A1), 2 = neck (A2), 3 = decoder (A3), all three (FS). B and QG have seeds 8-11 already.
+# Seed 8 of every part comes first, then one seed of FS, A1 and A3 after the other, the neck alone last.
+DEFAULT = """B_s12 QG_s12 FS_s8 A1_s8 A3_s8 A2_s8
+             FS_s9 A1_s9 A3_s9 FS_s10 A1_s10 A3_s10
+             FS_s11 A1_s11 A3_s11 FS_s12 A1_s12 A3_s12
+             A2_s9 A2_s10 A2_s11 A2_s12"""
 NEED = 7500  # MiB that must be free on a card before a start; a run takes 7100
 TRIES = 3
 QUICK, REST, STUCK = 600, 600, 3600  # seconds
@@ -447,7 +449,7 @@ def edit(relay, add=(), drop=()):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("do", choices=("check", "smoke", "start", "status", "add", "drop", "stop", "serve"), help="serve = start in the foreground")
-    p.add_argument("runs_", nargs="*", metavar="run", help="for add and drop, for example A1_s8")
+    p.add_argument("runs_", nargs="*", metavar="run", help="for add and drop, for example A13_s8")
     p.add_argument("--gpus", default="", help="for example 4,5,6")
     p.add_argument("--per-gpu", type=int, default=2)
     p.add_argument("--data", type=Path, default=ROOT / "dataset/DUT-Anti-UAV.yaml")

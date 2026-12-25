@@ -66,12 +66,12 @@
 python ScaleLoop_Suite/tools/relay.py smoke --gpus 4,5,6       # 清单里每种结构试跑 2 轮，几分钟
 python ScaleLoop_Suite/tools/relay.py start --gpus 4,5,6       # 正式开始，自动转到后台，退出登录不影响
 python ScaleLoop_Suite/tools/relay.py status                   # 各跑到第几轮、每轮几分钟、预计什么时候全部跑完
-python ScaleLoop_Suite/tools/relay.py add A1_s8 A1_s9          # 在末尾加实验，运行中也可以
+python ScaleLoop_Suite/tools/relay.py add A13_s8 A13_s9        # 在末尾加实验，运行中也可以
 python ScaleLoop_Suite/tools/relay.py drop A2_s11 A2_s12       # 从清单里去掉；正在跑的会停下
 python ScaleLoop_Suite/tools/relay.py stop                     # 不再启动新的；加 --runs 连正在跑的一起停
 ```
 
-默认清单是五个种子的消融，共 17 个：`B`、`QG` 只补种子 12（8～11 已有），`A2`、`A3`、`FS` 各跑种子 8～12。完整结构和各部分的种子 8 在前，单独颈部在最后。清单在 `runs/ScaleLoop/relay/queue.txt`，一行一个，随时可以用编辑器调顺序。
+默认清单是五个种子的消融，共 22 个：`B`、`QG` 只补种子 12（8～11 已有），`A1`、`A2`、`A3`、`FS` 各跑种子 8～12。先跑完每个部分的种子 8，再一个种子一个种子地跑 `FS`、`A1`、`A3`，单独颈部 `A2` 的其余种子在最后。清单在 `runs/ScaleLoop/relay/queue.txt`，一行一个，随时可以用编辑器调顺序。这个文件在第一次 `start` 时按默认清单生成，之后以它为准。
 
 - 服务器重启、断电或 `stop` 之后，再执行一次同样的 `start`：跑完的不动，中断的从 `last.pt` 接着跑，没开始的照常排队。
 - 某个实验报错不影响其他实验。它会自动重试，连续三次没有新的轮次才放弃；放弃的在 `status` 里列出，原因在 `relay.log`。一张卡上 10 分钟内就报错的，这张卡先歇 10 分钟，再错就歇 20、40 分钟。卡死的（1 小时没有新轮次）会结束后从断点接着跑。每个训练约占 7.1 GB 显存，卡上空闲不到 7.5 GB 时先等着。
