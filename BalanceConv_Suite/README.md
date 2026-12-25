@@ -42,6 +42,15 @@ JOBS=4:B_s9,4:QG_s9,5:B_s10,5:QG_s10,6:B_s11,6:QG_s11 APPROVE_RUN=1 nohup bash B
 
 输出在 `runs/BalanceConv/round_main/<实验>_native_e200/`，第 150 轮另存 `weights/best_e150.pt`。已有同名目录时会报错，不会覆盖。
 
+### 中断后续训
+
+服务器重启等原因中断时，从 `last.pt` 接着跑，写回原目录；`last.pt` 损坏时自动改用 `best.pt`。随机数按种子和轮次重新设定，结果等价，但不会逐位相同。
+
+```bash
+python BalanceConv_Suite/tools/resume.py                                    # 只检查：每个实验停在哪一轮
+nohup python BalanceConv_Suite/tools/resume.py 4:B_s9,4:QG_s9 > resume.out 2>&1 &      # GPU:实验，每张卡最多 2 个
+```
+
 ## 4. 看结果
 
 ```bash
