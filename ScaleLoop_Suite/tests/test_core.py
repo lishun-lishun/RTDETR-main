@@ -76,7 +76,7 @@ class TailTest(unittest.TestCase):
 
     def test_parameters(self):
         """Shared weights count once."""
-        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("A1_Backbone", 9.79), ("FSW_NarrowTail", 7.99), ("A2_Neck", 17.40), ("A3_Decoder", 20.08), ("A23_NeckDecoder", 17.40), ("A12_BackboneNeck", 7.10), ("A13_BackboneDecoder", 9.79)):
+        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("A1_Backbone", 9.79), ("FNG_FullNoGain", 7.10), ("FSW_NarrowTail", 7.99), ("A2_Neck", 17.40), ("A3_Decoder", 20.08), ("A23_NeckDecoder", 17.40), ("A12_BackboneNeck", 7.10), ("A13_BackboneDecoder", 9.79)):
             self.assertAlmostEqual(count(build(ARMS[name])) / 1e6, want, delta=0.01, msg=name)
 
     def test_speed_factors(self):

@@ -27,6 +27,7 @@ ARMS = {
     "N_DetailNeck": dict(**BACKBONE, **DECODER, neck="detail"),
     "NS_SharedNeck": dict(**BACKBONE, **DECODER, **NECK),
     "FSW_NarrowTail": dict(**BACKBONE, tail="narrow", **DECODER, **NECK),  # control of FS: the same widths, nothing shared in the tail
+    "FNG_FullNoGain": dict(balance="backbone", gain=None, **LOOP, **DECODER, **NECK),  # FS without the detail gain; its partner is G of BalanceConv_Suite
 }
 SEEDS = (8, 9, 10, 11, 12, 13)
 EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in SEEDS}
