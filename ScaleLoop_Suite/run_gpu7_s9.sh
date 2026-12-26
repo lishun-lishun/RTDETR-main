@@ -30,13 +30,13 @@ if [ "$MODE" = status ]; then
 fi
 [ "$MODE" = start ] || [ "$MODE" = smoke ] || { echo "Use: smoke, status or nothing"; exit 1; }
 
-TODO=(); LINES=()
+TODO=(); FOUND=()
 for e in $EXPS; do
   line=$(info "$e"); read -r suite exp state epoch dir <<< "$line"
   case $state in
     running|finished) echo "$e: already $state, epoch $epoch, left alone";;
     empty) echo "$e: $dir has no checkpoint; move that folder away and start again"; exit 1;;
-    *) TODO+=("$e"); LINES+=("$line");;
+    *) TODO+=("$e"); FOUND+=("$line");;
   esac
 done
 [ ${#TODO[@]} -gt 0 ] || exit 0
@@ -46,7 +46,7 @@ free=$(nvidia-smi -i "$GPU" --query-gpu=memory.free --format=csv,noheader,nounit
 export CUDA_VISIBLE_DEVICES=$GPU PYTHONHASHSEED=0 PYTHONUNBUFFERED=1 CUBLAS_WORKSPACE_CONFIG=:4096:8 NVIDIA_TF32_OVERRIDE=0 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4
 mkdir -p "$OUT/gpu7_logs"; PIDS=(); LOGS=()
 for i in "${!TODO[@]}"; do
-  read -r suite exp state epoch dir <<< "${LINES[$i]}"
+  read -r suite exp state epoch dir <<< "${FOUND[$i]}"
   project=$OUT/$suite/round_main; log=$OUT/gpu7_logs/${TODO[$i]}_$(date +%m%d_%H%M%S).log
   cmd=("$PY" -u "${suite}_Suite/tools/train_one.py" --exp "$exp" --project "$project" --data "$DATA" --device "$GPU" --execute "${EXTRA[@]}")
   if [ "$state" = stopped ]; then
