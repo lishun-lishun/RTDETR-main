@@ -28,10 +28,11 @@ ARMS = {
     "NS_SharedNeck": dict(**BACKBONE, **DECODER, **NECK),
     "FSW_NarrowTail": dict(**BACKBONE, tail="narrow", **DECODER, **NECK),  # control of FS: the same widths, nothing shared in the tail
     "FNG_FullNoGain": dict(balance="backbone", gain=None, **LOOP, **DECODER, **NECK),  # FS without the detail gain; its partner is G of BalanceConv_Suite
+    "A1NG_BackboneNoGain": dict(balance="backbone", gain=None, **LOOP),  # A1 without the detail gain: innovation 1 alone when FNG is the full model
     "FNGD_FullDeeper": dict(balance="backbone", gain=None, depth=(3, 3, 3), **LOOP, **DECODER, **NECK),  # FNG with one more pass per stage through the same kernels; control FNG
     "A1NGD_BackboneDeeper": dict(balance="backbone", gain=None, depth=(3, 3, 3), **LOOP),  # the backbone of FNGD alone: innovation 1 when FNGD is the full model
 }
-SEEDS = (8, 9, 10, 11, 12, 13)
+SEEDS = (6, 7, 8, 9, 10, 11, 12, 13)
 EXPERIMENTS = {f"{a}_s{s}": dict(arm=a, cfg=c, seed=s) for a, c in ARMS.items() for s in SEEDS}
 
 

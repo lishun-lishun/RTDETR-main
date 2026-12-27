@@ -118,18 +118,75 @@ class RelayTest(unittest.TestCase):
             self.assertLess(time.time(), end)
             time.sleep(0.05)
 
+    def test_own_number_per_card(self):
+        slots = {"4": 1, "5": 2, "6": 2}
+        self.relay.write_queue([f"{a}_s{s}" for s in (8, 9) for a in ("B", "A1", "A2", "A3", "FS")])
+        with contextlib.redirect_stdout(self.log):
+            serve(self.out, slots)
+        on, most = {}, {}
+        for _, what, name, gpu, _ in sorted(self.events()):
+            on.setdefault(gpu, set())
+            on[gpu].add(name) if what == "+" else on[gpu].remove(name)
+            most[gpu] = max(most.get(gpu, 0), len(on[gpu]))
+        self.assertEqual(most, slots)
+        self.assertEqual(sum(e[1] == "-" for e in self.events()), 10)
+        state = relay.read(self.relay.folder / "state.json")
+        self.assertEqual(relay.show(relay.slots_of(state)), "4:1,5:2,6:2")
+        self.assertEqual(relay.show(relay.slots_of(dict(gpus=["4", "5"], per_gpu=2))), "4:2,5:2")
+
     def test_default_queue(self):
         tokens = relay.DEFAULT.split()
         want = {"B_s12", "QG_s12"} | {f"{a}_s{s}" for a in ("A1", "A2", "A3", "FS") for s in (8, 9, 10, 11, 12)}
         self.assertEqual((len(tokens), set(tokens)), (22, want))
-        runs = {t: relay.Run(t, relay.ROOT / "runs") for t in tokens}
-        self.assertEqual(runs["B_s12"].dir, ROOT / "runs/BalanceConv/round_main/B_Baseline_s12_native_e200")
-        self.assertEqual(runs["QG_s12"].dir, ROOT / "runs/BalanceConv/round_main/QG_Balance_DetailGain_s12_native_e200")
-        self.assertEqual(runs["FS_s8"].dir, ROOT / "runs/ScaleLoop/round_main/FS_FullSharedNeck_s8_native_e200")
+        runs = {t: relay.Run(t, self.out) for t in tokens}
+        self.assertEqual(runs["QG_s12"].dir, self.out / "BalanceConv/round_main/QG_Balance_DetailGain_s12_native_e200")
+        self.assertEqual(runs["FS_s8"].dir, self.out / "ScaleLoop/round_main/FS_FullSharedNeck_s8_native_e200")
+
+    def test_folder_of_the_baseline(self):
+        """A new B goes to ScaleLoop, one that is there already stays where it is."""
+        name = "B_Baseline_s12_native_e200"
+        self.assertEqual(relay.Run("B_s12", self.out).dir, self.out / "ScaleLoop/round_main" / name)
+        (self.out / "BalanceConv/round_main" / name).mkdir(parents=True)
+        r = relay.Run("B_s12", self.out)
+        self.assertEqual((r.suite, r.dir, r.project), ("BalanceConv", self.out / "BalanceConv/round_main" / name, self.out / "BalanceConv/round_main"))
+        self.assertEqual(relay.Run("B_s6", self.out).suite, "ScaleLoop")
+
+    def test_places(self):
+        self.assertEqual(relay.places("4,5:1", 2), {"4": 2, "5": 1})
+        for bad in ("", "4,4", "4:0", "a", "4:x"):
+            self.assertEqual(relay.places(bad), {})
+
+    def test_ablation_queue(self):
+        """25 runs; the finished ones are not trained again, an older queue is kept, runs that were added stay."""
+        from ScaleLoop_Suite.tools import ablation
+
+        self.assertEqual((len(ablation.TOKENS), len(set(ablation.TOKENS))), (25, 25))
+        there = ["B_s8", "B_s9", "B_s10", "A2_s8", "A3_s8", "A3_s9", "A3_s10", "FNG_s9"]
+        for t in there:
+            d = relay.Run(t, self.out).dir
+            d = self.out / "BalanceConv/round_main" / d.name if t[0] == "B" else d
+            d.mkdir(parents=True)
+            (d / "recipe_check.json").write_text('{"completed": true}')
+        self.relay.write_queue(["FS_s12", "QG_s12"])
+        with contextlib.redirect_stdout(self.log):
+            ablation.prepare(self.relay)
+            self.assertEqual([r.token for r in self.relay.queue()], ablation.TOKENS)
+            relay.edit(self.relay, add=["FS_s8"])
+            ablation.prepare(self.relay)
+            self.assertEqual([r.token for r in self.relay.queue()], ablation.TOKENS + ["FS_s8"])
+            relay.edit(self.relay, drop=["FS_s8"])
+            serve(self.out)
+            ablation.table(self.out)
+        self.assertEqual(len(list(self.relay.folder.glob("queue_before_*.txt"))), 1)
+        self.check_places()
+        done = sorted(self.token(e[2]) for e in self.events() if e[1] == "-")
+        self.assertEqual(done, sorted(set(ablation.TOKENS) - set(there)))
+        self.assertTrue(all((self.out / "ScaleLoop/round_main" / e[2]).is_dir() for e in self.events()))
+        self.assertIn("25 of 25 finished", self.log.getvalue())
 
     def test_commands(self):
         r = relay.Relay(self.out, ["4"], 2, Path("d.yaml"))
-        for token, resume, words in (("B_s12", False, ("BalanceConv_Suite", "train_one.py", "B_Baseline_s12", "--execute")),
+        for token, resume, words in (("B_s12", False, ("ScaleLoop_Suite", "train_one.py", "B_Baseline_s12", "--execute")),
                                      ("QG_s12", True, ("resume.py", "--one", "QG_Balance_DetailGain_s12")),
                                      ("FS_s8", False, ("ScaleLoop_Suite", "train_one.py", "--execute")),
                                      ("FS_s8", True, ("ScaleLoop_Suite", "train_one.py", "--resume", "--execute"))):

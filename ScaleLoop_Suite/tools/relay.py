@@ -12,8 +12,11 @@ Finished runs are left alone and interrupted ones go on after their last checkpo
 A run that fails is tried again; it is given up after three failures in a row without a new epoch, and the others go on. A card on which a
 run has failed within ten minutes rests for 10 minutes, then 20, 40, ... A run without a new epoch for an hour is taken for stuck: it is
 ended and goes on from its checkpoint. Do not kill a run by hand, the relay would go on with it: use drop.
+--gpus 0:1,1:2,2:2 gives every card its own number of runs. --out runs/TIB-Net keeps another dataset (--data) apart, with a queue of its own;
+give the same --out to status, add, drop and stop.
 The queue is runs/ScaleLoop/relay/queue.txt, one run per line. It is read before every start, so lines can also be moved with an editor.
-B, G and QG are trained by BalanceConv_Suite, next to their other seeds, everything else by ScaleLoop_Suite.
+G and QG are trained by BalanceConv_Suite, everything else by ScaleLoop_Suite. B is the same experiment in both: one that is there already stays
+where it is, a new one goes to ScaleLoop/round_main.
 """
 
 import argparse
@@ -98,23 +101,41 @@ def clock(t):
     return time.strftime("%m-%d %H:%M", time.localtime(t))
 
 
+def show(slots):
+    return ",".join(f"{g}:{n}" for g, n in slots.items())
+
+
+def slots_of(state):
+    """From state.json; one of an older relay has a single number for all cards."""
+    return state.get("slots") or dict.fromkeys(state.get("gpus", ()), state.get("per_gpu", 2))
+
+
+def places(text, per_gpu=2):
+    """{GPU: number of runs} from 4,5,6 or 0:1,1:2; {} if the list is wrong."""
+    pairs = [(g, n if colon else str(per_gpu)) for g, colon, n in (x.partition(":") for x in text.split(",") if x)]
+    if any(not g.isdecimal() or not n.isdecimal() or int(n) < 1 for g, n in pairs) or len({g for g, _ in pairs}) < len(pairs):
+        return {}
+    return {g: int(n) for g, n in pairs}
+
+
 class Run:
     """One experiment and its folder."""
 
     def __init__(self, token, out, smoke=False):
+        found = []
         for name, suite in SUITES.items():
             try:
-                self.exp, self.suite = suite.resolve(token), name
-                break
+                exp = suite.resolve(token)
             except KeyError:
-                pass
-        else:
+                continue
+            project, run = out / name / "round_main", suite.run_name(exp, smoke)
+            found.append((name, exp, project, run, project / ("_smoke" if smoke else "") / run))
+        if not found:
             raise KeyError(f"Unknown experiment {token}")
+        new = found[-1 if found[0][1].startswith("B_") else 0]
+        self.suite, self.exp, self.project, self.name, self.dir = next((f for f in found if f[-1].is_dir()), new)
         self.arm, seed = self.exp.rsplit("_s", 1)
         self.token = f"{self.arm.split('_', 1)[0]}_s{seed}"
-        self.project = out / self.suite / "round_main"
-        self.name = suite.run_name(self.exp, smoke)
-        self.dir = self.project / ("_smoke" if smoke else "") / self.name
 
     def epoch(self):
         try:
@@ -140,7 +161,8 @@ class Run:
 class Relay:
     def __init__(self, out, gpus=(), per_gpu=2, data=None, smoke=False, poll=15, stagger=20):
         self.out, self.folder = out, out / "ScaleLoop/relay"
-        self.gpus, self.per_gpu, self.data, self.smoke, self.poll, self.stagger = list(gpus), per_gpu, data, smoke, poll, stagger
+        self.gpus, self.data, self.smoke, self.poll, self.stagger = list(gpus), data, smoke, poll, stagger
+        self.slots = {g: per_gpu.get(g, 2) if isinstance(per_gpu, dict) else per_gpu for g in self.gpus}  # GPU -> number of runs
         self.jobs, self.procs = {}, {}  # runs started here: name -> dict(token, exp, gpu, pid, log, began, epoch), name -> process
         self.over, self.failed, self.tries = set(), set(), {}
         self.rest, self.wait = {}, {}  # GPU -> no start before this time, GPU -> length of its last rest
@@ -183,7 +205,7 @@ class Relay:
 
     def save(self):
         new = self.folder / "state.new"
-        new.write_text(json.dumps(dict(pid=os.getpid(), since=self.since, gpus=self.gpus, per_gpu=self.per_gpu, jobs=self.jobs, failed=sorted(self.failed),
+        new.write_text(json.dumps(dict(pid=os.getpid(), since=self.since, gpus=self.gpus, slots=self.slots, jobs=self.jobs, failed=sorted(self.failed),
                                        rest=self.rest), indent=1), encoding="utf-8")
         new.replace(self.folder / "state.json")
 
@@ -206,7 +228,7 @@ class Relay:
     def place(self, others):
         """The emptiest card that can take one more run, or None."""
         use = {g: sum(x == g for x in [*(j["gpu"] for j in self.jobs.values()), *others.values()]) for g in self.gpus}
-        places = [g for g in self.gpus if use[g] < self.per_gpu and time.time() >= self.rest.get(g, 0)]
+        places = [g for g in self.gpus if use[g] < self.slots[g] and time.time() >= self.rest.get(g, 0)]
         found, good = cards() if places else {}, []
         for g in places:
             free = found[g][1] if g in found else NEED
@@ -299,7 +321,7 @@ class Relay:
                 self.write_queue(DEFAULT.split())
             self.adopt(read(self.folder / "state.json"))
             self.save()
-            self.say(f"[RELAY] {len(self.queue())} runs in the queue, GPUs {','.join(self.gpus)}, {self.per_gpu} per card"
+            self.say(f"[RELAY] {len(self.queue())} runs in the queue, GPUs {show(self.slots)}"
                      + (f"; still running: {' '.join(j['token'] for j in self.jobs.values())}" if self.jobs else ""))
             while True:
                 try:
@@ -322,7 +344,7 @@ def overview(relay, minutes=MINUTES):
     relay.adopt(state)
     others, runs = relay.others(), relay.queue()
     names = {r.name: r for r in runs}
-    places = len(relay.gpus or state.get("gpus", ())) * relay.per_gpu
+    places = sum((relay.slots or slots_of(state)).values())
     busy, speeds, lines = {}, [], []
     for name, job in sorted(relay.jobs.items(), key=lambda x: x[1]["gpu"]):
         run = Run(job["token"], relay.out)
@@ -379,7 +401,7 @@ def background(relay):
     log = relay.folder / "relay.log"
     with log.open("ab") as f:
         size = f.tell()
-        cmd = [sys.executable, "-u", __file__, "serve", "--gpus", ",".join(relay.gpus), "--per-gpu", str(relay.per_gpu), "--data", str(relay.data)]
+        cmd = [sys.executable, "-u", __file__, "serve", "--gpus", show(relay.slots), "--data", str(relay.data), "--out", str(relay.out)]
         p = subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
     time.sleep(6)
     print(log.read_bytes()[size:].decode("utf-8", "replace").rstrip())
@@ -450,19 +472,20 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("do", choices=("check", "smoke", "start", "status", "add", "drop", "stop", "serve"), help="serve = start in the foreground")
     p.add_argument("runs_", nargs="*", metavar="run", help="for add and drop, for example A13_s8")
-    p.add_argument("--gpus", default="", help="for example 4,5,6")
-    p.add_argument("--per-gpu", type=int, default=2)
+    p.add_argument("--gpus", default="", help="for example 4,5,6, or 0:1,1:2 = one run on card 0 and two on card 1")
+    p.add_argument("--per-gpu", type=int, default=2, help="for the cards without a number of their own")
+    p.add_argument("--out", type=Path, default=ROOT / "runs", help="folder of the results, for a second dataset")
     p.add_argument("--data", type=Path, default=ROOT / "dataset/DUT-Anti-UAV.yaml")
     p.add_argument("--runs", action="store_true", help="for stop: the running ones as well")
     a = p.parse_args()
-    gpus = [g for g in a.gpus.split(",") if g]
-    if any(not g.isdecimal() for g in gpus) or len(set(gpus)) < len(gpus) or a.per_gpu < 1:
-        p.error("--gpus is a list such as 4,5,6")
-    if a.do in ("check", "smoke", "start", "serve") and not gpus:
+    slots = places(a.gpus, a.per_gpu)
+    if a.gpus and not slots:
+        p.error("--gpus is a list such as 4,5,6 or 0:1,1:2")
+    if a.do in ("check", "smoke", "start", "serve") and not slots:
         p.error("--gpus is missing, for example --gpus 4,5,6")
     if bool(a.runs_) != (a.do in ("add", "drop")):
         p.error("add and drop need runs, the other commands take none")
-    relay = Relay(ROOT / "runs", gpus, a.per_gpu, a.data.resolve())
+    relay = Relay(a.out.resolve(), list(slots), slots, a.data.resolve())
     if a.do == "start" and locked(relay.folder, "relay"):
         raise SystemExit("The relay is already running, see `status`")
     if a.do in ("check", "smoke", "start"):
@@ -475,8 +498,7 @@ def main():
         relay.serve()
     elif a.do == "status":
         state = read(relay.folder / "state.json")
-        relay.per_gpu = state.get("per_gpu", relay.per_gpu)
-        print(f"relay running since {clock(state['since'])}, PID {state['pid']}, GPUs {','.join(state['gpus'])}, {relay.per_gpu} per card"
+        print(f"relay running since {clock(state['since'])}, PID {state['pid']}, GPUs {show(slots_of(state))}"
               if locked(relay.folder, "relay") else "relay NOT running")
         overview(relay)
     elif a.do == "stop":

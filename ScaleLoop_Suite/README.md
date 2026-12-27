@@ -29,12 +29,15 @@
 | `NS_SharedNeck` | QG | 细节 + 共用核 | 按尺寸 | 17.40 M | 同上 |
 | `FSW_NarrowTail` | QG + 同样变窄，但不共用 | 细节 + 共用核 | 按尺寸 | 7.99 M | `FS` 的消融：收益来自共用还是来自变窄 |
 | `FNG_FullNoGain` | QG 去掉细节增益 + 循环 | 细节 + 共用核 | 按尺寸 | 7.10 M | `FS` 的消融：细节增益贡献多少；与 `G`（原生 R18 + 细节增益，BalanceConv_Suite）配对 |
+| `A1NG_BackboneNoGain` | QG 去掉细节增益 + 循环 | 原生 | 原生 | 9.79 M | `A1` 去掉细节增益；完整结构用 `FNG` 时，它是“只加骨干” |
 | `FNGD_FullDeeper` | QG 去掉细节增益 + 循环，每级 3 个残差块 | 细节 + 共用核 | 按尺寸 | 7.10 M | `FNG` 的循环骨干每级多走一遍第二个残差块的卷积核，只多了 BatchNorm；对照是 `FNG`。还没有训练结果 |
 | `A1NGD_BackboneDeeper` | 同 `FNGD` | 原生 | 原生 | 9.79 M | `FNGD` 的骨干单独放在原生 R18 上；完整结构用 `FNGD` 时，它是“只加骨干”。还没有训练结果 |
 
 `A1NGD_s9` 和 `FNGD_s9` 在 DUT 上用 4、5 卡，每张卡跑一个：`bash ScaleLoop_Suite/run_deeper_s9.sh`（先加 `smoke` 试跑，加 `status` 看进度）。
 
-种子可选 8～13。
+DUT 上的消融表（`B`、`A1NG`、`A2`、`A3`、`FNG`，种子 6～10，都不带细节增益）：`python ScaleLoop_Suite/tools/ablation.py start --gpus 4,5,6,7`，只跑缺的，跑完的不动，中断的接着跑；先用 `smoke` 试跑，用 `status` 看进度。
+
+种子可选 6～13。
 
 共用的核在训练好的模型里只存一份，参数量按一份算。推理前 `fuse()` 会把 BatchNorm 并进卷积核，每次使用各有一份缩放过的核，所以融合后 `F` 是 10.53 M、`FS` 是 10.40 M、`FNGD` 是 11.29 M（原生 19.87 M）。论文里要写清楚是哪一种。
 

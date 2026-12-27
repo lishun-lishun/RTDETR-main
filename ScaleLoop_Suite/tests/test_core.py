@@ -78,8 +78,17 @@ class TailTest(unittest.TestCase):
 
     def test_parameters(self):
         """Shared weights count once."""
-        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("A1_Backbone", 9.79), ("FNG_FullNoGain", 7.10), ("FNGD_FullDeeper", 7.10), ("A1NGD_BackboneDeeper", 9.79), ("FSW_NarrowTail", 7.99), ("A2_Neck", 17.40), ("A3_Decoder", 20.08), ("A23_NeckDecoder", 17.40), ("A12_BackboneNeck", 7.10), ("A13_BackboneDecoder", 9.79)):
+        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("A1_Backbone", 9.79), ("FNG_FullNoGain", 7.10), ("A1NG_BackboneNoGain", 9.79), ("FNGD_FullDeeper", 7.10), ("A1NGD_BackboneDeeper", 9.79), ("FSW_NarrowTail", 7.99), ("A2_Neck", 17.40), ("A3_Decoder", 20.08), ("A23_NeckDecoder", 17.40), ("A12_BackboneNeck", 7.10), ("A13_BackboneDecoder", 9.79)):
             self.assertAlmostEqual(count(build(ARMS[name])) / 1e6, want, delta=0.01, msg=name)
+
+    def test_arms_without_gain(self):
+        """FNG and A1NG are FS and A1 with the same start and the same inference; only the training-time gain is missing."""
+        for name, partner in (("FNG_FullNoGain", "FS_FullSharedNeck"), ("A1NG_BackboneNoGain", "A1_Backbone")):
+            self.assertEqual(dict(ARMS[name], gain=None), dict(ARMS[partner], gain=None), name)
+            self.assertIsNone(ARMS[name]["gain"], name)
+            a, b = build(ARMS[name]), build(ARMS[partner])
+            p, q = list(a.parameters()), list(b.parameters())
+            self.assertTrue(len(p) == len(q) and all(torch.equal(x, y) for x, y in zip(p, q)), name)
 
     def test_deeper(self):
         """FNGD and A1NGD start from the weights of the same model with two blocks; they add BatchNorms, and a further block is the second one applied again."""
