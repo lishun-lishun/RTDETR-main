@@ -58,7 +58,9 @@ def ties(m):
     """The kernel of S3 that S4 and S5 use as well: how many different tensors are there?"""
     blocks = [m.model[i].blocks for i in core.STAGES]
     key = "latent" if type(blocks[0][0].branch2b.conv) is BalancedConv2d else "weight"
-    return [len({id(getattr(b.get_submodule(n).conv, key)) for b in blocks}) for n, _ in SHARED]
+    out = [len({id(getattr(b.get_submodule(n).conv, key)) for b in blocks}) for n, _ in SHARED]
+    more = [c for b in blocks for x in list(b)[2:] for c in (x.branch2a.conv, x.branch2b.conv)]  # further blocks: no kernels of their own
+    return out + [len({id(getattr(c, key)) for c in more} - {id(getattr(blocks[0][1].get_submodule(n).conv, key)) for n in ("branch2a", "branch2b")})] * bool(more)
 
 
 class TailTest(unittest.TestCase):
@@ -68,7 +70,7 @@ class TailTest(unittest.TestCase):
             tail = dict(core.DEFAULTS, **cfg)["tail"]
             widths = [m.model[i].blocks[-1].branch2b.conv.out_channels for i in core.STAGES]
             self.assertEqual(widths, [128] * 3 if tail else [128, 256, 512], name)
-            self.assertEqual(ties(m), [1] * 3 if tail == "recurrent" else [3] * 3, name)
+            self.assertEqual(ties(m), ([1] * 3 if tail == "recurrent" else [3] * 3) + [0] * ("depth" in cfg), name)
             entries = {id(p) for i in core.STAGES for x in (m.model[i].blocks[0].branch2a.conv, m.model[i].blocks[0].short.conv.conv) for p in x.parameters()}
             self.assertEqual(len(entries), 6, name)  # every stage keeps its own entry
             norms = [x for i in core.STAGES for x in m.model[i].modules() if isinstance(x, nn.BatchNorm2d)]
@@ -76,8 +78,43 @@ class TailTest(unittest.TestCase):
 
     def test_parameters(self):
         """Shared weights count once."""
-        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("A1_Backbone", 9.79), ("FNG_FullNoGain", 7.10), ("FSW_NarrowTail", 7.99), ("A2_Neck", 17.40), ("A3_Decoder", 20.08), ("A23_NeckDecoder", 17.40), ("A12_BackboneNeck", 7.10), ("A13_BackboneDecoder", 9.79)):
+        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("A1_Backbone", 9.79), ("FNG_FullNoGain", 7.10), ("FNGD_FullDeeper", 7.10), ("A1NGD_BackboneDeeper", 9.79), ("FSW_NarrowTail", 7.99), ("A2_Neck", 17.40), ("A3_Decoder", 20.08), ("A23_NeckDecoder", 17.40), ("A12_BackboneNeck", 7.10), ("A13_BackboneDecoder", 9.79)):
             self.assertAlmostEqual(count(build(ARMS[name])) / 1e6, want, delta=0.01, msg=name)
+
+    def test_deeper(self):
+        """FNGD and A1NGD start from the weights of the same model with two blocks; they add BatchNorms, and a further block is the second one applied again."""
+        for name in ("FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
+            a, b = build(ARMS[name]), build(dict(ARMS[name], depth=None))
+            pa, pb = dict(a.named_parameters()), dict(b.named_parameters())
+            self.assertTrue(all(torch.equal(v, pa[k]) for k, v in pb.items()), name)
+            self.assertEqual(sorted(set(pa) - set(pb)), sorted(f"model.{i}.blocks.2.branch2{x}.norm.{w}" for i in core.STAGES for x in "ab" for w in ("weight", "bias")))
+            self.assertEqual(count(a) - count(b), 3 * 2 * 2 * core.WIDTH)
+            a.eval()
+            x = torch.rand(1, core.WIDTH, 20, 20)
+            for i in core.STAGES:
+                blocks = a.model[i].blocks
+                self.assertEqual([len(blocks), len(b.model[i].blocks)], [3, 2])
+                with torch.no_grad():
+                    self.assertTrue(torch.equal(blocks[2](blocks[1](x)), blocks[1](blocks[1](x))))
+                for y, z in ((blocks[1].branch2a, blocks[2].branch2a), (blocks[1].branch2b, blocks[2].branch2b)):
+                    self.assertEqual((y.norm.eps, y.norm.momentum, y.conv.scale), (z.norm.eps, z.norm.momentum, z.conv.scale))
+        self.assertEqual(ARMS["FNGD_FullDeeper"], dict(ARMS["FNG_FullNoGain"], depth=(3, 3, 3)))
+        self.assertEqual(ARMS["A1NGD_BackboneDeeper"], {k: ARMS["FNGD_FullDeeper"][k] for k in ("balance", "gain", "depth", "tail")})
+        m = build(dict(tail="recurrent", depth=(2, 3, 4)))
+        self.assertEqual([len(m.model[i].blocks) for i in core.STAGES], [2, 3, 4])
+
+    def test_old_settings_unchanged(self):
+        """Checkpoints of the other arms compare their settings on resume: no new key may appear there."""
+        for name, cfg in ARMS.items():
+            if cfg:
+                self.assertEqual(set(core.settings(cfg)) - {"depth"}, {"balance", "gain", "neck", "decoder", "tail"}, name)
+                self.assertEqual("depth" in core.settings(cfg), name in ("FNGD_FullDeeper", "A1NGD_BackboneDeeper"), name)
+        import json
+
+        for name in ("FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
+            cfg = core.settings(ARMS[name])
+            self.assertEqual(json.loads(json.dumps(cfg)), cfg)
+            self.assertEqual(core.settings(cfg), cfg)
 
     def test_speed_factors(self):
         """The new stages use the reference of the native R18 (fan-in of its S5), not the one of the narrow model."""
@@ -185,7 +222,8 @@ class ModelTest(unittest.TestCase):
                 self.assertLess((a[..., 4].amax(1) - r(x)[0][..., 4].amax(1)).abs().max().item(), 1e-3, name)
 
     def test_bad_settings(self):
-        for cfg in ({}, dict(tail="wide"), dict(neck="shared+detail"), dict(unknown=1)):
+        for cfg in ({}, dict(tail="wide"), dict(neck="shared+detail"), dict(unknown=1), dict(tail="recurrent", depth=(3, 3)), dict(tail="recurrent", depth=(1, 2, 2)),
+                    dict(tail="recurrent", depth=(3.0, 3, 3)), dict(tail="narrow", depth=(3, 3, 3)), dict(balance="backbone", depth=(3, 3, 3))):
             with self.assertRaises(ValueError):
                 core.attach(native(), cfg)
         with self.assertRaises(TypeError):
@@ -194,7 +232,7 @@ class ModelTest(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("SCALELOOP_CUDA") == "1", "needs a free GPU")
     def test_cuda_precision(self):
         x = torch.rand(2, 3, SIZE, SIZE).cuda()
-        for name in ("FS_FullSharedNeck", "F_Full", "A1_Backbone"):
+        for name in ("FS_FullSharedNeck", "F_Full", "A1_Backbone", "FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
             m = build(ARMS[name]).cuda().train()
             m.loss(batch(device="cuda"))[0].backward()
             m.eval()
