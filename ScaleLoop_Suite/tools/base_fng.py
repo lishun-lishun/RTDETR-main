@@ -6,7 +6,8 @@
   python ScaleLoop_Suite/tools/base_fng.py stop  --data Det-Fly --gpu 6     stop both; `start` goes on after the last checkpoints
   python ScaleLoop_Suite/tools/remaining.py                                 remaining time of everything that is training
 
-  --data    DUT, Det-Fly, TIB-Net (looked for next to this folder), a dataset folder with images/ and labels/, or a data.yaml
+  --data    DUT, Det-Fly, TIB-Net (looked for next to this folder), a dataset folder, or a data.yaml. The images may be in images/train,
+            train/images or train, the labels are YOLO txt files in labels/train, train/labels or train
   --seeds   6 by default; 6,7,8 trains one pair after the other
   --gpu     6 = both on card 6; 1:1,2:1 = one run on each of two cards
 
@@ -17,6 +18,7 @@ The runs are started by relay.py with a queue of its own for these cards, so a r
 
 import argparse
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -29,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from ScaleLoop_Suite.tools import relay as rl  # noqa: E402
 from ScaleLoop_Suite.tools.remaining import report  # noqa: E402
+from UAV_Geometry_8Backbones_Suite.runtime import SMOKE_SAMPLES  # noqa: E402
 
 ARMS = {"B": "原生 R18", "FNG": "完整版（无增益）"}
 SPLIT = {"DUT": (5200, 2600, 2200), "Det-Fly": (8360, 929, 3981), "TIB-Net": (2138, 712, 712)}  # images in train, val, test of the runs so far
@@ -49,6 +52,34 @@ def places(name):
                 yield from (d, *sorted(x for x in d.iterdir() if x.is_dir()))
 
 
+def split(folder, part):
+    """Where the images of a part are below a dataset folder, None if there are none."""
+    for sub in (f"images/{part}", f"{part}/images", part):
+        if (folder / sub).is_dir() and any(f.suffix.lower() in IMAGES for f in (folder / sub).iterdir()):
+            return sub
+    return None
+
+
+def label(image):
+    """The label file the trainer reads for an image: the last folder called images becomes labels."""
+    parts = list(image.with_suffix(".txt").parts)
+    if "images" in parts[:-1]:
+        parts[len(parts) - 2 - parts[-2::-1].index("images")] = "labels"
+    return Path(*parts)
+
+
+def wrong(file):
+    """What is wrong with a label file, None if nothing is."""
+    try:
+        for line in file.read_text(encoding="utf-8", errors="replace").splitlines():
+            v = [float(x) for x in line.split()]
+            if v and (len(v) != 5 or v[0] != 0 or min(v) < 0 or max(v) > 1):
+                return f"{file}: {line}"
+    except ValueError:
+        return f"{file}: {line}"
+    return None
+
+
 def dataset(name):
     """(name, folder of the results, data.yaml)"""
     if name in ("DUT", "DUT-Anti-UAV"):
@@ -58,15 +89,16 @@ def dataset(name):
         if not file.is_file():
             raise SystemExit(f"没有这个文件：{file}")
         return file.stem, ROOT / "runs" / file.stem, file.resolve()
-    folder = next((d.resolve() for d in places(name) if (d / "images/train").is_dir() and (d / "labels/train").is_dir()), None)
+    folder = next((d.resolve() for d in places(name) if d.is_dir() and split(d, "train")), None)
     if folder is None:
-        raise SystemExit(f"找不到数据集 {name}。请放到 {ROOT.parent / name}（里面是 images 和 labels 两个文件夹），或者用 --data 写出它的完整路径")
+        raise SystemExit(f"在 {name} 里找不到训练图片（找过 images/train、train/images 和 train）。请用 --data 写出数据集的完整路径，"
+                         f"或者把它放到 {ROOT.parent / Path(name).name}")
     short = next((k for k in SPLIT if key(k) == key(Path(name).name)), Path(name).name)
     out = ROOT / "runs" / short
-    filled = [k for k in ("val", "test") if (folder / "images" / k).is_dir() and any((folder / "images" / k).iterdir())]
+    filled = [x for x in (split(folder, "val"), split(folder, "test")) if x]
     if not filled:
-        raise SystemExit(f"{folder} 里没有验证集 images/val")
-    cfg = dict(path=folder.as_posix(), train="images/train", val=f"images/{filled[0]}", test=f"images/{filled[-1]}", nc=1, names={0: "UAV"})  # TIB-Net has no val
+        raise SystemExit(f"{folder} 里没有验证集 val")
+    cfg = dict(path=folder.as_posix(), train=split(folder, "train"), val=filled[0], test=filled[-1], nc=1, names={0: "UAV"})  # TIB-Net has no val
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{short}.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
     return short, out, out / f"{short}.yaml"
@@ -82,11 +114,16 @@ def check(relay, name, tokens):
     count = []
     for part in ("train", "val", "test"):
         folder = Path(data.get(part, ""))
-        files = {f.stem for f in folder.iterdir() if f.suffix.lower() in IMAGES} if part in data and folder.is_dir() else set()
-        labels = folder.parent.parent / "labels" / folder.name
-        missing = len(files - {f.stem for f in labels.glob("*.txt")}) if files else 0
+        files = sorted(f for f in folder.iterdir() if f.suffix.lower() in IMAGES) if part in data and folder.is_dir() else []
+        there = {f.name for f in label(files[0]).parent.glob("*.txt")} if files else set()
+        found = [label(f) for f in files if label(f).name in there]
         count.append(len(files))
-        print(f"{name} {part}: {len(files)} 张图" + (f"，其中 {missing} 张没有标注文件" if missing else "") + (f"  {folder}" if files else ""))
+        print(f"{name} {part}: {len(files)} 张图，{len(found)} 个标注" + (f"  {folder}" if files else ""))
+        if files and not found:
+            raise SystemExit(f"{label(files[0]).parent} 里没有 YOLO 格式的 txt 标注，不能训练")
+        bad = [w for w in map(wrong, found) if w]
+        if bad:
+            raise SystemExit(f"{len(bad)} 个标注文件不对（每行应为：0 中心x 中心y 宽 高，都在 0 到 1 之间），例如 {bad[0]}")
     if not count[0] or not count[1]:
         raise SystemExit("训练集或验证集是空的")
     if name in SPLIT and tuple(count) != SPLIT[name]:
@@ -104,6 +141,22 @@ def check(relay, name, tokens):
         print(f"{t} {ARMS[t.split('_')[0]]}：" + {"finished": "已经跑完，不会重跑", "running": f"正在训练，已完成 {r.epoch()} 轮", "new": "还没跑",
                                                  "stopped": f"中断在第 {r.epoch()} 轮，会接着跑", "empty": "启动后没有跑完一轮，会从头开始"}[state])
     return todo
+
+
+def small(relay):
+    """A few images in the layout images/train, labels/train: the smoke test of the trainer reads no other one."""
+    data, top = rl.dataset_config(relay.data.stem, relay.data), relay.folder / "smoke_data"
+    shutil.rmtree(top, ignore_errors=True)
+    for part, count in SMOKE_SAMPLES.items():
+        for kind in ("images", "labels"):
+            (top / kind / part).mkdir(parents=True)
+        files = (f for f in sorted(Path(data[part]).iterdir()) if f.suffix.lower() in IMAGES and label(f).is_file() and label(f).stat().st_size)
+        for f, _ in zip(files, range(count)):
+            shutil.copyfile(f, top / "images" / part / f.name)
+            shutil.copyfile(label(f), top / "labels" / part / label(f).name)
+    file = top / "data.yaml"
+    file.write_text(yaml.safe_dump(dict(path=top.as_posix(), train="images/train", val="images/val", nc=1, names={0: "UAV"})), encoding="utf-8")
+    return file
 
 
 def start(relay, tokens, todo, again):
@@ -193,7 +246,9 @@ def main():
     todo = check(relay, name, tokens)
     if a.do == "smoke":
         relay.write_queue(tokens)
+        relay.data = small(relay)
         rl.smoke(relay)
+        shutil.rmtree(relay.folder / "smoke_data")
     elif a.do == "start":
         start(relay, tokens, todo, ["--data", a.data if name == "DUT" else str(relay.data), "--gpu", a.gpu, "--seeds", a.seeds])
 

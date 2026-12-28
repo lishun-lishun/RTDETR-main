@@ -90,11 +90,12 @@ class DatasetTest(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def make(self, folder, parts):
+    def make(self, folder, parts, layout="{kind}/{part}"):
         for part in parts:
             for kind, end in (("images", "jpg"), ("labels", "txt")):
-                (folder / kind / part).mkdir(parents=True)
-                (folder / kind / part / f"1.{end}").touch()
+                d = folder / layout.format(kind=kind, part=part)
+                d.mkdir(parents=True, exist_ok=True)
+                (d / f"1.{end}").write_text("0 0.5 0.5 0.1 0.1\n")
 
     def test_names_and_folders(self):
         folder = self.root.parent / "DET-Fly/Det-Fly"
@@ -108,6 +109,26 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual(base_fng.dataset("DUT")[:2], ("DUT", self.root / "runs"))
         with self.assertRaises(SystemExit):
             base_fng.dataset("Nothing")
+
+    def test_layouts(self):
+        """The images of a part may be in images/train, train/images or train; the labels are where the trainer looks for them."""
+        from ultralytics.data.utils import img2label_paths
+
+        for i, (layout, train) in enumerate((("{kind}/{part}", "images/train"), ("{part}/{kind}", "train/images"), ("{part}", "train"))):
+            folder = self.root.parent / f"set{i}" / "Det-Fly"
+            self.make(folder, ("train", "val", "test"), layout)
+            cfg = yaml.safe_load(base_fng.dataset(str(folder))[2].read_text())
+            self.assertEqual((Path(cfg["path"]), cfg["train"], cfg["val"]), (folder, train, train.replace("train", "val")))
+            image = folder / train / "1.jpg"
+            self.assertTrue(base_fng.label(image).is_file())
+            self.assertEqual(str(base_fng.label(image)), img2label_paths([str(image)])[0])
+
+    def test_labels(self):
+        file = self.root / "1.txt"
+        for text, good in (("0 0.5 0.5 0.1 0.1\n", True), ("", True), ("1 0.5 0.5 0.1 0.1\n", False), ("0 320 200 14 9\n", False),
+                           ("0 0.5 0.5 0.1\n", False), ("drone 0.5 0.5 0.1 0.1\n", False)):
+            file.write_text(text)
+            self.assertEqual(base_fng.wrong(file) is None, good, text)
 
     def test_without_val(self):
         folder = self.root.parent / "TIB-Net"
