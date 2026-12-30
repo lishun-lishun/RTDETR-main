@@ -2,6 +2,8 @@
 small targets; one forward path, native loss.
 
 backbone  Balanced convolutions, with or without the training-only detail gain (BalanceConv_Suite).
+octave    target (x, y) of the detail normalisation of the first layer, the same in training and at inference (detail_norm.py). It takes the place
+          of the detail gain; the two are not combined.
 tail      "recurrent"  S3, S4 and S5 are 128 channels wide and are ONE stage applied three times. The 3x3 kernels at stride 1 are shared; the
                        entry of every stage (stride 2) and all BatchNorms are its own. Two measurements on native R18 (val): the detector
                        uses 32 of the 512 directions of S5 and 64 of the 256 of S4, and only 12 % of the training boxes are 64 px or larger,
@@ -11,7 +13,14 @@ depth     blocks per stage (S3, S4, S5) of the recurrent tail; without it 2, 2, 
           of the second block: it adds two BatchNorms and no convolution weights.
 neck      "detail"  S2, rearranged to stride 8 (space to depth), joins the lateral of S3; "detail+shared"  one set of kernels for all
           pyramid levels as well (SizeWise_Suite)
+context   without it the native encoder layer: every cell of S5 sees the whole image before the pyramid is built
+          "queries"  no encoder layer. The pyramid is made of convolutions, and what is far apart is compared by the 300 queries of the decoder
+                     alone. The global layer is the first to read how much an image was scaled (the grey border of the native augmentation) and
+                     hands it to every cell; images without a border then get boxes that are too large.
 decoder   "sizewise"  position, sampling and centre steps are measured in box sides (SizeWise_Suite)
+fine, scene, steps, stem, start   parts on top of the model without encoder layer (parts.py)
+coordinates   "backbone"  the balanced kernels are learned in whitened coordinates of their input; "network"  those of the pyramid and the linear
+              layers of the decoder as well. No change of the layers, the number of weights or the inference graph (whiten.py)
 
 `attach` changes a native model in place. Native parameters that remain keep their names and initial values, new ones come from isolated
 generators, and the default random stream is not advanced. Shared weights appear under several names: use `unique_` for the optimiser and
@@ -25,21 +34,27 @@ import torch
 import torch.nn as nn
 
 from BalanceConv_Suite.core import balance_, fan_in
+from ScaleLoop_Suite import parts, whiten
+from ScaleLoop_Suite.detail_norm import attach_detail_norm
 from SizeWise_Suite import core as sizewise
 from ultralytics.nn.modules.block import BasicBlock, Blocks
+from ultralytics.nn.modules.transformer import AIFI
 from ultralytics.nn.tasks import RTDETRDetectionModel
 from ultralytics.utils.torch_utils import ModelEMA, de_parallel
 
 TAILS = (None, "recurrent", "narrow")
+CONTEXTS = (None, "queries")
 DEFAULTS = dict(sizewise.DEFAULTS, tail=None)
 STAGES = (5, 6, 7)  # S3, S4, S5
 READERS = {8: -1, 12: 6}  # projections of S5 and S4 -> the layer they read
+ENCODER = 9
 WIDTH = 128
 
 
 def settings(cfg):
     cfg = dict(DEFAULTS, **(cfg or {}))
-    depth = cfg.pop("depth", None)
+    octave, depth, context, coordinates = (cfg.pop(k, None) for k in ("octave", "depth", "context", "coordinates"))
+    extra = {k: cfg.pop(k, None) for k in parts.CHOICES}
     if set(cfg) != set(DEFAULTS):
         raise ValueError(f"Unknown keys {sorted(set(cfg) - set(DEFAULTS))}")
     if cfg["tail"] not in TAILS:
@@ -48,12 +63,36 @@ def settings(cfg):
     if cfg["tail"] is None or any(rest.values()):
         rest = sizewise.settings(rest)
     out = dict(rest, tail=cfg["tail"])
-    # depth is only recorded when it is used: the settings of the runs without it stay as they were
+    # octave, depth, context, coordinates and the parts are only recorded when they are used: the settings of the runs without them stay as they were
+    if context not in CONTEXTS:
+        raise ValueError(f"context: one of {CONTEXTS}")
+    if context is not None:
+        out["context"] = context
+    for k, v in extra.items():
+        if v not in parts.CHOICES[k]:
+            raise ValueError(f"{k}: one of {parts.CHOICES[k]}")
+        if v is not None:
+            out[k] = v
+    if (extra["scene"] or extra["steps"]) and not out["decoder"]:
+        raise ValueError("scene and steps need the size-wise decoder")
+    if extra["start"] and (cfg["tail"] != "recurrent" or extra["fine"]):
+        raise ValueError("start needs the recurrent tail and replaces fine")
     if depth is not None:
         depth = list(depth)
         if cfg["tail"] != "recurrent" or len(depth) != 3 or any(type(n) is not int or n < 2 for n in depth):
             raise ValueError("depth: three whole numbers from 2 on, and only with the recurrent tail")
         out["depth"] = depth
+    if octave is not None:
+        octave = [float(v) for v in octave]
+        if len(octave) != 2 or not all(math.isfinite(v) for v in octave) or out["gain"]:
+            raise ValueError("octave: two finite numbers, and not together with gain")
+        out["octave"] = octave
+    if coordinates not in whiten.SCOPES:
+        raise ValueError(f"coordinates: one of {whiten.SCOPES}")
+    if coordinates is not None:
+        if out["balance"] != "backbone" or out["gain"]:
+            raise ValueError("coordinates need the balanced backbone without the detail gain")
+        out["coordinates"] = coordinates
     return out
 
 
@@ -90,9 +129,20 @@ def _attach_tail(model, seed, reference, share, depth=None):
                 blocks.append(block)
 
 
+def _attach_context(model):
+    """The projection of S5 goes straight into the top-down path."""
+    if type(model.model[ENCODER]) is not AIFI or model.model[ENCODER].f != -1:
+        raise TypeError("Expected the native encoder layer at layer 9")
+    sizewise._replace(model, ENCODER, nn.Identity(), -1)
+
+
 class ScaleLoopModel(sizewise.SizeWiseModel):
     """Native loss and prediction. `loop_cfg` records the structure. `fuse` gives plain convolutions: BatchNorm goes into the kernels, so the
     fused graph holds one scaled copy of a shared kernel per use."""
+
+    def fuse(self, verbose=True):
+        whiten.plain(self)
+        return super().fuse(verbose)
 
 
 def attach(model, cfg, seed=0):
@@ -109,6 +159,23 @@ def attach(model, cfg, seed=0):
             bn.eps, bn.momentum = 1e-5, 0.1  # as in the screening runs
         if cfg["tail"]:
             _attach_tail(model, seed, reference if cfg["balance"] else None, cfg["tail"] == "recurrent", cfg.get("depth"))
+        if "octave" in cfg:
+            attach_detail_norm(model, cfg["octave"])
+        if "context" in cfg:
+            _attach_context(model)
+        kernels = reference if cfg["balance"] else None
+        if "start" in cfg:
+            parts.attach_start(model, seed, kernels, 2 * parts.ONOFF[1] if "stem" in cfg else model.model[parts.THIRD].conv.out_channels)
+        if "stem" in cfg:
+            parts.attach_stem(model, seed, kernels)
+        if "fine" in cfg:
+            parts.attach_fine(model)
+        if "steps" in cfg:
+            parts.attach_steps(model)
+        if "scene" in cfg:
+            parts.attach_scene(model, seed)
+        if "coordinates" in cfg:
+            whiten.attach_whiten(model, cfg["coordinates"])
     model.__class__ = ScaleLoopModel
     model.loop_cfg = cfg
     model.yaml["scale_loop"] = dict(cfg)  # recorded in every checkpoint

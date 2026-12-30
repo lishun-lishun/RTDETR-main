@@ -29,6 +29,22 @@ ARMS = {
     "FSW_NarrowTail": dict(**BACKBONE, tail="narrow", **DECODER, **NECK),  # control of FS: the same widths, nothing shared in the tail
     "FNG_FullNoGain": dict(balance="backbone", gain=None, **LOOP, **DECODER, **NECK),  # FS without the detail gain; its partner is G of BalanceConv_Suite
     "A1NG_BackboneNoGain": dict(balance="backbone", gain=None, **LOOP),  # A1 without the detail gain: innovation 1 alone when FNG is the full model
+    "A12NG_BackboneNeckNoGain": dict(balance="backbone", gain=None, **LOOP, **NECK),  # FNG with the native decoder: FNG - A12NG is what innovation 3 adds to the full model
+    "FDN_FullDetailNorm": dict(balance="backbone", gain=None, octave=(-0.2, -0.2), **LOOP, **DECODER, **NECK),  # FNG with the detail normalisation in its first layer; control FNG
+    "FNQ_FullNoEncoder": dict(balance="backbone", gain=None, context="queries", **LOOP, **DECODER, **NECK),  # FNG without the encoder layer; control FNG
+    # FNQ with two of the three parts of parts.py, then with all of them; control FNG
+    "FNQFS_FineScene": dict(balance="backbone", gain=None, context="queries", fine="twice", scene="answer", **LOOP, **DECODER, **NECK),
+    "FNQSL_SceneOneLayer": dict(balance="backbone", gain=None, context="queries", scene="answer", steps="shared", **LOOP, **DECODER, **NECK),
+    "FNQFL_FineOneLayer": dict(balance="backbone", gain=None, context="queries", fine="twice", steps="shared", **LOOP, **DECODER, **NECK),
+    "FNQA_FineSceneOneLayer": dict(balance="backbone", gain=None, context="queries", fine="twice", scene="answer", steps="shared", **LOOP, **DECODER, **NECK),
+    # FL: FNG without the encoder layer and with one shared decoder layer; then with the ON/OFF stem (D), with the loop from stride 4 on (W), with both. Control FNG
+    "FL_Lite": dict(balance="backbone", gain=None, context="queries", steps="shared", **LOOP, **DECODER, **NECK),
+    "FLD_LiteOnOff": dict(balance="backbone", gain=None, context="queries", steps="shared", stem="onoff", **LOOP, **DECODER, **NECK),
+    "FLW_LiteWide": dict(balance="backbone", gain=None, context="queries", steps="shared", start="loop", **LOOP, **DECODER, **NECK),
+    "FLWD_LiteWideOnOff": dict(balance="backbone", gain=None, context="queries", steps="shared", stem="onoff", start="loop", **LOOP, **DECODER, **NECK),
+    # FL in whitened coordinates: the kernels of the backbone (C), those of the pyramid and the linear layers of the decoder as well (CN). Control FL
+    "FLC_LiteWhite": dict(balance="backbone", gain=None, context="queries", steps="shared", coordinates="backbone", **LOOP, **DECODER, **NECK),
+    "FLCN_LiteWhiteAll": dict(balance="backbone", gain=None, context="queries", steps="shared", coordinates="network", **LOOP, **DECODER, **NECK),
     "FNGD_FullDeeper": dict(balance="backbone", gain=None, depth=(3, 3, 3), **LOOP, **DECODER, **NECK),  # FNG with one more pass per stage through the same kernels; control FNG
     "A1NGD_BackboneDeeper": dict(balance="backbone", gain=None, depth=(3, 3, 3), **LOOP),  # the backbone of FNGD alone: innovation 1 when FNGD is the full model
 }

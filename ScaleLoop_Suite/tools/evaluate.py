@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 SIZES = (("<8", 0, 8), ("8-16", 8, 16), ("16-32", 16, 32), ("32-64", 32, 64), (">=64", 64, 1e5))
 COLUMNS = ("mAP50:95", "mAP50", "mAP75", "mAP85", "P", "R", *(n for n, _, _ in SIZES))
-PAIRS = (("FNGD", "FNG"), ("A1NGD", "A1NG"), ("FNG", "FS"))  # compared as well when both are there
+PAIRS = (("FNGD", "FNG"), ("A1NGD", "A1NG"), ("FNG", "FS"), ("FNG", "A12NG"), ("FNG", "A1NG"), ("A12NG", "A1NG"))  # compared as well when both are there
 LAST = 20  # epochs in the comparison of the training records
 
 
@@ -160,16 +160,16 @@ def report(results, runs, control):
     return lines + (["", row("lead, same seed", *COLUMNS), "|---|" + "---:|" * len(COLUMNS), *more] if more else [])
 
 
-def key(weights, data, split):
-    return f"{weights}|{weights.stat().st_mtime_ns}|{data}|{split}"
+def key(weights, images, split):
+    return f"{weights}|{weights.stat().st_mtime_ns}|{images}|{split}"
 
 
 def work(tasks, a):
     """In a process of its own: measure one file after the other."""
-    for weights, split, name in tasks:
+    for weights, split, images, name in tasks:
         weights = Path(weights)
         for again in (True, False):
-            i = key(weights, a.data, split)
+            i = key(weights, images, split)
             try:
                 r = measure(weights, a.data, split, a.batch, a.workers)
                 break
@@ -204,6 +204,12 @@ def main():
     splits, files, gpus = a.split.split(","), a.weights.split(","), [g for g in a.gpus.split(",") if g]
     if not a.runs or not set(splits) <= {"val", "test"} or not all(g.isdecimal() for g in gpus) or not gpus or not a.data.is_file():
         p.error("runs, --gpus, --split or --data is missing or wrong")
+    from UAV_Geometry_8Backbones_Suite.runtime import dataset_config
+
+    try:
+        found = dataset_config(a.data.stem, a.data, splits)  # finds the images like the training does
+    except FileNotFoundError as e:
+        raise SystemExit(str(e)) from None
     runs = {}
     for r in (Trained(x, out) for x in a.runs):
         if r.done:
@@ -212,6 +218,8 @@ def main():
             print(f"[SKIP] {r.token}: nothing trained in {r.dir}")
     folder = out / "ScaleLoop/eval"
     (folder / "parts").mkdir(parents=True, exist_ok=True)
+    data = folder / f"parts/{os.getpid()}_{a.data.stem}.yaml"
+    data.write_text(json.dumps(found), encoding="utf-8")
     known = folder / "numbers.json"
     numbers = json.loads(known.read_text(encoding="utf-8")) if known.is_file() else {}
     tasks = []
@@ -221,22 +229,22 @@ def main():
                 w = r.dir / "weights" / f
                 if not w.is_file():
                     print(f"[SKIP] {r.token}: no {f}" + (f", epoch {r.done}" if r.done < r.epochs else ""))
-                elif "params" not in numbers.get(key(w, a.data, split), {}):
-                    tasks.append((str(w), split, str(folder / f"parts/{os.getpid()}_{len(tasks)}.json")))
+                elif "params" not in numbers.get(key(w, found[split], split), {}):
+                    tasks.append((str(w), split, found[split], str(folder / f"parts/{os.getpid()}_{len(tasks)}.json")))
     slots = [g for _ in range(a.per_gpu) for g in gpus][:len(tasks)]
     if tasks:
         print(f"{len(tasks)} measurements on GPU {', '.join(slots)}", flush=True)
     procs = []
     for n, g in enumerate(slots):
         log = folder / f"parts/{os.getpid()}_gpu{g}_{n}.log"
-        cmd = [sys.executable, "-u", __file__, "--data", str(a.data), "--batch", str(a.batch), "--workers", str(a.workers), "--tasks", json.dumps(tasks[n::len(slots)])]
+        cmd = [sys.executable, "-u", __file__, "--data", str(data), "--batch", str(a.batch), "--workers", str(a.workers), "--tasks", json.dumps(tasks[n::len(slots)])]
         with log.open("wb") as f:
             procs.append((subprocess.Popen(cmd, cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, env={**os.environ, "CUDA_VISIBLE_DEVICES": g}), log))
     try:
         shown = 0
         while any(q.poll() is None for q, _ in procs):
             time.sleep(3)
-            ready = sum(Path(t[2]).is_file() for t in tasks)
+            ready = sum(Path(t[-1]).is_file() for t in tasks)
             if ready > shown:
                 shown = ready
                 print(f"{ready}/{len(tasks)}", flush=True)
@@ -257,7 +265,7 @@ def main():
     blocks = [same_epochs(runs, a.control)]
     for f in files:
         for split in splits:
-            results = {k: numbers[i] for k, r in runs.items() if (w := r.dir / "weights" / f).is_file() and (i := key(w, a.data, split)) in numbers}
+            results = {k: numbers[i] for k, r in runs.items() if (w := r.dir / "weights" / f).is_file() and (i := key(w, found[split], split)) in numbers}
             if results:
                 images = next(iter(results.values()))["images"]
                 blocks.append([f"## {a.data.stem}, {split.upper()}, {f} ({images} images)", "", *report(results, runs, a.control)])

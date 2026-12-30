@@ -22,9 +22,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from ScaleLoop_Suite.tools import relay as rl  # noqa: E402
 
-ARMS = {"B": "native R18", "A1NG": "1 backbone", "A2": "2 neck", "A3": "3 decoder", "FNG": "1 + 2 + 3"}  # all without the detail gain
+ARMS = {"B": "native R18", "A1NG": "1 backbone", "A2": "2 neck", "A3": "3 decoder", "A12NG": "1 + 2", "FNG": "1 + 2 + 3"}  # all without the detail gain
 SEEDS = (8, 9, 10, 6, 7)  # in this order: the seeds of which most is there come first
-TOKENS = [f"{a}_s{s}" for s in SEEDS for a in ("A1NG", "FNG", "A2", "A3", "B")]
+TOKENS = [f"{a}_s{s}" for s in SEEDS for a in ("A1NG", "FNG", "A12NG", "A2", "A3", "B")]
 
 
 def table(out):

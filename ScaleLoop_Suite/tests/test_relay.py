@@ -157,10 +157,10 @@ class RelayTest(unittest.TestCase):
             self.assertEqual(relay.places(bad), {})
 
     def test_ablation_queue(self):
-        """25 runs; the finished ones are not trained again, an older queue is kept, runs that were added stay."""
+        """30 runs; the finished ones are not trained again, an older queue is kept, runs that were added stay."""
         from ScaleLoop_Suite.tools import ablation
 
-        self.assertEqual((len(ablation.TOKENS), len(set(ablation.TOKENS))), (25, 25))
+        self.assertEqual((len(ablation.TOKENS), len(set(ablation.TOKENS))), (30, 30))
         there = ["B_s8", "B_s9", "B_s10", "A2_s8", "A3_s8", "A3_s9", "A3_s10", "FNG_s9"]
         for t in there:
             d = relay.Run(t, self.out).dir
@@ -182,7 +182,7 @@ class RelayTest(unittest.TestCase):
         done = sorted(self.token(e[2]) for e in self.events() if e[1] == "-")
         self.assertEqual(done, sorted(set(ablation.TOKENS) - set(there)))
         self.assertTrue(all((self.out / "ScaleLoop/round_main" / e[2]).is_dir() for e in self.events()))
-        self.assertIn("25 of 25 finished", self.log.getvalue())
+        self.assertIn("30 of 30 finished", self.log.getvalue())
 
     def test_commands(self):
         r = relay.Relay(self.out, ["4"], 2, Path("d.yaml"))
