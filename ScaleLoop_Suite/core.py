@@ -3,7 +3,9 @@ small targets; one forward path, native loss.
 
 backbone  Balanced convolutions, with or without the training-only detail gain (BalanceConv_Suite).
 octave    target (x, y) of the detail normalisation of the first layer, the same in training and at inference (detail_norm.py). It takes the place
-          of the detail gain; the two are not combined.
+          of the detail gain; the two are not combined. A third number is the logarithm of the largest gain, 1 without it.
+sizes     "learned"  every 3x3 filter of the backbone and the pyramid learns the sizes of the nine spatial patterns of its kernel (shapes.py)
+          "locked"  the same, but the sharpness of a filter stays that of its kernel; "locked-early"  only in the layers of stride 2 and 4
 tail      "recurrent"  S3, S4 and S5 are 128 channels wide and are ONE stage applied three times. The 3x3 kernels at stride 1 are shared; the
                        entry of every stage (stride 2) and all BatchNorms are its own. Two measurements on native R18 (val): the detector
                        uses 32 of the 512 directions of S5 and 64 of the 256 of S4, and only 12 % of the training boxes are 64 px or larger,
@@ -34,7 +36,7 @@ import torch
 import torch.nn as nn
 
 from BalanceConv_Suite.core import balance_, fan_in
-from ScaleLoop_Suite import parts, whiten
+from ScaleLoop_Suite import parts, shapes, whiten
 from ScaleLoop_Suite.detail_norm import attach_detail_norm
 from SizeWise_Suite import core as sizewise
 from ultralytics.nn.modules.block import BasicBlock, Blocks
@@ -53,7 +55,7 @@ WIDTH = 128
 
 def settings(cfg):
     cfg = dict(DEFAULTS, **(cfg or {}))
-    octave, depth, context, coordinates = (cfg.pop(k, None) for k in ("octave", "depth", "context", "coordinates"))
+    octave, depth, context, coordinates, sizes = (cfg.pop(k, None) for k in ("octave", "depth", "context", "coordinates", "sizes"))
     extra = {k: cfg.pop(k, None) for k in parts.CHOICES}
     if set(cfg) != set(DEFAULTS):
         raise ValueError(f"Unknown keys {sorted(set(cfg) - set(DEFAULTS))}")
@@ -63,7 +65,7 @@ def settings(cfg):
     if cfg["tail"] is None or any(rest.values()):
         rest = sizewise.settings(rest)
     out = dict(rest, tail=cfg["tail"])
-    # octave, depth, context, coordinates and the parts are only recorded when they are used: the settings of the runs without them stay as they were
+    # octave, depth, context, coordinates, sizes and the parts are only recorded when they are used: the settings of the runs without them stay as they were
     if context not in CONTEXTS:
         raise ValueError(f"context: one of {CONTEXTS}")
     if context is not None:
@@ -84,8 +86,8 @@ def settings(cfg):
         out["depth"] = depth
     if octave is not None:
         octave = [float(v) for v in octave]
-        if len(octave) != 2 or not all(math.isfinite(v) for v in octave) or out["gain"]:
-            raise ValueError("octave: two finite numbers, and not together with gain")
+        if len(octave) not in (2, 3) or not all(math.isfinite(v) for v in octave) or min(octave[2:], default=1) <= 0 or out["gain"]:
+            raise ValueError("octave: two finite numbers, a third one above 0 if wanted, and not together with gain")
         out["octave"] = octave
     if coordinates not in whiten.SCOPES:
         raise ValueError(f"coordinates: one of {whiten.SCOPES}")
@@ -93,6 +95,12 @@ def settings(cfg):
         if out["balance"] != "backbone" or out["gain"]:
             raise ValueError("coordinates need the balanced backbone without the detail gain")
         out["coordinates"] = coordinates
+    if sizes not in shapes.CHOICES:
+        raise ValueError(f"sizes: one of {shapes.CHOICES}")
+    if sizes is not None:
+        if out["balance"] != "backbone" or out["gain"] or coordinates is not None:
+            raise ValueError("sizes need the balanced backbone without the detail gain and without coordinates")
+        out["sizes"] = sizes
     return out
 
 
@@ -142,6 +150,7 @@ class ScaleLoopModel(sizewise.SizeWiseModel):
 
     def fuse(self, verbose=True):
         whiten.plain(self)
+        shapes.plain(self)
         return super().fuse(verbose)
 
 
@@ -160,7 +169,7 @@ def attach(model, cfg, seed=0):
         if cfg["tail"]:
             _attach_tail(model, seed, reference if cfg["balance"] else None, cfg["tail"] == "recurrent", cfg.get("depth"))
         if "octave" in cfg:
-            attach_detail_norm(model, cfg["octave"])
+            attach_detail_norm(model, cfg["octave"][:2], *cfg["octave"][2:])
         if "context" in cfg:
             _attach_context(model)
         kernels = reference if cfg["balance"] else None
@@ -176,6 +185,8 @@ def attach(model, cfg, seed=0):
             parts.attach_scene(model, seed)
         if "coordinates" in cfg:
             whiten.attach_whiten(model, cfg["coordinates"])
+        if "sizes" in cfg:
+            shapes.attach_shapes(model, cfg["sizes"])
     model.__class__ = ScaleLoopModel
     model.loop_cfg = cfg
     model.yaml["scale_loop"] = dict(cfg)  # recorded in every checkpoint

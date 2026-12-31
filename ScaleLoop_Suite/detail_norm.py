@@ -10,6 +10,8 @@ What: along each axis, with the binomial filter B = [1 2 1]/4 and its dilated ve
       x <- x + k D x   with the k that gives r(x + k D x) = target.
 Both energies are quadratic in k, so k is the root of a quadratic equation. The simpler k = exp(target - r) - 1 forgets that the gain also raises
 the second octave and closes only 40 % of the gap between training and validation images.
+Target +0.024 (arm FSN) needs no data: it lies halfway between r of an ideal scale-free image (+0.142) and of the same image after one more bilinear
+interpolation (-0.094). With the upper limit e^1.5 it closes the gap between training and evaluation images to 0.03 on DUT, TIB-Net and Det-Fly.
 A change of contrast leaves k alone. BatchNorm cannot do this: its statistics belong to a batch in training and to the training set at inference.
 
 Cost: the energies are read from every 5th row (x axis) and every 5th column (y axis), and the two gains become one 3x3 kernel per image.
@@ -63,28 +65,28 @@ def _filters(axis, device, dtype):
         return k.to(device, dtype)
 
 
-def solve(f, target):
-    """The k of every image that brings r to the target. f: (B, 4, n) responses of D, S, D D and S D."""
+def solve(f, target, high=HIGH):
+    """The k of every image that brings r to the target, at most `high`. f: (B, 4, n) responses of D, S, D D and S D."""
     g = f @ f.transpose(1, 2) / f.shape[2]  # energies and products
     t = math.exp(2 * target)
     a, b, c = g[:, 2, 2] - t * g[:, 3, 3], g[:, 0, 2] - t * g[:, 1, 3], g[:, 0, 0] - t * g[:, 1, 1]
     # a k^2 + 2 b k + c = 0; without a root or for a flat image the limits decide, where D x is small anyway
-    return (-c / (b + (b * b - a * c).clamp_min(0).sqrt()).clamp_min(1e-6)).clamp(LOW, HIGH)
+    return (-c / (b + (b * b - a * c).clamp_min(0).sqrt()).clamp_min(1e-6)).clamp(LOW, high)
 
 
-def gains(x, target):
+def gains(x, target, high=HIGH):
     """k of every image, (B, 2) for the x and the y axis."""
     x = x if x.dtype == torch.float64 else x.float()  # the squares need FP32 also in an FP16 model
-    kx = solve(F.conv2d(x[:, :, 1::STEP], _filters(3, x.device, x.dtype)).flatten(2), target[0])
+    kx = solve(F.conv2d(x[:, :, 1::STEP], _filters(3, x.device, x.dtype)).flatten(2), target[0], high)
     f = F.conv2d(x, _filters(2, x.device, x.dtype), stride=(1, STEP)).flatten(2)
-    return torch.stack([kx, solve(f[:, :4] + kx.view(-1, 1, 1) * f[:, 4:], target[1])], 1)  # y axis after the gain along x
+    return torch.stack([kx, solve(f[:, :4] + kx.view(-1, 1, 1) * f[:, 4:], target[1], high)], 1)  # y axis after the gain along x
 
 
-def normalise(x, target=(TARGET, TARGET)):
+def normalise(x, target=(TARGET, TARGET), high=HIGH):
     b, c, h, w = x.shape
     with torch.autocast(x.device.type, enabled=False):
         with torch.no_grad():
-            k = gains(x, target)
+            k = gains(x, target, high)
             line = torch.stack([-k / 4, 1 + k / 2, -k / 4], 2)
             kernel = line[:, 1, :, None] * line[:, 0, None, :]
         y = x.float() if x.device.type == "cpu" else x
@@ -96,15 +98,18 @@ def normalise(x, target=(TARGET, TARGET)):
 class DetailNormLayer(ConvNormLayer):
     """The first ConvNormLayer with the normalisation in front of its convolution; it stays when BatchNorm is fused into the kernel."""
 
+    high = HIGH  # of layers saved before it could be set
+
     def forward(self, x):
-        return super().forward(normalise(x, self.target))
+        return super().forward(normalise(x, self.target, self.high))
 
     def forward_fuse(self, x):
-        return super().forward_fuse(normalise(x, self.target))
+        return super().forward_fuse(normalise(x, self.target, self.high))
 
 
-def attach_detail_norm(model, target):
+def attach_detail_norm(model, target, reach=1.0):
+    """reach: the first octave is multiplied by e^reach at most."""
     first = model.model[0]
     if type(first) is not ConvNormLayer or first.conv.in_channels != 3:
         raise TypeError("Expected the native first layer")
-    first.__class__, first.target = DetailNormLayer, tuple(target)
+    first.__class__, first.target, first.high = DetailNormLayer, tuple(target), math.exp(reach) - 1

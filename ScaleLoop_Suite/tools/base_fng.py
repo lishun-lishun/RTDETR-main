@@ -1,4 +1,4 @@
-"""Native R18 (B) and the full model without the detail gain (FNG), 200 epochs, both at the same time on one card, on any dataset.
+"""Native R18 (B) and the full model without the detail gain (FNG), 200 epochs, both at the same time on one card, on any dataset. Other arms: --arms.
 
   python ScaleLoop_Suite/tools/base_fng.py check --data Det-Fly --gpu 6     what is there and what would start; starts nothing
   python ScaleLoop_Suite/tools/base_fng.py smoke --data Det-Fly --gpu 6     both structures for two epochs on a few images (a few minutes)
@@ -10,6 +10,7 @@
             train/images or train, the labels are YOLO txt files in labels/train, train/labels or train
   --seeds   6 by default; 6,7,8 trains one pair after the other
   --gpu     6 = both on card 6; 1:1,2:1 = one run on each of two cards
+  --arms    B,FNG by default. FNG with learned shapes: FSN with detail normalisation, FSL and FSQ with locked sharpness (run_shapes.sh)
 
 Both runs get the same images, order, augmentation, loss, optimiser and steps: the locked recipe of train_one.py. Only the network differs.
 DUT is saved in runs/ScaleLoop/round_main like before, another dataset in runs/<dataset>/ScaleLoop/round_main. Finished runs are left alone.
@@ -33,7 +34,7 @@ from ScaleLoop_Suite.tools import relay as rl  # noqa: E402
 from ScaleLoop_Suite.tools.remaining import report  # noqa: E402
 from UAV_Geometry_8Backbones_Suite.runtime import SMOKE_SAMPLES  # noqa: E402
 
-ARMS = {"B": "原生 R18", "FNG": "完整版（无增益）"}
+ARMS = {"B": "原生 R18", "FNG": "完整版（无增益）", "FSL": "可学习形状，锁锐度（所有层）", "FSQ": "可学习形状，锁锐度（前几层）", "FSN": "可学习形状 + 细节归一化"}
 SPLIT = {"DUT": (5200, 2600, 2200), "Det-Fly": (8360, 929, 3981), "TIB-Net": (2138, 712, 712)}  # images in train, val, test of the runs so far
 IMAGES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -221,13 +222,16 @@ def main():
     p.add_argument("--data", required=True)
     p.add_argument("--gpu", default="6")
     p.add_argument("--seeds", default="6")
+    p.add_argument("--arms", default="B,FNG", help="any of " + ", ".join(ARMS))
     a = p.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    slots, seeds = rl.places(a.gpu), a.seeds.split(",")
+    slots, seeds, arms = rl.places(a.gpu), a.seeds.split(","), a.arms.split(",")
+    if not set(arms) <= set(ARMS):
+        p.error("--arms: any of " + ", ".join(ARMS))
     if not slots:
         p.error("--gpu is a card such as 6, or 1:1,2:1")
     name, out, data = dataset(a.data)
-    tokens = [f"{arm}_s{s}" for s in seeds for arm in ARMS]
+    tokens = [f"{arm}_s{s}" for s in seeds for arm in arms]
     try:
         for t in tokens:
             rl.Run(t, out)
@@ -250,7 +254,7 @@ def main():
         rl.smoke(relay)
         shutil.rmtree(relay.folder / "smoke_data")
     elif a.do == "start":
-        start(relay, tokens, todo, ["--data", a.data if name == "DUT" else str(relay.data), "--gpu", a.gpu, "--seeds", a.seeds])
+        start(relay, tokens, todo, ["--data", a.data if name == "DUT" else str(relay.data), "--gpu", a.gpu, "--seeds", a.seeds, "--arms", a.arms])
 
 
 if __name__ == "__main__":

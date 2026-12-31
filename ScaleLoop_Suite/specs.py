@@ -31,6 +31,11 @@ ARMS = {
     "A1NG_BackboneNoGain": dict(balance="backbone", gain=None, **LOOP),  # A1 without the detail gain: innovation 1 alone when FNG is the full model
     "A12NG_BackboneNeckNoGain": dict(balance="backbone", gain=None, **LOOP, **NECK),  # FNG with the native decoder: FNG - A12NG is what innovation 3 adds to the full model
     "FDN_FullDetailNorm": dict(balance="backbone", gain=None, octave=(-0.2, -0.2), **LOOP, **DECODER, **NECK),  # FNG with the detail normalisation in its first layer; control FNG
+    # FNG whose filters learn the sizes of their spatial patterns. The sharpness is kept in check by the detail normalisation of the image (N, one target for all
+    # datasets) or by locking it in every filter (L), in those of stride 2 and 4 only (Q). Control FNG
+    "FSN_ShapesDetailNorm": dict(balance="backbone", gain=None, octave=(0.024, 0.024, 1.5), sizes="learned", **LOOP, **DECODER, **NECK),
+    "FSL_ShapesLocked": dict(balance="backbone", gain=None, sizes="locked", **LOOP, **DECODER, **NECK),
+    "FSQ_ShapesLockedEarly": dict(balance="backbone", gain=None, sizes="locked-early", **LOOP, **DECODER, **NECK),
     "FNQ_FullNoEncoder": dict(balance="backbone", gain=None, context="queries", **LOOP, **DECODER, **NECK),  # FNG without the encoder layer; control FNG
     # FNQ with two of the three parts of parts.py, then with all of them; control FNG
     "FNQFS_FineScene": dict(balance="backbone", gain=None, context="queries", fine="twice", scene="answer", **LOOP, **DECODER, **NECK),

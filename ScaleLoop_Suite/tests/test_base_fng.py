@@ -138,5 +138,41 @@ class DatasetTest(unittest.TestCase):
         self.assertEqual((cfg["val"], cfg["test"]), ("images/test", "images/test"))
 
 
+@unittest.skipUnless(os.name == "posix", "bash")
+class ShapesScriptTest(unittest.TestCase):
+    def call(self, *words, code="exit 0"):
+        """The commands that the script would run, taken down by a python that does nothing else."""
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / "python"
+            fake.write_text(f'#!/usr/bin/env bash\necho "$@" >> {d}/calls\necho "output $5"\n{code}\n')
+            fake.chmod(0o755)
+            p = subprocess.run(["bash", str(ROOT / "ScaleLoop_Suite/run_shapes.sh"), *words], capture_output=True, text=True, encoding="utf-8",
+                               env=dict(os.environ, PATH=f"{d}:{os.environ['PATH']}"))
+            calls = Path(d) / "calls"
+            return p.returncode, p.stdout, [c.split()[1:] for c in calls.read_text().splitlines()] if calls.exists() else []
+
+    def test_six_experiments_one_per_card(self):
+        seen = []
+        for half, arm in (("lock", "FSL"), ("norm", "FSN")):
+            code, text, calls = self.call(half)
+            self.assertEqual((code, len(calls)), (0, 3))
+            for do, _, data, _, gpu, _, seed, _, a in calls:
+                self.assertEqual((do, seed, a), ("start", "6", arm))
+                self.assertIn(a, base_fng.ARMS)
+                relay.Run(f"{a}_s{seed}", ROOT / "runs")  # the experiment exists
+                seen.append((gpu, a, data))
+        self.assertEqual({g: (a, d) for g, a, d in seen}, {f"{c}:1": (a, d) for c, (a, d) in zip((0, 1, 2, 4, 5, 6), (
+            (a, d) for a in ("FSL", "FSN") for d in ("DUT", "TIB-Net", "Det-Fly")))})
+
+    def test_other_words(self):
+        self.assertEqual({c[0] for c in self.call("norm", "stop")[2]}, {"stop"})
+        self.assertEqual(self.call()[::2], (2, []))
+        code, text, calls = self.call("lock", "check", code='[ "$4" = TIB-Net ] && exit 1 || exit 0')
+        self.assertEqual((code, len(calls)), (1, 3))  # one dataset is missing: the other two are not held up
+        self.assertEqual(text.count("没有成功"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
