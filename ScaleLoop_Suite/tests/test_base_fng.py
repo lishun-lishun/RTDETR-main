@@ -154,23 +154,24 @@ class ShapesScriptTest(unittest.TestCase):
             return p.returncode, p.stdout, [c.split()[1:] for c in calls.read_text().splitlines()] if calls.exists() else []
 
     def test_six_experiments_one_per_card(self):
-        seen = []
-        for half, arm in (("lock", "FSL"), ("norm", "FSN")):
-            code, text, calls = self.call(half)
-            self.assertEqual((code, len(calls)), (0, 3))
-            for do, _, data, _, gpu, _, seed, _, a in calls:
-                self.assertEqual((do, seed, a), ("start", "6", arm))
-                self.assertIn(a, base_fng.ARMS)
-                relay.Run(f"{a}_s{seed}", ROOT / "runs")  # the experiment exists
-                seen.append((gpu, a, data))
-        self.assertEqual({g: (a, d) for g, a, d in seen}, {f"{c}:1": (a, d) for c, (a, d) in zip((0, 1, 2, 4, 5, 6), (
-            (a, d) for a in ("FSL", "FSN") for d in ("DUT", "TIB-Net", "Det-Fly")))})
+        seen = {}
+        for batch, many in (("1", 4), ("2", 2)):
+            code, text, calls = self.call(batch)
+            self.assertEqual((code, len(calls)), (0, many))
+            for do, _, data, _, gpu, _, seed, _, arm in calls:
+                self.assertEqual((do, seed), ("start", "6"))
+                self.assertIn(arm, base_fng.ARMS)
+                relay.Run(f"{arm}_s{seed}", ROOT / "runs")  # the experiment exists
+                self.assertNotIn(gpu, seen)
+                seen[gpu] = arm, data
+        self.assertEqual(seen, {"0:1": ("FSL", "DUT"), "1:1": ("FSL", "TIB-Net"), "2:1": ("FSL", "Det-Fly"),
+                                "3:1": ("FSN", "DUT"), "4:1": ("FSN", "TIB-Net"), "5:1": ("FSN", "Det-Fly")})
 
     def test_other_words(self):
-        self.assertEqual({c[0] for c in self.call("norm", "stop")[2]}, {"stop"})
+        self.assertEqual({c[0] for c in self.call("2", "stop")[2]}, {"stop"})
         self.assertEqual(self.call()[::2], (2, []))
-        code, text, calls = self.call("lock", "check", code='[ "$4" = TIB-Net ] && exit 1 || exit 0')
-        self.assertEqual((code, len(calls)), (1, 3))  # one dataset is missing: the other two are not held up
+        code, text, calls = self.call("1", "check", code='[ "$4" = TIB-Net ] && exit 1 || exit 0')
+        self.assertEqual((code, len(calls)), (1, 4))  # one dataset is missing: the other runs are not held up
         self.assertEqual(text.count("没有成功"), 1)
 
 
