@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from ScaleLoop_Suite.tools import relay as rl  # noqa: E402
 
-WHAT = {"B": "原生 R18", "FNG": "完整版（无增益）", "A1NG": "创新点 1", "A2": "创新点 2", "A3": "创新点 3", "A12NG": "创新点 1 + 2", "A1N": "创新点 1 + 细节归一化", "FNN": "完整版 + 细节归一化"}
+WHAT = {"B": "原生 R18", "FNG": "完整版（无增益）", "A1NG": "创新点 1", "A2": "创新点 2", "A3": "创新点 3", "A12NG": "创新点 1 + 2", "A1N": "创新点 1 + 细节归一化", "FNN": "完整版 + 细节归一化",
+        "FSN": "可学习形状 + 细节归一化", "FSA": "可学习形状，第一层卷积核随图片调整"}
 
 
 def held(top):

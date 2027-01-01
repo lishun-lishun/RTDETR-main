@@ -140,7 +140,7 @@ class DatasetTest(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "posix", "bash")
 class ShapesScriptTest(unittest.TestCase):
-    def call(self, *words, code="exit 0"):
+    def call(self, *words, code="exit 0", script="run_shapes.sh", **env):
         """The commands that the script would run, taken down by a python that does nothing else."""
         import subprocess
 
@@ -148,8 +148,8 @@ class ShapesScriptTest(unittest.TestCase):
             fake = Path(d) / "python"
             fake.write_text(f'#!/usr/bin/env bash\necho "$@" >> {d}/calls\necho "output $5"\n{code}\n')
             fake.chmod(0o755)
-            p = subprocess.run(["bash", str(ROOT / "ScaleLoop_Suite/run_shapes.sh"), *words], capture_output=True, text=True, encoding="utf-8",
-                               env=dict(os.environ, PATH=f"{d}:{os.environ['PATH']}"))
+            p = subprocess.run(["bash", str(ROOT / "ScaleLoop_Suite" / script), *words], capture_output=True, text=True, encoding="utf-8",
+                               env=dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", **env))
             calls = Path(d) / "calls"
             return p.returncode, p.stdout, [c.split()[1:] for c in calls.read_text().splitlines()] if calls.exists() else []
 
@@ -173,6 +173,29 @@ class ShapesScriptTest(unittest.TestCase):
         code, text, calls = self.call("1", "check", code='[ "$4" = TIB-Net ] && exit 1 || exit 0')
         self.assertEqual((code, len(calls)), (1, 4))  # one dataset is missing: the other runs are not held up
         self.assertEqual(text.count("没有成功"), 1)
+
+    def test_five_seeds_on_three_datasets(self):
+        """Every dataset gets the seeds 6-10 once, all runs fit at the same time, no card has more than two, no two relays share a folder."""
+        runs, load, folders = [], {}, set()
+        for batch, allowed in (("1", "0123"), ("2", "4567")):
+            code, text, calls = self.call(batch, script="run_seeds.sh")
+            self.assertEqual((code, len(calls)), (0, 3))
+            for do, _, data, _, gpu, _, seeds, _, arm in calls:
+                self.assertEqual((do, arm), ("start", "FSA"))
+                slots = relay.places(gpu)
+                self.assertTrue(set(slots) <= set(allowed))
+                self.assertEqual(sum(slots.values()), len(seeds.split(",")))
+                folders.add((data, tuple(slots)))
+                for g, n in slots.items():
+                    load[g] = load.get(g, 0) + n
+                for s in seeds.split(","):
+                    relay.Run(f"{arm}_s{s}", ROOT / "runs")
+                    runs.append((data, int(s)))
+        self.assertEqual(sorted(runs), sorted((d, s) for d in ("DUT", "TIB-Net", "Det-Fly") for s in range(6, 11)))
+        self.assertEqual((set(load), max(load.values()), len(folders)), (set("01234567"), 2, 6))
+        self.assertEqual({c[-1] for c in self.call("1", script="run_seeds.sh", ARM="FNN")[2]}, {"FNN"})
+        self.assertEqual({c[0] for c in self.call("2", "stop", script="run_seeds.sh")[2]}, {"stop"})
+        self.assertEqual(self.call(script="run_seeds.sh")[::2], (2, []))
 
 
 if __name__ == "__main__":

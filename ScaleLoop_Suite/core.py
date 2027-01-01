@@ -6,6 +6,8 @@ octave    target (x, y) of the detail normalisation of the first layer, the same
           of the detail gain; the two are not combined. A third number is the logarithm of the largest gain, 1 without it.
 sizes     "learned"  every 3x3 filter of the backbone and the pyramid learns the sizes of the nine spatial patterns of its kernel (shapes.py)
           "locked"  the same, but the sharpness of a filter stays that of its kernel; "locked-early"  only in the layers of stride 2 and 4
+adapt     "first"  the first convolution scales the nine patterns of its learned kernels for every image, the same in training and at inference
+          (adaptive.py). It takes the place of octave: the image is not changed and there is no target, the learned sizes are the target
 tail      "recurrent"  S3, S4 and S5 are 128 channels wide and are ONE stage applied three times. The 3x3 kernels at stride 1 are shared; the
                        entry of every stage (stride 2) and all BatchNorms are its own. Two measurements on native R18 (val): the detector
                        uses 32 of the 512 directions of S5 and 64 of the 256 of S4, and only 12 % of the training boxes are 64 px or larger,
@@ -36,7 +38,7 @@ import torch
 import torch.nn as nn
 
 from BalanceConv_Suite.core import balance_, fan_in
-from ScaleLoop_Suite import parts, shapes, whiten
+from ScaleLoop_Suite import adaptive, parts, shapes, whiten
 from ScaleLoop_Suite.detail_norm import attach_detail_norm
 from SizeWise_Suite import core as sizewise
 from ultralytics.nn.modules.block import BasicBlock, Blocks
@@ -55,7 +57,7 @@ WIDTH = 128
 
 def settings(cfg):
     cfg = dict(DEFAULTS, **(cfg or {}))
-    octave, depth, context, coordinates, sizes = (cfg.pop(k, None) for k in ("octave", "depth", "context", "coordinates", "sizes"))
+    octave, depth, context, coordinates, sizes, adapt = (cfg.pop(k, None) for k in ("octave", "depth", "context", "coordinates", "sizes", "adapt"))
     extra = {k: cfg.pop(k, None) for k in parts.CHOICES}
     if set(cfg) != set(DEFAULTS):
         raise ValueError(f"Unknown keys {sorted(set(cfg) - set(DEFAULTS))}")
@@ -65,7 +67,7 @@ def settings(cfg):
     if cfg["tail"] is None or any(rest.values()):
         rest = sizewise.settings(rest)
     out = dict(rest, tail=cfg["tail"])
-    # octave, depth, context, coordinates, sizes and the parts are only recorded when they are used: the settings of the runs without them stay as they were
+    # octave, depth, context, coordinates, sizes, adapt and the parts are only recorded when they are used: the settings of the runs without them stay as they were
     if context not in CONTEXTS:
         raise ValueError(f"context: one of {CONTEXTS}")
     if context is not None:
@@ -101,6 +103,12 @@ def settings(cfg):
         if out["balance"] != "backbone" or out["gain"] or coordinates is not None:
             raise ValueError("sizes need the balanced backbone without the detail gain and without coordinates")
         out["sizes"] = sizes
+    if adapt not in adaptive.CHOICES:
+        raise ValueError(f"adapt: one of {adaptive.CHOICES}")
+    if adapt is not None:
+        if sizes != "learned" or octave is not None:
+            raise ValueError("adapt needs learned sizes and replaces octave")
+        out["adapt"] = adapt
     return out
 
 
@@ -187,6 +195,8 @@ def attach(model, cfg, seed=0):
             whiten.attach_whiten(model, cfg["coordinates"])
         if "sizes" in cfg:
             shapes.attach_shapes(model, cfg["sizes"])
+        if "adapt" in cfg:
+            adaptive.attach_adaptive(model)
     model.__class__ = ScaleLoopModel
     model.loop_cfg = cfg
     model.yaml["scale_loop"] = dict(cfg)  # recorded in every checkpoint

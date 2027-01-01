@@ -10,7 +10,7 @@
             train/images or train, the labels are YOLO txt files in labels/train, train/labels or train
   --seeds   6 by default; 6,7,8 trains one pair after the other
   --gpu     6 = both on card 6; 1:1,2:1 = one run on each of two cards
-  --arms    B,FNG by default. FNG with learned shapes: FSN with detail normalisation, FSL and FSQ with locked sharpness (run_shapes.sh).
+  --arms    B,FNG by default. FNG with learned shapes: FSN with detail normalisation, FSA with the normalisation inside the first convolution, FSL and FSQ with locked sharpness.
             Ablation of FSN: FNN = FNG with the detail normalisation only, A1N = innovation 1 with it, A1NG = innovation 1
 
 Both runs get the same images, order, augmentation, loss, optimiser and steps: the locked recipe of train_one.py. Only the network differs.
@@ -35,7 +35,7 @@ from ScaleLoop_Suite.tools import relay as rl  # noqa: E402
 from ScaleLoop_Suite.tools.remaining import report  # noqa: E402
 from UAV_Geometry_8Backbones_Suite.runtime import SMOKE_SAMPLES  # noqa: E402
 
-ARMS = {"B": "原生 R18", "FNG": "完整版（无增益）", "FSL": "可学习形状，锁锐度（所有层）", "FSQ": "可学习形状，锁锐度（前几层）", "FSN": "可学习形状 + 细节归一化",
+ARMS = {"B": "原生 R18", "FNG": "完整版（无增益）", "FSL": "可学习形状，锁锐度（所有层）", "FSQ": "可学习形状，锁锐度（前几层）", "FSN": "可学习形状 + 细节归一化", "FSA": "可学习形状，第一层卷积核随图片调整",
         "A1NG": "创新点 1", "A1N": "创新点 1 + 细节归一化", "FNN": "完整版 + 细节归一化（不带可学习形状）"}
 SPLIT = {"DUT": (5200, 2600, 2200), "Det-Fly": (8360, 929, 3981), "TIB-Net": (2138, 712, 712)}  # images in train, val, test of the runs so far
 IMAGES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}

@@ -18,7 +18,7 @@ from BalanceConv_Suite.core import BalancedConv2d, fan_in  # noqa: E402
 from PhaseFDR_Suite.tests.test_phase_fdr import SIZE, batch, native, overlapping_targets  # noqa: E402
 from ScaleLoop_Suite import core  # noqa: E402
 from ScaleLoop_Suite import detail_norm as dn  # noqa: E402
-from ScaleLoop_Suite import parts, shapes, whiten  # noqa: E402
+from ScaleLoop_Suite import adaptive, parts, shapes, whiten  # noqa: E402
 from ScaleLoop_Suite.specs import ARMS, EXPERIMENTS, resolve  # noqa: E402
 from ScaleLoop_Suite.tools import compare  # noqa: E402
 
@@ -461,16 +461,17 @@ class DetailNormTest(unittest.TestCase):
         """Checkpoints of the other arms compare their settings on resume: no new key may appear there."""
         for name, cfg in ARMS.items():
             if cfg:
-                self.assertEqual(set(core.settings(cfg)) - {"octave", "depth", "context", "coordinates", "sizes", *parts.CHOICES}, {"balance", "gain", "neck", "decoder", "tail"}, name)
+                self.assertEqual(set(core.settings(cfg)) - {"octave", "depth", "context", "coordinates", "sizes", "adapt", *parts.CHOICES}, {"balance", "gain", "neck", "decoder", "tail"}, name)
                 self.assertEqual({k: v for k, v in core.settings(cfg).items() if k in parts.CHOICES}, {k: v for k, v in cfg.items() if k in parts.CHOICES}, name)
                 self.assertEqual("octave" in core.settings(cfg), name in ("FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FNN_FullNormOnly", "A1N_BackboneNormOnly"), name)
-                self.assertEqual("sizes" in core.settings(cfg), name in ("FSN_ShapesDetailNorm", "FSL_ShapesLocked", "FSQ_ShapesLockedEarly"), name)
+                self.assertEqual("sizes" in core.settings(cfg), name in ("FSN_ShapesDetailNorm", "FSA_ShapesAdaptive", "FSL_ShapesLocked", "FSQ_ShapesLockedEarly"), name)
+                self.assertEqual("adapt" in core.settings(cfg), name == "FSA_ShapesAdaptive", name)
                 self.assertEqual("depth" in core.settings(cfg), name in ("FNGD_FullDeeper", "A1NGD_BackboneDeeper"), name)
                 self.assertEqual("context" in core.settings(cfg), name.startswith(("FNQ", "FL")), name)
                 self.assertEqual("coordinates" in core.settings(cfg), name.startswith("FLC"), name)
         import json
 
-        for name in ("FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FNN_FullNormOnly", "A1N_BackboneNormOnly", "FSL_ShapesLocked", "FNQ_FullNoEncoder", "FNQA_FineSceneOneLayer", "FLWD_LiteWideOnOff", "FLC_LiteWhite", "FLCN_LiteWhiteAll", "FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
+        for name in ("FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FNN_FullNormOnly", "A1N_BackboneNormOnly", "FSA_ShapesAdaptive", "FSL_ShapesLocked", "FNQ_FullNoEncoder", "FNQA_FineSceneOneLayer", "FLWD_LiteWideOnOff", "FLC_LiteWhite", "FLCN_LiteWhiteAll", "FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
             cfg = core.settings(ARMS[name])
             self.assertEqual(json.loads(json.dumps(cfg)), cfg)
             self.assertEqual(core.settings(cfg), cfg)
@@ -542,6 +543,128 @@ class ShapesTest(unittest.TestCase):
                 y = torch.rand(1, c[2].in_channels, 16, 16)
                 self.assertTrue(torch.equal(c[2](y), c[2].merged()(y)))
             self.assertFalse(self.shaped(shapes.plain(m)))
+
+
+class AdaptiveTest(unittest.TestCase):
+    ARM = ARMS["FSA_ShapesAdaptive"]
+
+    @staticmethod
+    def factors(x):
+        """ln g without limits from its definition, written independently, from the lines that the layer reads."""
+        y = 255 * (x.double() * torch.tensor([0.299, 0.587, 0.114], dtype=torch.float64).view(1, 3, 1, 1)).sum(1)
+        out = []
+        for z in (y.transpose(1, 2)[:, 1::5], y[:, 1::5]):  # along y, along x
+            a, b, c, d, e = (z[:, :, i : z.shape[2] - 4 + i] for i in range(5))
+            w, s, k = ((v.square().mean((1, 2)) + adaptive.NOISE).sqrt() for v in ((e + 2 * d - 2 * b - a) / math.sqrt(10), (d - b) / math.sqrt(2), (b - 2 * c + d) / math.sqrt(6)))
+            out.append(torch.stack([torch.zeros_like(w), (w / s).log() + adaptive.MIDDLE[0], (w / k).log() + adaptive.MIDDLE[1]], 1))
+        return torch.stack(out, 1)
+
+    @staticmethod
+    def sized(m, seed=0):
+        """Sizes as after training."""
+        g = torch.Generator().manual_seed(seed)
+        with torch.no_grad():
+            for c in ShapesTest.shaped(m):
+                c.shape.copy_(0.02 * torch.randn(c.shape.shape, generator=g))
+        return m
+
+    def test_start_and_parameters(self):
+        """The weights of FSN; the learned sizes are the only new numbers against FNG; the image reaches the first layer unchanged."""
+        a, b = build(self.ARM, 6), build(ARMS["FSN_ShapesDetailNorm"], 6)
+        pa, pb = dict(a.named_parameters()), dict(b.named_parameters())
+        self.assertTrue(pa.keys() == pb.keys() and all(torch.equal(v, pb[k]) for k, v in pa.items()))
+        self.assertEqual((set(a.state_dict()), count(a)), (set(b.state_dict()), count(b)))
+        self.assertIs(type(a.model[0]), adaptive.AdaptiveShapesLayer)
+        self.assertFalse([1 for c in a.modules() if isinstance(c, dn.DetailNormLayer)])
+        c = build(ARMS["FNG_FullNoGain"], 6)
+        x, low, high = picture(2, SIZE), adaptive.LOW, adaptive.HIGH
+        try:
+            adaptive.LOW = adaptive.HIGH = 0.0  # g = 1: FNG
+            with torch.no_grad():
+                self.assertLess((a.eval().model[0](x) - c.eval().model[0](x)).abs().max().item(), 1e-5)
+        finally:
+            adaptive.LOW, adaptive.HIGH = low, high
+
+    def test_formula(self):
+        """The layer against the sum over the nine patterns written out, one kernel per image."""
+        m = self.sized(build(self.ARM)).double()
+        first, x = m.model[0], picture(3, 96).double()
+        with torch.no_grad():
+            g, e, c = self.factors(x).clamp(-1, 1.5).exp(), shapes.patterns().view(3, 3, 3, 3), first.conv
+            sizes = 1 + math.sqrt(512) * c.shape.view(-1, 3, 3)
+            w = c.scale * torch.einsum("bi,bj,fij,fcyx,ijyx,ijpq->bfcpq", g[:, 0], g[:, 1], sizes, c.latent, e, e)
+            self.assertLess((adaptive.kernels(c.weight, x) - w).abs().max().item(), 1e-12)
+            want = torch.cat([torch.nn.functional.conv2d(x[i : i + 1], w[i], stride=2, padding=1) for i in range(3)])
+            self.assertLess((first.respond(x) - want).abs().max().item(), 1e-12)
+            self.assertGreater((g.log().abs() > 0.05).sum().item(), 3)  # the factors do something here
+            self.assertEqual(first.respond(x).shape[2:], torch.Size((48, 48)))
+
+    def test_target_is_learned(self):
+        """Another middle is the same function with other sizes: there is no target to choose."""
+        m = build(self.ARM).double()
+        x, w, e = picture(3, 96).double(), m.model[0].conv.weight.detach(), shapes.patterns()
+        low, high, middle = adaptive.LOW, adaptive.HIGH, adaptive.MIDDLE
+        try:
+            adaptive.LOW, adaptive.HIGH = -9.0, 9.0
+            a = adaptive.kernels(w, x)
+            adaptive.MIDDLE = (middle[0] + 0.3, middle[1] - 0.7)
+            t = torch.tensor([0.0, 0.3, -0.7], dtype=torch.float64)
+            other = ((w.flatten(2) @ e.T) * (-(t[:, None] + t[None])).exp().flatten() @ e).view_as(w)
+            self.assertLess((adaptive.kernels(other, x) - a).abs().max().item(), 1e-12)
+        finally:
+            adaptive.LOW, adaptive.HIGH, adaptive.MIDDLE = low, high, middle
+
+    def test_middle(self):
+        """The two numbers belong to an ideal picture, spectrum 1 / f^2, halfway between no and one more bilinear interpolation."""
+        n = 1500
+        w = (torch.arange(n, dtype=torch.float64) + 0.5) / n * math.pi
+        p = (1 / (w[:, None] ** 2 + w[None] ** 2)).sum(1)
+        soft = 1 - (1 - w.cos()) / 3  # mean over the phase u of |1 - u + u e^iw|^2
+        resp = [(4 * w.sin() + 2 * (2 * w).sin()) ** 2 / 10, 2 * w.sin() ** 2, (2 - 2 * w.cos()) ** 2 / 6]
+        a, b = (torch.stack([(r * h * p).sum().log() / 2 for r in resp]) for h in (torch.ones_like(w), soft))
+        for got, want in zip(((a + b) / 2 - ((a + b) / 2)[0])[1:].tolist(), adaptive.MIDDLE):
+            self.assertAlmostEqual(got, want, places=2)
+
+    def test_removes_blur(self):
+        """What the filters answer to an image and to its blurred copy differs less than half as much as with fixed kernels; contrast changes nothing but the size."""
+        m = self.sized(build(self.ARM)).double()
+        first, x = m.model[0], picture(4, 256).double()
+        soft = x
+        for axis in (3, 2):
+            soft = soft - 0.35 * (soft - binomial(soft, axis))
+        with torch.no_grad():
+            fixed = lambda v: torch.nn.functional.conv2d(v, first.conv.weight, stride=2, padding=1)
+            gap = lambda f: (f(x)[..., 2:-2, 2:-2].square().mean((2, 3)) / f(soft)[..., 2:-2, 2:-2].square().mean((2, 3))).log().square().mean().sqrt().item()
+            self.assertLess(gap(first.respond), 0.5 * gap(fixed))
+            self.assertLess((first.respond(0.5 * x) / 0.5 - first.respond(x)).abs().max().item() / first.respond(x).abs().max().item(), 1e-2)
+
+    def test_flat_image_and_limits(self):
+        m = build(self.ARM).eval()
+        for x in (torch.full((1, 3, 32, 32), 0.4), torch.zeros(1, 3, 32, 32), torch.rand(1, 3, 32, 32), (torch.arange(32) % 2).float().expand(1, 3, 32, 32)):
+            f = adaptive.factors(x)
+            self.assertTrue(torch.isfinite(f).all() and f.min() >= adaptive.LOW and f.max() <= adaptive.HIGH and f[:, :, 0].abs().max() == 0)
+            with torch.no_grad():
+                self.assertTrue(torch.isfinite(m.model[0](x)).all())
+        self.assertGreater(adaptive.pattern_gains(torch.rand(2, 3, 32, 32).half()).dtype.itemsize, 2)  # energies never in FP16
+
+    def test_same_in_training_and_inference(self):
+        """No random numbers, no state, no gradient into the factors; each image on its own; the fused model is the same function."""
+        m = self.sized(build(self.ARM))
+        x, first = picture(3, SIZE), m.model[0]
+        state = torch.get_rng_state()
+        with torch.no_grad():
+            a = m.train().model[0].respond(x)
+            b = m.eval().model[0].respond(x)
+            self.assertTrue(torch.equal(a, b) and torch.equal(torch.get_rng_state(), state))
+            self.assertLess((first.respond(x[1:2]) - a[1:2]).abs().max().item(), 1e-5)
+            before, layer = m(x)[0], first(x)
+            r = copy.deepcopy(m).fuse(verbose=False)
+            self.assertIs(type(r.model[0]), adaptive.AdaptiveShapesLayer)
+            self.assertFalse(hasattr(r.model[0], "norm") or ShapesTest.shaped(r))
+            self.assertLess((r.model[0](x) - layer).abs().max().item(), 1e-4)
+            self.assertLess((r(x)[0][..., 4].amax(1) - before[..., 4].amax(1)).abs().max().item(), 1e-3)
+        first.train().respond(x).square().sum().backward()
+        self.assertTrue(first.conv.shape.grad.abs().sum(0).min() > 0)  # every pattern of the kernels learns
 
 
 class TrainingTest(unittest.TestCase):
@@ -639,7 +762,7 @@ class ModelTest(unittest.TestCase):
 
     def test_bad_settings(self):
         for cfg in ({}, dict(tail="wide"), dict(tail="recurrent", context="all"), dict(tail="recurrent", fine="thrice"), dict(tail="recurrent", scene="answer"), dict(tail="recurrent", steps="shared"), dict(tail="recurrent", stem="crelu"), dict(start="loop"), dict(tail="narrow", start="loop"), dict(tail="recurrent", start="loop", fine="twice"), dict(neck="shared+detail"), dict(unknown=1), dict(tail="recurrent", octave=(0.0,)),
-                    dict(tail="recurrent", octave=(0.0, float("nan"))), dict(tail="recurrent", octave=(0.0, 0.0, 0.0)), dict(tail="recurrent", sizes="learned"), dict(balance="backbone", sizes="fixed"), dict(balance="backbone", gain=(0.0, 1.0), sizes="learned"), dict(tail="recurrent", depth=(3, 3)), dict(tail="recurrent", depth=(1, 2, 2)),
+                    dict(tail="recurrent", octave=(0.0, float("nan"))), dict(tail="recurrent", octave=(0.0, 0.0, 0.0)), dict(tail="recurrent", sizes="learned"), dict(balance="backbone", sizes="fixed"), dict(balance="backbone", gain=(0.0, 1.0), sizes="learned"), dict(balance="backbone", adapt="first"), dict(balance="backbone", sizes="locked", adapt="first"), dict(balance="backbone", sizes="learned", adapt="all"), dict(balance="backbone", sizes="learned", adapt="first", octave=(0.0, 0.0)), dict(tail="recurrent", depth=(3, 3)), dict(tail="recurrent", depth=(1, 2, 2)),
                     dict(tail="recurrent", depth=(3.0, 3, 3)), dict(tail="narrow", depth=(3, 3, 3)), dict(balance="backbone", depth=(3, 3, 3)), dict(balance="backbone", gain=(0.0, 1.0), octave=(0.0, 0.0))):
             with self.assertRaises(ValueError):
                 core.attach(native(), cfg)
@@ -649,7 +772,7 @@ class ModelTest(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("SCALELOOP_CUDA") == "1", "needs a free GPU")
     def test_cuda_precision(self):
         x = torch.rand(2, 3, SIZE, SIZE).cuda()
-        for name in ("FS_FullSharedNeck", "F_Full", "A1_Backbone", "FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FNN_FullNormOnly", "A1N_BackboneNormOnly", "FSL_ShapesLocked", "FSQ_ShapesLockedEarly", "FNQ_FullNoEncoder", "FNQA_FineSceneOneLayer", "FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
+        for name in ("FS_FullSharedNeck", "F_Full", "A1_Backbone", "FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FNN_FullNormOnly", "A1N_BackboneNormOnly", "FSA_ShapesAdaptive", "FSL_ShapesLocked", "FSQ_ShapesLockedEarly", "FNQ_FullNoEncoder", "FNQA_FineSceneOneLayer", "FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
             m = build(ARMS[name]).cuda().train()
             m.loss(batch(device="cuda"))[0].backward()
             m.eval()
