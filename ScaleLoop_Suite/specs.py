@@ -34,6 +34,10 @@ ARMS = {
     # FNG whose filters learn the sizes of their spatial patterns. The sharpness is kept in check by the detail normalisation of the image (N, one target for all
     # datasets) or by locking it in every filter (L), in those of stride 2 and 4 only (Q). Control FNG
     "FSN_ShapesDetailNorm": dict(balance="backbone", gain=None, octave=(0.024, 0.024, 1.5), sizes="learned", **LOOP, **DECODER, **NECK),
+    # Ablation of FSN without the learned sizes: its normalisation (same target and limits) on FNG, and on innovation 1 alone. FSN - FNN is what the sizes add,
+    # FNN - FNG and A1N - A1NG what the normalisation adds
+    "FNN_FullNormOnly": dict(balance="backbone", gain=None, octave=(0.024, 0.024, 1.5), **LOOP, **DECODER, **NECK),
+    "A1N_BackboneNormOnly": dict(balance="backbone", gain=None, octave=(0.024, 0.024, 1.5), **LOOP),
     "FSL_ShapesLocked": dict(balance="backbone", gain=None, sizes="locked", **LOOP, **DECODER, **NECK),
     "FSQ_ShapesLockedEarly": dict(balance="backbone", gain=None, sizes="locked-early", **LOOP, **DECODER, **NECK),
     "FNQ_FullNoEncoder": dict(balance="backbone", gain=None, context="queries", **LOOP, **DECODER, **NECK),  # FNG without the encoder layer; control FNG

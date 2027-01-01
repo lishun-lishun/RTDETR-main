@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 SIZES = (("<8", 0, 8), ("8-16", 8, 16), ("16-32", 16, 32), ("32-64", 32, 64), (">=64", 64, 1e5))
 COLUMNS = ("mAP50:95", "mAP50", "mAP75", "mAP85", "P", "R", *(n for n, _, _ in SIZES))
-PAIRS = (("FNGD", "FNG"), ("A1NGD", "A1NG"), ("FNG", "FS"), ("FNG", "A12NG"), ("FNG", "A1NG"), ("A12NG", "A1NG"), ("FSL", "FNG"), ("FSN", "FNG"), ("FSQ", "FNG"))  # compared as well when both are there
+PAIRS = (("FNGD", "FNG"), ("A1NGD", "A1NG"), ("FNG", "FS"), ("FNG", "A12NG"), ("FNG", "A1NG"), ("A12NG", "A1NG"), ("FSL", "FNG"), ("FSN", "FNG"), ("A1N", "A1NG"), ("FNN", "FNG"), ("FSN", "FNN"), ("FNN", "A1N"), ("FSQ", "FNG"))  # compared as well when both are there
 LAST = 20  # epochs in the comparison of the training records
 
 

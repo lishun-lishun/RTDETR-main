@@ -81,7 +81,7 @@ class TailTest(unittest.TestCase):
 
     def test_parameters(self):
         """Shared weights count once."""
-        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("A1_Backbone", 9.79), ("FNG_FullNoGain", 7.10), ("FSN_ShapesDetailNorm", 7.12), ("FSL_ShapesLocked", 7.12), ("FSQ_ShapesLockedEarly", 7.12), ("A1NG_BackboneNoGain", 9.79), ("A12NG_BackboneNeckNoGain", 7.10), ("FDN_FullDetailNorm", 7.10), ("FNQ_FullNoEncoder", 6.31), ("FNQFS_FineScene", 6.68), ("FNQSL_SceneOneLayer", 4.42), ("FNQFL_FineOneLayer", 4.06), ("FNQA_FineSceneOneLayer", 4.43), ("FL_Lite", 4.06), ("FLD_LiteOnOff", 4.09), ("FLW_LiteWide", 4.14), ("FLWD_LiteWideOnOff", 4.19), ("FNGD_FullDeeper", 7.10), ("A1NGD_BackboneDeeper", 9.79), ("FSW_NarrowTail", 7.99), ("A2_Neck", 17.40), ("A3_Decoder", 20.08), ("A23_NeckDecoder", 17.40), ("A12_BackboneNeck", 7.10), ("A13_BackboneDecoder", 9.79)):
+        for name, want in (("QG_Backbone", 20.08), ("FS_FullSharedNeck", 7.10), ("F_Full", 9.85), ("A1_Backbone", 9.79), ("FNG_FullNoGain", 7.10), ("FSN_ShapesDetailNorm", 7.12), ("FSL_ShapesLocked", 7.12), ("FSQ_ShapesLockedEarly", 7.12), ("A1NG_BackboneNoGain", 9.79), ("A12NG_BackboneNeckNoGain", 7.10), ("FDN_FullDetailNorm", 7.10), ("FNN_FullNormOnly", 7.10), ("A1N_BackboneNormOnly", 9.79), ("FNQ_FullNoEncoder", 6.31), ("FNQFS_FineScene", 6.68), ("FNQSL_SceneOneLayer", 4.42), ("FNQFL_FineOneLayer", 4.06), ("FNQA_FineSceneOneLayer", 4.43), ("FL_Lite", 4.06), ("FLD_LiteOnOff", 4.09), ("FLW_LiteWide", 4.14), ("FLWD_LiteWideOnOff", 4.19), ("FNGD_FullDeeper", 7.10), ("A1NGD_BackboneDeeper", 9.79), ("FSW_NarrowTail", 7.99), ("A2_Neck", 17.40), ("A3_Decoder", 20.08), ("A23_NeckDecoder", 17.40), ("A12_BackboneNeck", 7.10), ("A13_BackboneDecoder", 9.79)):
             self.assertAlmostEqual(count(build(ARMS[name])) / 1e6, want, delta=0.01, msg=name)
 
     def test_arms_without_gain(self):
@@ -434,20 +434,43 @@ class DetailNormTest(unittest.TestCase):
             self.assertTrue(torch.equal(a(x)[0], b(dn.normalise(x))[0]))  # still there after fusing
         self.assertEqual(count(a), count(b))
 
+    def test_ablation_of_the_normalisation(self):
+        """FNN and A1N start from the weights of FNG and A1NG and only read the image that FSN reads; FSN has nothing but the learned sizes on top of FNN."""
+        x, fsn, norm = picture(2, SIZE), ARMS["FSN_ShapesDetailNorm"], dict(target=(0.024, 0.024), high=math.exp(1.5) - 1)
+        self.assertEqual({**ARMS["FNN_FullNormOnly"], "sizes": "learned"}, fsn)
+        self.assertEqual({k: v for k, v in ARMS["A1N_BackboneNormOnly"].items() if k != "octave"}, ARMS["A1NG_BackboneNoGain"])
+        self.assertEqual(ARMS["A1N_BackboneNormOnly"]["octave"], fsn["octave"])
+        seen = []
+        c = build(fsn, 6)
+        c.model[0].conv.register_forward_pre_hook(lambda _, v: seen.append(v[0]))
+        with torch.no_grad():
+            c.eval().model[0](x)
+        for name, plain in (("FNN_FullNormOnly", "FNG_FullNoGain"), ("A1N_BackboneNormOnly", "A1NG_BackboneNoGain")):
+            a, b = build(ARMS[name], 6), build(ARMS[plain], 6)
+            pa, pb = dict(a.named_parameters()), dict(b.named_parameters())
+            self.assertTrue(pa.keys() == pb.keys() and all(torch.equal(v, pb[k]) for k, v in pa.items()), name)
+            a.model[0].conv.register_forward_pre_hook(lambda _, v: seen.append(v[0]))
+            a.eval(), b.eval()
+            with torch.no_grad():
+                y = a(x)[0]
+                self.assertTrue(torch.equal(seen[-1], seen[0]), name)
+                self.assertTrue(torch.equal(y, b(dn.normalise(x, **norm))[0]), name)
+                self.assertFalse(torch.equal(y, b(x)[0]), name)
+
     def test_old_settings_unchanged(self):
         """Checkpoints of the other arms compare their settings on resume: no new key may appear there."""
         for name, cfg in ARMS.items():
             if cfg:
                 self.assertEqual(set(core.settings(cfg)) - {"octave", "depth", "context", "coordinates", "sizes", *parts.CHOICES}, {"balance", "gain", "neck", "decoder", "tail"}, name)
                 self.assertEqual({k: v for k, v in core.settings(cfg).items() if k in parts.CHOICES}, {k: v for k, v in cfg.items() if k in parts.CHOICES}, name)
-                self.assertEqual("octave" in core.settings(cfg), name in ("FDN_FullDetailNorm", "FSN_ShapesDetailNorm"), name)
+                self.assertEqual("octave" in core.settings(cfg), name in ("FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FNN_FullNormOnly", "A1N_BackboneNormOnly"), name)
                 self.assertEqual("sizes" in core.settings(cfg), name in ("FSN_ShapesDetailNorm", "FSL_ShapesLocked", "FSQ_ShapesLockedEarly"), name)
                 self.assertEqual("depth" in core.settings(cfg), name in ("FNGD_FullDeeper", "A1NGD_BackboneDeeper"), name)
                 self.assertEqual("context" in core.settings(cfg), name.startswith(("FNQ", "FL")), name)
                 self.assertEqual("coordinates" in core.settings(cfg), name.startswith("FLC"), name)
         import json
 
-        for name in ("FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FSL_ShapesLocked", "FNQ_FullNoEncoder", "FNQA_FineSceneOneLayer", "FLWD_LiteWideOnOff", "FLC_LiteWhite", "FLCN_LiteWhiteAll", "FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
+        for name in ("FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FNN_FullNormOnly", "A1N_BackboneNormOnly", "FSL_ShapesLocked", "FNQ_FullNoEncoder", "FNQA_FineSceneOneLayer", "FLWD_LiteWideOnOff", "FLC_LiteWhite", "FLCN_LiteWhiteAll", "FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
             cfg = core.settings(ARMS[name])
             self.assertEqual(json.loads(json.dumps(cfg)), cfg)
             self.assertEqual(core.settings(cfg), cfg)
@@ -626,7 +649,7 @@ class ModelTest(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("SCALELOOP_CUDA") == "1", "needs a free GPU")
     def test_cuda_precision(self):
         x = torch.rand(2, 3, SIZE, SIZE).cuda()
-        for name in ("FS_FullSharedNeck", "F_Full", "A1_Backbone", "FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FSL_ShapesLocked", "FSQ_ShapesLockedEarly", "FNQ_FullNoEncoder", "FNQA_FineSceneOneLayer", "FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
+        for name in ("FS_FullSharedNeck", "F_Full", "A1_Backbone", "FDN_FullDetailNorm", "FSN_ShapesDetailNorm", "FNN_FullNormOnly", "A1N_BackboneNormOnly", "FSL_ShapesLocked", "FSQ_ShapesLockedEarly", "FNQ_FullNoEncoder", "FNQA_FineSceneOneLayer", "FNGD_FullDeeper", "A1NGD_BackboneDeeper"):
             m = build(ARMS[name]).cuda().train()
             m.loss(batch(device="cuda"))[0].backward()
             m.eval()
