@@ -15,6 +15,13 @@ interpolation (-0.094). With the upper limit e^1.5 it closes the gap between tra
 A change of contrast leaves k alone. BatchNorm cannot do this: its statistics belong to a batch in training and to the training set at inference.
 
 Cost: the energies are read from every 5th row (x axis) and every 5th column (y axis), and the two gains become one 3x3 kernel per image.
+
+Two forms with the same weights:
+  DetailNormLayer  the image is filtered, then the first convolution reads it
+  NormConvLayer    (arms FSNC, A1C) the image stays as it is, the first convolution makes its own kernel for every image:
+                   y = x * W(x),   W(x) = W conv K(x),   K(x) = T0 + kx T1 + ky T2 + kx ky T3
+                   W is the trained 3x3 kernel, W(x) is 5x5, the four T are fixed. W(x) is linear in W, so W is trained like in any convolution.
+Inside the image both give the same numbers (convolution is associative); the outermost ring of cells differs, where the padding of the image enters.
 """
 
 import functools
@@ -107,9 +114,50 @@ class DetailNormLayer(ConvNormLayer):
         return super().forward_fuse(normalise(x, self.target, self.high))
 
 
-def attach_detail_norm(model, target, reach=1.0):
-    """reach: the first octave is multiplied by e^reach at most."""
+@functools.lru_cache(maxsize=16)
+def _spread(device, dtype):
+    """(4, 9, 25): the 5x5 kernel that each of the nine places of a 3x3 kernel turns into under T0 .. T3."""
+    with torch.inference_mode(False):
+        one, fine = torch.tensor([0.0, 1.0, 0.0], dtype=torch.float64), torch.tensor([-0.25, 0.5, -0.25], dtype=torch.float64)
+        out = torch.zeros(4, 9, 5, 5, dtype=torch.float64)
+        for t, (y, x) in enumerate(((one, one), (one, fine), (fine, one), (fine, fine))):
+            for p in range(9):
+                out[t, p, p // 3 : p // 3 + 3, p % 3 : p % 3 + 3] = y[:, None] * x[None]
+        return out.flatten(2).to(device, dtype)
+
+
+class NormConvLayer(ConvNormLayer):
+    """The first ConvNormLayer with the normalisation inside its convolution; it stays when BatchNorm is fused into the kernel."""
+
+    def kernels(self, x):
+        """W(x), (B, filters, 3, 25)"""
+        w = self.conv.weight
+        w = w.float() if w.dtype == torch.float16 else w
+        with torch.no_grad():
+            kx, ky = gains(x, self.target, self.high).to(w.dtype).unbind(1)
+            spread = torch.einsum("bt,tpq->bpq", torch.stack([torch.ones_like(kx), kx, ky, kx * ky], 1), _spread(w.device, w.dtype))
+        return w.flatten(2)[None] @ spread[:, None]
+
+    def respond(self, x):
+        b, c, h, w = x.shape
+        with torch.autocast(x.device.type, enabled=False):
+            k = self.kernels(x).reshape(-1, c, 5, 5)
+        y = F.conv2d(x.reshape(1, b * c, h, w), k.to(x.dtype), stride=2, padding=2, groups=b)
+        return y.view(b, -1, *y.shape[2:])
+
+    def forward(self, x):
+        return self.act(self.norm(self.respond(x)))
+
+    def forward_fuse(self, x):
+        y = self.respond(x)
+        return self.act(y + self.conv.bias.to(y.dtype).view(1, -1, 1, 1))
+
+
+def attach_detail_norm(model, target, reach=1.0, inside=False):
+    """reach: the first octave is multiplied by e^reach at most. inside: the normalisation is done by the first convolution itself."""
     first = model.model[0]
     if type(first) is not ConvNormLayer or first.conv.in_channels != 3:
         raise TypeError("Expected the native first layer")
-    first.__class__, first.target, first.high = DetailNormLayer, tuple(target), math.exp(reach) - 1
+    if inside and (first.conv.kernel_size, first.conv.stride, first.conv.padding, first.conv.bias) != ((3, 3), (2, 2), (1, 1), None):
+        raise TypeError("Expected a first convolution of 3x3 with stride 2")
+    first.__class__, first.target, first.high = NormConvLayer if inside else DetailNormLayer, tuple(target), math.exp(reach) - 1

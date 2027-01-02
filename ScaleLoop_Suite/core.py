@@ -4,6 +4,7 @@ small targets; one forward path, native loss.
 backbone  Balanced convolutions, with or without the training-only detail gain (BalanceConv_Suite).
 octave    target (x, y) of the detail normalisation of the first layer, the same in training and at inference (detail_norm.py). It takes the place
           of the detail gain; the two are not combined. A third number is the logarithm of the largest gain, 1 without it.
+inside    True  the normalisation is done by the first convolution itself, with one 5x5 kernel per image; the image is not changed
 sizes     "learned"  every 3x3 filter of the backbone and the pyramid learns the sizes of the nine spatial patterns of its kernel (shapes.py)
           "locked"  the same, but the sharpness of a filter stays that of its kernel; "locked-early"  only in the layers of stride 2 and 4
 adapt     "first"  the first convolution scales the nine patterns of its learned kernels for every image, the same in training and at inference
@@ -57,7 +58,8 @@ WIDTH = 128
 
 def settings(cfg):
     cfg = dict(DEFAULTS, **(cfg or {}))
-    octave, depth, context, coordinates, sizes, adapt = (cfg.pop(k, None) for k in ("octave", "depth", "context", "coordinates", "sizes", "adapt"))
+    octave, inside, depth, context, coordinates, sizes, adapt = (
+        cfg.pop(k, None) for k in ("octave", "inside", "depth", "context", "coordinates", "sizes", "adapt"))
     extra = {k: cfg.pop(k, None) for k in parts.CHOICES}
     if set(cfg) != set(DEFAULTS):
         raise ValueError(f"Unknown keys {sorted(set(cfg) - set(DEFAULTS))}")
@@ -67,7 +69,7 @@ def settings(cfg):
     if cfg["tail"] is None or any(rest.values()):
         rest = sizewise.settings(rest)
     out = dict(rest, tail=cfg["tail"])
-    # octave, depth, context, coordinates, sizes, adapt and the parts are only recorded when they are used: the settings of the runs without them stay as they were
+    # octave, inside, depth, context, coordinates, sizes, adapt and the parts are only recorded when they are used: the settings of the runs without them stay as they were
     if context not in CONTEXTS:
         raise ValueError(f"context: one of {CONTEXTS}")
     if context is not None:
@@ -91,6 +93,10 @@ def settings(cfg):
         if len(octave) not in (2, 3) or not all(math.isfinite(v) for v in octave) or min(octave[2:], default=1) <= 0 or out["gain"]:
             raise ValueError("octave: two finite numbers, a third one above 0 if wanted, and not together with gain")
         out["octave"] = octave
+    if inside not in (None, True) or inside and octave is None:
+        raise ValueError("inside: True or left out, and only together with octave")
+    if inside:
+        out["inside"] = True
     if coordinates not in whiten.SCOPES:
         raise ValueError(f"coordinates: one of {whiten.SCOPES}")
     if coordinates is not None:
@@ -177,7 +183,7 @@ def attach(model, cfg, seed=0):
         if cfg["tail"]:
             _attach_tail(model, seed, reference if cfg["balance"] else None, cfg["tail"] == "recurrent", cfg.get("depth"))
         if "octave" in cfg:
-            attach_detail_norm(model, cfg["octave"][:2], *cfg["octave"][2:])
+            attach_detail_norm(model, cfg["octave"][:2], *cfg["octave"][2:], inside="inside" in cfg)
         if "context" in cfg:
             _attach_context(model)
         kernels = reference if cfg["balance"] else None

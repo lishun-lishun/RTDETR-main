@@ -35,6 +35,8 @@
 | `FSA_ShapesAdaptive` | QG 去掉细节增益 + 可学习形状 + 第一层卷积核随图片调整 + 循环 | 细节 + 共用核 | 按尺寸 | 7.12 M | `FSN` 把归一化放进第一层卷积（`adaptive.py`，训练和推理相同，不改图片，没有目标值）；对照是 `FNG` 和 `FSN`。五个种子、三个数据集：`bash ScaleLoop_Suite/run_seeds.sh 1`（0～3 卡）和 `2`（4～7 卡） |
 | `FNN_FullNormOnly` | QG 去掉细节增益 + 细节归一化 + 循环 | 细节 + 共用核 | 按尺寸 | 7.10 M | `FSN` 去掉可学习形状；对照是 `FNG`，`FSN` 减它就是可学习形状的贡献。还没有训练结果 |
 | `A1N_BackboneNormOnly` | 同 `FNN` | 原生 | 原生 | 9.79 M | 创新点 1 加细节归一化；对照是 `A1NG`。还没有训练结果 |
+| `FSNC_ShapesNormConv` | `FSN` 的正式写法：归一化由第一层卷积自己完成，每张图一个 5×5 卷积核（`detail_norm.py` 的 `NormConvLayer`），训练和推理相同 | 细节 + 共用核 | 按尺寸 | 7.12 M | 等于创新点 1（`A1C`）+ 2（`A2`）+ 3（`A3`）；对照是 `B`。还没有训练结果 |
+| `A1C_BackboneShapesNormConv` | 同 `FSNC` | 原生（卷积核的训练方式同 `FSNC`，推理时结构不变） | 原生 | 9.82 M | 创新点 1 单独；对照是 `B`。还没有训练结果 |
 | `FNGD_FullDeeper` | QG 去掉细节增益 + 循环，每级 3 个残差块 | 细节 + 共用核 | 按尺寸 | 7.10 M | `FNG` 的循环骨干每级多走一遍第二个残差块的卷积核，只多了 BatchNorm；对照是 `FNG`。还没有训练结果 |
 | `A1NGD_BackboneDeeper` | 同 `FNGD` | 原生 | 原生 | 9.79 M | `FNGD` 的骨干单独放在原生 R18 上；完整结构用 `FNGD` 时，它是“只加骨干”。还没有训练结果 |
 

@@ -312,6 +312,37 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(sum(e[1] == "+" and e[2] == run.name for e in self.events()), 1)
         self.assertEqual(sum(e[1] == "-" for e in self.events()), 8)
 
+    def test_several_datasets(self):
+        """One queue for two datasets with the same runs; a program of somebody else takes one of the three places on card 4."""
+        r, tokens = self.relay, [f"{d}/{t}" for t in ("FSNC_s6", "FSNC_s7", "A1C_s6", "A1C_s7", "A1C_s8", "A1C_s9") for d in ("DUT", "TIB-Net")]
+        tops = {"DUT": self.out, "TIB-Net": self.out / "TIB-Net"}
+        r.write_queue(tokens)
+        (r.folder / "sets.json").write_text(json.dumps({d: dict(out=str(t), data=f"{d}.yaml", images=10) for d, t in tops.items()}))
+        self.assertEqual([(x.token, x.data) for x in r.queue()], [(t, t.split("/")[0] + ".yaml") for t in tokens])
+        self.assertIn(" --data TIB-Net.yaml ", " ".join(relay.Relay.command(r, r.queue()[1], "4", False)[0]))
+        found, most = {"4": [os.getpid()], "5": [], "6": []}, {}
+
+        def programs():  # the real one lists the runs of the relay as well
+            return {g: [*p, *(j["pid"] for j in running.jobs.values() if j["gpu"] == g)] for g, p in found.items()}
+
+        running = Fake(self.out, ["4", "5", "6"], 3, poll=0.05, stagger=0.02)
+        self.addCleanup(setattr, relay, "programs", relay.programs)
+        relay.programs = programs
+        launch = running.launch
+
+        def count(run, gpu):
+            launch(run, gpu)
+            most[gpu] = max(most.get(gpu, 0), sum(j["gpu"] == gpu for j in running.jobs.values()))
+
+        running.launch = count
+        with contextlib.redirect_stdout(self.log):
+            running.serve()
+        self.assertEqual(most, {"4": 2, "5": 3, "6": 3})
+        self.assertEqual(len([e for e in self.events() if e[1] == "-"]), len(tokens))
+        self.assertTrue(all(x.state() == "finished" and x.dir.is_relative_to(tops[x.token.split("/")[0]]) for x in r.queue()))
+        starts = [line.split()[3] for line in self.log.getvalue().splitlines() if "[START]" in line]
+        self.assertEqual(starts, tokens)
+
     def test_overview(self):
         self.relay.write_queue(relay.DEFAULT.split() + ["nonsense"])
         with contextlib.redirect_stdout(self.log):

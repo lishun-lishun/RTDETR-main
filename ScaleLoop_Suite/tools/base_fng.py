@@ -36,7 +36,8 @@ from ScaleLoop_Suite.tools.remaining import report  # noqa: E402
 from UAV_Geometry_8Backbones_Suite.runtime import SMOKE_SAMPLES  # noqa: E402
 
 ARMS = {"B": "原生 R18", "FNG": "完整版（无增益）", "FSL": "可学习形状，锁锐度（所有层）", "FSQ": "可学习形状，锁锐度（前几层）", "FSN": "可学习形状 + 细节归一化", "FSA": "可学习形状，第一层卷积核随图片调整",
-        "A1NG": "创新点 1", "A1N": "创新点 1 + 细节归一化", "FNN": "完整版 + 细节归一化（不带可学习形状）"}
+        "A1NG": "创新点 1", "A1N": "创新点 1 + 细节归一化", "FNN": "完整版 + 细节归一化（不带可学习形状）",
+        "FSNC": "新版 FSN（归一化在第一层卷积里）", "A1C": "创新点 1（归一化在第一层卷积里）", "A2": "创新点 2", "A3": "创新点 3"}
 SPLIT = {"DUT": (5200, 2600, 2200), "Det-Fly": (8360, 929, 3981), "TIB-Net": (2138, 712, 712)}  # images in train, val, test of the runs so far
 IMAGES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
@@ -107,11 +108,9 @@ def dataset(name):
     return short, out, out / f"{short}.yaml"
 
 
-def check(relay, name, tokens):
-    """Dataset, cards and the state of every run. Returns the runs that are not finished."""
-    if os.name != "posix":
-        raise SystemExit("只能在 Linux 服务器上运行")
-    data = rl.dataset_config(relay.data.stem, relay.data)
+def check_data(name, file):
+    """Images and labels of a dataset. Returns the number of images in train, val and test."""
+    data = rl.dataset_config(file.stem, file)
     if data["nc"] != 1:
         raise SystemExit("这个套件只支持一个类别")
     count = []
@@ -131,6 +130,14 @@ def check(relay, name, tokens):
         raise SystemExit("训练集或验证集是空的")
     if name in SPLIT and tuple(count) != SPLIT[name]:
         print(f"注意：之前用的划分是 {SPLIT[name][0]} / {SPLIT[name][1]} / {SPLIT[name][2]} 张，这里不一样，成绩不能和之前的放在一起比")
+    return count
+
+
+def check(relay, name, tokens):
+    """Dataset, cards and the state of every run. Returns the runs that are not finished."""
+    if os.name != "posix":
+        raise SystemExit("只能在 Linux 服务器上运行")
+    check_data(name, relay.data)
     found = rl.cards()
     for g, n in relay.slots.items():
         if g not in found:
@@ -204,15 +211,15 @@ def start(relay, tokens, todo, again):
         raise SystemExit(1)
 
 
-def stop(relay):
+def stop(relay, program=Path(__file__).name):
     state = rl.read(relay.folder / "state.json")
-    if rl.locked(relay.folder, "relay") and rl.alive(state["pid"], Path(__file__).name):
+    if rl.locked(relay.folder, "relay") and rl.alive(state["pid"], program):
         os.kill(state["pid"], signal.SIGTERM)
         while rl.locked(relay.folder, "relay"):
             time.sleep(0.2)
     relay.adopt(state)
     print(f"要停止的实验：{' '.join(j['token'] for j in relay.jobs.values()) or '没有'}")
-    runs, end = [rl.Run(j["token"], relay.out) for j in relay.jobs.values()], time.time() + 90
+    runs, end = [relay.run(j["token"]) for j in relay.jobs.values()], time.time() + 90
     rl.kill(relay.jobs.values())
     while any(rl.locked(r.project, r.name) for r in runs) and time.time() < end:  # the data loaders end a little later
         time.sleep(0.5)

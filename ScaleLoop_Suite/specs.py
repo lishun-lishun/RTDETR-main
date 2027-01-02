@@ -34,7 +34,12 @@ ARMS = {
     # FNG whose filters learn the sizes of their spatial patterns. The sharpness is kept in check by the detail normalisation of the image (N, one target for all
     # datasets) or by locking it in every filter (L), in those of stride 2 and 4 only (Q). Control FNG
     "FSN_ShapesDetailNorm": dict(balance="backbone", gain=None, octave=(0.024, 0.024, 1.5), sizes="learned", **LOOP, **DECODER, **NECK),
-    # FSN with the normalisation inside the first convolution: the image stays as it is, every image scales the patterns of the kernels (adaptive.py). Control FSN
+    # The final form of FSN: the same network, the first convolution does the normalisation itself with one 5x5 kernel per image, in training and at inference
+    # (detail_norm.py, NormConvLayer). A1C is its innovation 1 alone: the same convolutions and the recurrent backbone; neck and decoder are those of R18.
+    # FSNC = innovation 1 (A1C) + 2 (A2) + 3 (A3). Control B
+    "FSNC_ShapesNormConv": dict(balance="backbone", gain=None, octave=(0.024, 0.024, 1.5), inside=True, sizes="learned", **LOOP, **DECODER, **NECK),
+    "A1C_BackboneShapesNormConv": dict(balance="backbone", gain=None, octave=(0.024, 0.024, 1.5), inside=True, sizes="learned", **LOOP),
+    # An approximation of FSN with the normalisation inside the first convolution: the image stays as it is, every image scales the patterns of the kernels (adaptive.py). Control FSN
     "FSA_ShapesAdaptive": dict(balance="backbone", gain=None, sizes="learned", adapt="first", **LOOP, **DECODER, **NECK),
     # Ablation of FSN without the learned sizes: its normalisation (same target and limits) on FNG, and on innovation 1 alone. FSN - FNN is what the sizes add,
     # FNN - FNG and A1N - A1NG what the normalisation adds

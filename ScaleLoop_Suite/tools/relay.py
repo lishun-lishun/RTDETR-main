@@ -82,6 +82,31 @@ def cards():
         return {}
 
 
+def programs():
+    """{index: PIDs of the programs that compute on the card}; {} if nvidia-smi does not answer."""
+
+    def ask(what):
+        out = subprocess.run(["nvidia-smi", what, "--format=csv,noheader"], capture_output=True, text=True, timeout=30, check=True).stdout
+        return [[x.strip() for x in line.split(",")] for line in out.splitlines() if line.strip()]
+
+    try:
+        index = {uuid: i for i, uuid in ask("--query-gpu=index,uuid")}
+        out = {i: [] for i in index.values()}
+        for uuid, pid in ask("--query-compute-apps=gpu_uuid,pid"):
+            out[index[uuid]].append(int(pid))
+        return out
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError):
+        return {}
+
+
+def session(pid):
+    """A run started here is the leader of a session of its own."""
+    try:
+        return os.getsid(pid)
+    except OSError:
+        return pid
+
+
 def read(path):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -136,6 +161,7 @@ class Run:
         self.suite, self.exp, self.project, self.name, self.dir = next((f for f in found if f[-1].is_dir()), new)
         self.arm, seed = self.exp.rsplit("_s", 1)
         self.token = f"{self.arm.split('_', 1)[0]}_s{seed}"
+        self.key, self.data = self.name, None  # a queue with several datasets sets both, see Relay.run
 
     def epoch(self):
         try:
@@ -166,8 +192,25 @@ class Relay:
         self.jobs, self.procs = {}, {}  # runs started here: name -> dict(token, exp, gpu, pid, log, began, epoch), name -> process
         self.over, self.failed, self.tries = set(), set(), {}
         self.rest, self.wait = {}, {}  # GPU -> no start before this time, GPU -> length of its last rest
-        self.said, self.runs = set(), []
+        self.said, self.runs, self._sets = set(), [], {}
         self.since = time.time()
+
+    # ---------------------------------------------------------------- several datasets in one queue (pool.py)
+
+    @property
+    def sets(self):
+        """{dataset: dict(out, data, images)} from sets.json; {} for a queue with one dataset"""
+        self._sets = self._sets or read(self.folder / "sets.json")
+        return self._sets
+
+    def run(self, token):
+        """The run of a token: FS_s8, or DUT/FS_s8 in a queue with several datasets."""
+        name, _, rest = token.rpartition("/")
+        if not name:
+            return Run(token, self.out, self.smoke)
+        run = Run(rest, Path(self.sets[name]["out"]), self.smoke)
+        run.key, run.token, run.data = f"{name}/{run.name}", f"{name}/{run.token}", self.sets[name]["data"]
+        return run
 
     # ---------------------------------------------------------------- files
 
@@ -196,8 +239,8 @@ class Relay:
         runs = {}
         for token in filter(None, (x.split("#")[0].strip() for x in lines)):
             try:
-                run = Run(token, self.out, self.smoke)
-                runs.setdefault(run.name, run)
+                run = self.run(token)
+                runs.setdefault(run.key, run)
             except KeyError:
                 self.say(f"[SKIP] queue.txt: unknown experiment {token}", once=True)
         self.runs = list(runs.values())
@@ -218,16 +261,21 @@ class Relay:
     def others(self):
         """Runs of the two suites that were not started here, for example by launch.sh: {name: GPU}. They use a place, too."""
         out = {}
-        for name, suite in SUITES.items():
-            for exp in suite.EXPERIMENTS:
-                n, project = suite.run_name(exp, self.smoke), self.out / name / "round_main" / ("_smoke" if self.smoke else "")
-                if n not in self.jobs and locked(project, n):
-                    out[n] = read(project / n / "recipe_check.json").get("gpu")
+        for prefix, top in {f"{k}/": Path(v["out"]) for k, v in self.sets.items()}.items() or [("", self.out)]:
+            for name, suite in SUITES.items():
+                for exp in suite.EXPERIMENTS:
+                    n, project = suite.run_name(exp, self.smoke), top / name / "round_main" / ("_smoke" if self.smoke else "")
+                    if prefix + n not in self.jobs and locked(project, n):
+                        out[prefix + n] = read(project / n / "recipe_check.json").get("gpu")
         return out
 
     def place(self, others):
         """The emptiest card that can take one more run, or None."""
         use = {g: sum(x == g for x in [*(j["gpu"] for j in self.jobs.values()), *others.values()]) for g in self.gpus}
+        if self.sets:  # here the number of a card is for everything that computes on it, whoever has started it
+            mine, found = {j["pid"] for j in self.jobs.values()}, programs()
+            for g in use:
+                use[g] = max(use[g], sum(j["gpu"] == g for j in self.jobs.values()) + sum(session(p) not in mine for p in found.get(g, ())))
         places = [g for g in self.gpus if use[g] < self.slots[g] and time.time() >= self.rest.get(g, 0)]
         found, good = cards() if places else {}, []
         for g in places:
@@ -245,7 +293,7 @@ class Relay:
         tools = ROOT / f"{run.suite}_Suite/tools"
         if resume and run.suite == "BalanceConv":
             return [sys.executable, "-u", str(tools / "resume.py"), "--one", run.exp], dict(PROJECT=str(run.project))
-        return ([sys.executable, "-u", str(tools / "train_one.py"), "--exp", run.exp, "--project", str(run.project), "--data", str(self.data), "--device", gpu,
+        return ([sys.executable, "-u", str(tools / "train_one.py"), "--exp", run.exp, "--project", str(run.project), "--data", str(run.data or self.data), "--device", gpu,
                  "--execute", *(["--smoke"] if self.smoke else []), *(["--resume"] if resume else [])], {})
 
     def launch(self, run, gpu):
@@ -261,25 +309,25 @@ class Relay:
                    NVIDIA_TF32_OVERRIDE="0", **extra)
         for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS"):
             env.setdefault(k, "4")
-        log = self.folder / "logs" / f"{run.name}_{time.strftime('%m%d_%H%M%S')}.log"
+        log = self.folder / "logs" / f"{run.key.replace('/', '_')}_{time.strftime('%m%d_%H%M%S')}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("ab") as f:  # a session of its own: neither a logout nor the end of the relay stops it
             p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
-        self.procs[run.name] = p
-        self.jobs[run.name] = dict(token=run.token, exp=run.exp, gpu=gpu, pid=p.pid, log=str(log), began=time.time(), epoch=epoch if state == "stopped" else 0)
+        self.procs[run.key] = p
+        self.jobs[run.key] = dict(token=run.token, exp=run.exp, gpu=gpu, pid=p.pid, log=str(log), began=time.time(), epoch=epoch if state == "stopped" else 0)
         self.save()
         self.say(f"[START] {run.token} on GPU {gpu}" + (f", goes on after epoch {epoch}" if state == "stopped" else "") + f", PID {p.pid}, log {log}")
 
     def ended(self, name, code):
         job, p = self.jobs.pop(name), self.procs.pop(name, None)
-        run, gpu, now = Run(job["token"], self.out, self.smoke), job["gpu"], time.time()
+        run, gpu, now = self.run(job["token"]), job["gpu"], time.time()
         epoch, hours = run.epoch(), (now - job["began"]) / 3600
         if code == 0 or run.state() == "finished":
             self.over.add(name)
             self.tries.pop(name, None)
             self.wait.pop(gpu, None)
             self.say(f"[DONE] {run.token} on GPU {gpu}, epoch {epoch}, {hours:.1f} h")
-        elif name not in {r.name for r in self.queue()}:
+        elif name not in {r.key for r in self.queue()}:
             self.say(f"[DROPPED] {run.token} at epoch {epoch}")
         else:
             self.tries[name] = 1 + (self.tries.get(name, 0) if epoch <= job["epoch"] else 0)
@@ -301,13 +349,13 @@ class Relay:
             p = self.procs.get(name)
             if not (p.poll() is None if p else alive(job["pid"], job["exp"])):
                 self.ended(name, p.returncode if p else None)
-            elif time.time() - max(job["began"], Run(job["token"], self.out, self.smoke).written()) > STUCK:
+            elif time.time() - max(job["began"], self.run(job["token"]).written()) > STUCK:
                 self.say(f"[STUCK] {job['token']} on GPU {job['gpu']}: no new epoch for {STUCK // 60} minutes, ending it")
                 os.killpg(job["pid"], signal.SIGKILL)
         others = self.others()
         waiting = [r for r in self.queue()
-                   if r.name not in self.jobs and r.name not in self.over | self.failed and (r.name in others or r.state() != "finished")]
-        ready = [r for r in waiting if r.name not in others]
+                   if r.key not in self.jobs and r.key not in self.over | self.failed and (r.key in others or r.state() != "finished")]
+        ready = [r for r in waiting if r.key not in others]
         gpu = self.place(others) if ready else None
         if gpu is not None:
             self.launch(ready[0], gpu)

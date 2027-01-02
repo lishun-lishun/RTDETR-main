@@ -80,6 +80,25 @@ class RemainingTest(unittest.TestCase):
         self.assertAlmostEqual(end, (100 + 200) * 100, delta=5)  # B_s7 follows FNG_s6 (40 + 200), FNG_s7 follows B_s6 (100 + 200)
 
 
+    def test_queue_of_several_datasets(self):
+        """The places are shared with the runs of others; an epoch takes as long as on the same dataset, or as its images."""
+        mine, other = self.run_folder("A1NG_s6", 100, 10000, 0), self.run_folder("B_s6", 150, 15000, 0)  # 100 s per epoch
+        for d in (mine, other):
+            (d / "recipe_check.json").write_text(json.dumps(dict(gpu="6", train_images=5200)))
+            os.utime(d / "recipe_check.json", (self.now - (10000 if d is mine else 15000),) * 2)
+        folder = self.out / "ScaleLoop/relay_pool"
+        r = relay.Relay(self.out)
+        r.folder = folder
+        r.write_queue(["DUT/A1NG_s6", "DUT/A1NG_s7", "Small/A1NG_s6"])
+        (folder / "sets.json").write_text(json.dumps({"DUT": dict(out=str(self.out), data="a", images=5200), "Small": dict(out=str(self.out / "Small"), data="b", images=520)}))
+        (folder / "state.json").write_text(json.dumps(dict(slots={"6": 2}, jobs={"DUT/" + mine.name: dict(token="DUT/A1NG_s6", exp="x", gpu="6", pid=0)}, failed=[])))
+        names = {mine.name, other.name}
+        with mock.patch.object(relay, "locked", lambda parent, name: name in names and "Small" not in str(parent)), mock.patch.object(relay, "alive", lambda pid, word: True):
+            waiting, end = remaining.queue(folder, {d: remaining.progress(d, self.now) for d in (mine, other)})
+        self.assertEqual([w.token for w in waiting], ["DUT/A1NG_s7", "Small/A1NG_s6"])
+        self.assertAlmostEqual(end, (50 + 200) * 100, delta=5)  # DUT follows B_s6; the small one follows A1NG_s6 and ends earlier: (100 + 20) * 100
+
+
 class DatasetTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

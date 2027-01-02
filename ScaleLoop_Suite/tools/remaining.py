@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 from ScaleLoop_Suite.tools import relay as rl  # noqa: E402
 
 WHAT = {"B": "原生 R18", "FNG": "完整版（无增益）", "A1NG": "创新点 1", "A2": "创新点 2", "A3": "创新点 3", "A12NG": "创新点 1 + 2", "A1N": "创新点 1 + 细节归一化", "FNN": "完整版 + 细节归一化",
-        "FSN": "可学习形状 + 细节归一化", "FSA": "可学习形状，第一层卷积核随图片调整"}
+        "FSN": "可学习形状 + 细节归一化", "FSNC": "新版 FSN，归一化在第一层卷积里", "A1C": "创新点 1，归一化在第一层卷积里", "FSA": "可学习形状，第一层卷积核随图片调整"}
 
 
 def held(top):
@@ -62,7 +62,7 @@ def progress(run, now=None):
     done, first = len(rows), (info.get("resumed_after_epoch") or [0])[-1]
     out = dict(name=f"{short[1]}_s{short[2]}" if short else run.name, what=WHAT.get(short[1], "") if short else "", gpu=info.get("gpu"), done=done,
                epochs=int(args.get("epochs") or 0), data=Path(load(Path(args.get("data") or "")).get("path") or "?").name, last=rows[-1] if rows else {},
-               each=None, left=None, idle=None)
+               images=info.get("train_images"), each=None, left=None, idle=None)
     begin = audit if audit.is_file() else run / "args.yaml"  # written right before the first epoch, also after a break
     if done > first and begin.is_file():
         written = (run / "results.csv").stat().st_mtime
@@ -82,15 +82,29 @@ def queue(folder, runs):
     relay, state = rl.Relay(folder.parents[1]), rl.read(folder / "state.json")
     relay.folder = folder
     relay.adopt(state)
-    waiting = [r for r in relay.queue() if r.name not in state.get("failed", ()) and not rl.locked(r.project, r.name) and r.state() != "finished"]
-    mine = [runs[d] for d in (rl.Run(j["token"], relay.out).dir for j in relay.jobs.values()) if d in runs]
-    if not waiting or not mine or any(p["left"] is None for p in mine):
-        return waiting, None
-    each, ends = statistics.mean(p["each"] for p in mine), [p["left"] for p in mine]
+    waiting = [r for r in relay.queue() if r.key not in state.get("failed", ()) and not rl.locked(r.project, r.name) and r.state() != "finished"]
+    mine = [runs[d] for d in (relay.run(j["token"]).dir for j in relay.jobs.values()) if d in runs]
+    if relay.sets:  # its places are shared with everything else that trains on these cards
+        mine = [p for p in runs.values() if p["gpu"] in rl.slots_of(state)]
+        known = [p for p in mine if p["each"]]
+        if not waiting or not known:
+            return waiting, None
+
+        def pace(images):
+            """Seconds per epoch: of the runs on the same dataset, else scaled by the number of images."""
+            same = [p["each"] for p in known if p["images"] == images]
+            return statistics.mean(same or [p["each"] * images / p["images"] for p in known])
+
+        ends = [p["left"] if p["each"] else (rl.EPOCHS - p["done"]) * pace(p["images"]) for p in mine]
+        each = {r.key: pace(relay.sets[r.key.split("/")[0]]["images"]) for r in waiting}
+    else:
+        if not waiting or not mine or any(p["left"] is None for p in mine):
+            return waiting, None
+        each, ends = dict.fromkeys((r.key for r in waiting), statistics.mean(p["each"] for p in mine)), [p["left"] for p in mine]
     ends += [0.0] * max(0, sum(rl.slots_of(state).values()) - len(ends))
     heapq.heapify(ends)
     for r in waiting:
-        heapq.heappush(ends, heapq.heappop(ends) + (rl.EPOCHS - (r.epoch() if r.state() == "stopped" else 0)) * each)
+        heapq.heappush(ends, heapq.heappop(ends) + (rl.EPOCHS - (r.epoch() if r.state() == "stopped" else 0)) * each[r.key])
     return waiting, max(ends)
 
 
