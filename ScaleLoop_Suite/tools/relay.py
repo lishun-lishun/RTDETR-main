@@ -143,17 +143,23 @@ def places(text, per_gpu=2):
     return {g: int(n) for g, n in pairs}
 
 
+def projects(out):
+    """{suite: folder of its runs}. runs/final_model/<dataset> holds the runs themselves, without folders in between; there is only this suite."""
+    return {"ScaleLoop": out} if out.parent.name == "final_model" else {name: out / name / "round_main" for name in SUITES}
+
+
 class Run:
     """One experiment and its folder."""
 
     def __init__(self, token, out, smoke=False):
         found = []
-        for name, suite in SUITES.items():
+        for name, project in projects(out).items():
+            suite = SUITES[name]
             try:
                 exp = suite.resolve(token)
             except KeyError:
                 continue
-            project, run = out / name / "round_main", suite.run_name(exp, smoke)
+            run = suite.run_name(exp, smoke)
             found.append((name, exp, project, run, project / ("_smoke" if smoke else "") / run))
         if not found:
             raise KeyError(f"Unknown experiment {token}")
@@ -262,9 +268,10 @@ class Relay:
         """Runs of the two suites that were not started here, for example by launch.sh: {name: GPU}. They use a place, too."""
         out = {}
         for prefix, top in {f"{k}/": Path(v["out"]) for k, v in self.sets.items()}.items() or [("", self.out)]:
-            for name, suite in SUITES.items():
+            for name, project in projects(top).items():
+                suite, project = SUITES[name], project / ("_smoke" if self.smoke else "")
                 for exp in suite.EXPERIMENTS:
-                    n, project = suite.run_name(exp, self.smoke), top / name / "round_main" / ("_smoke" if self.smoke else "")
+                    n = suite.run_name(exp, self.smoke)
                     if prefix + n not in self.jobs and locked(project, n):
                         out[prefix + n] = read(project / n / "recipe_check.json").get("gpu")
         return out

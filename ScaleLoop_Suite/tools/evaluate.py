@@ -216,7 +216,7 @@ def main():
             runs[r.arm, r.seed] = r
         else:
             print(f"[SKIP] {r.token}: nothing trained in {r.dir}")
-    folder = out / "ScaleLoop/eval"
+    folder = out / ("_eval" if out.parent.name == "final_model" else "ScaleLoop/eval")
     (folder / "parts").mkdir(parents=True, exist_ok=True)
     data = folder / f"parts/{os.getpid()}_{a.data.stem}.yaml"
     data.write_text(json.dumps(found), encoding="utf-8")

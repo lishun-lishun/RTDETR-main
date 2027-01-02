@@ -75,6 +75,24 @@ DUT 上的消融表（`B`、`A1NG`、`A2`、`A3`、`A12NG`、`FNG`，种子 6～
 
 ## 3. 训练
 
+### 论文用的 60 个实验：都在 `runs/final_model/<数据集>/`
+
+| 数据集 | 原生 R18（`B`） | 创新点 1 / 2 / 3 单独（`A1C` / `A2` / `A3`） | 最终结构（`FSNC`） | 合计 |
+|---|---:|---:|---:|---:|
+| DUT | 5（迁移） | 5 + 5（迁移） + 5（迁移） | 5 | 25 |
+| Det-Fly | 5（迁移） | 5 + 5 + 5 | 5 | 25 |
+| TIB-Net | 5 | 不做消融 | 5 | 10 |
+
+种子都是 6～10。20 个以前跑完的直接迁移，其余 40 个由同一个队列训练，每张卡最多 3 个程序（别的程序也算在内）。
+
+```bash
+python ScaleLoop_Suite/tools/pool.py check       # 每个实验的状态、每张卡还能加几个；不启动、不移动
+python ScaleLoop_Suite/tools/pool.py move        # 把 20 个跑完的移到 runs/final_model；有一个不符合就一个都不动，旧位置留链接
+python ScaleLoop_Suite/tools/pool.py start       # 后台训练；中断后再执行一次同样的命令就接着跑
+python ScaleLoop_Suite/tools/pool.py status      # 进度和预计结束时间
+python ScaleLoop_Suite/tools/pool.py stop        # 只停这个队列自己启动的训练
+```
+
 ### 接力：每张卡 2 个，跑完一个自动补下一个
 
 ```bash
@@ -130,6 +148,7 @@ python ScaleLoop_Suite/tools/compare.py --judge FS_FullSharedNeck --epochs 191 2
 ```bash
 python -m unittest ScaleLoop_Suite.tests.test_core -v
 python -m unittest ScaleLoop_Suite.tests.test_relay -v      # 接力，不占显卡
+python -m unittest ScaleLoop_Suite.tests.test_pool -v       # final_model 的迁移和队列，不占显卡
 python ScaleLoop_Suite/tools/speed.py --dtype fp16 --out ScaleLoop_Suite/speed.json
 ```
 
